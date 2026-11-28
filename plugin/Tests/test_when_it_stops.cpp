@@ -199,7 +199,7 @@ int main() {
         checkTrue (aeq::copy::stateWord (f) == "SEALED (AUTO-STOP)",
                    "the pill says so when the auto-stop did it");
         f.autoStopped = false;
-        checkTrue (aeq::copy::stateWord (f) == "SEALED (5 MIN CAP)",
+        checkTrue (aeq::copy::stateWord (f) == "SEALED",
                    "and when the five-minute cap did it");
         checkTrue (aeq::copy::verdict (f).find ("cap") != std::string::npos
                    || aeq::copy::sealedSub (f).find ("cap") != std::string::npos,

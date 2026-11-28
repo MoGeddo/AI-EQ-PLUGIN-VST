@@ -50,8 +50,20 @@ struct Row
 // own gain, which is what makes the picture honest, and it is counted, which is what makes
 // the number honest.
 //
-// `visible()` survives for the one caller that genuinely wants "which bands are doing
-// something audible": the gate that counts hot bands in a test.
+// **But a band that is doing nothing is not a band either.**  1.2.76 fixed the flicker by
+// keeping every band, and that overshot: on a sealed decision the panel drew eleven cards
+// of which four read "+0.0 dB", so a third of the row was a list of things that were not
+// happening.  The user's version of that is the second half of the same complaint - "وفي
+// ارقام تحت صفر مش فاهم ايه لزمتها مش بيتحركو اصلا" - numbers at and below zero that never
+// move.  Both halves are the same error from opposite sides: the row must show *what the
+// decision is doing*, which is neither "everything that exists" nor "whatever crossed a
+// line this instant".
+//
+// So the rule is: the decision's bands, minus the ones whose correction is zero.  A band at
+// exactly 0.00 dB is not in the signal path in any sense a person can hear, so it is not a
+// card.  The threshold is 1e-9 and not 0.05: it separates "the solver decided this band
+// does nothing" from "the solver decided something and it is small", and only the first is
+// a reason to hide it.  A 0.03 dB band is still drawn and still counted.
 inline std::vector<Row> decision (const double* gainDb, int count, int correctiveCount)
 {
     std::vector<Row> rows;
@@ -61,6 +73,7 @@ inline std::vector<Row> decision (const double* gainDb, int count, int correctiv
     {
         const double g = gainDb[i];
         if (std::isnan (g)) continue;              // a band with no answer is not a band
+        if (std::abs (g) < 1e-9) continue;         // nor is one that does nothing at all
         rows.push_back ({ i, i < correctiveCount ? i : kNoTrim, g });
     }
     return rows;

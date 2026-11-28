@@ -159,7 +159,13 @@ inline std::string stateWord (const Facts& f)
     {
         if (f.stoppedByUser) return "SEALED BY YOU";
         if (f.autoStopped)   return "SEALED (AUTO-STOP)";
-        return "SEALED (5 MIN CAP)";
+        // There used to be a "SEALED (5 MIN CAP)" branch here.  It became unreachable when
+        // the cap stopped being a separate stopper - the auto-stop dial is now the only
+        // thing that ends a pass by itself, and it sets `autoStopped` - so it was dead code
+        // *and* a statement about a policy the product no longer had, in the one word the
+        // panel puts on its biggest pill.  A branch nothing can reach is still read by
+        // whoever maintains this file, and they will believe it.
+        return "SEALED";
     }
     if (open (f)) return "OPEN";
     return "LEARNING";

@@ -1669,8 +1669,12 @@ void AeqAudioProcessorEditor::drawFooter (Graphics& g, Rectangle<int> area) {
     const String v2 = dialled
                         ? aeq::ui::num (roundToInt (settleKnob_.getValue()), 0, 3) + " s"
                         : String ("OFF");
+    // "cap 5 min still stops it" was here, and it had been untrue since the cap stopped
+    // being the default: nothing stops an undialled pass but the person.  The same lie as
+    // the footer's, in a second place - which is what happens when the rule changes and the
+    // sentence is only fixed where the user complained about it.
     const String hint2 = dialled ? String ("then it stops itself")
-                                 : String ("cap 5 min still stops it");
+                                 : String ("you stop it");
     const bool stabLive = proc_.core().stabilizerBands() > 0
                           && std::abs (proc_.core().stabilizerTotalDb()) >= 0.05;
     const Col cols[] = { { r0, kStabiliser, v0, true },

@@ -264,7 +264,52 @@ at any vocal stem first; the other gates need nothing but the source tree.
   second of audio), it falls at least 8 dB within 250 ms of a phrase ending, and it is
   back within 6 dB 100 ms after the next one starts
   CHECK: ./build/aeq_live
-  EXPECT: 4 passed, 0 failed
+  EXPECT: 7 passed, 0 failed
+  (7 since 1.2.78: the three checks of G116 below live in the same binary, because the
+  picture and the analyser behind it are the same question.)
+
+- [x] G116: the picture the person watches contains the layers that move - and only
+  bands that are doing something.
+  The user's report, with a screenshot of a sealed pass reading "STATIC 11 . DYNAMIC 0":
+  "نقط ثابتة مش بتتحرك وفي نقط بتظهر وتختفي انا مش فاهم اي العبط دة" - points that do not
+  move, points that appear and disappear - and, separately, "في ارقام تحت صفر مش فاهم ايه
+  لزمتها مش بيتحركو اصلا", cards whose numbers never change.  All three were real and all
+  three were the same layer of mistake, in different places:
+  * **The moving bands were never drawn.**  `activeBandsIntoLocked()` - the list the
+    window iterates for both the curve's circles and the eleven cards - was the *static*
+    decision only.  So the ten bands that do move (measured: 20 % of a pass, up to 2.5 dB)
+    were absent from the picture, and every circle that was drawn was frozen.  On the
+    take the user was looking at, the drawn picture had **one** distinct state across 72
+    draws; with the layers in the list it has **42**.
+  * **Five dead filters were in the path and on the panel.**  The taste axes default to
+    0.0 and `manualBandsInto()` pushed five bands at `axisN x k` regardless, so five
+    filters ran at exactly 0.00 dB and five cards read "+0.0 dB" - four of the eleven on
+    the screenshot.  A band at 0.0 dB is not in the signal path in any sense a person can
+    hear, so `push()` now refuses one and `decision()` refuses to make a card of it.
+  * **The layer was structurally asleep.**  Chasing the above found the real defect
+    underneath: the reference was the 75th percentile (1.2.77) and the dead band was
+    2.0 dB, and on a measured take the excess over the p75 reference never reliably
+    reaches 2 dB - the switch was off for **87 %** of the take, and for 95 % of the
+    user's.  The reference is now the median of the *sung* level (the accumulator only
+    counts blocks over -70 dBFS, so the median is the level the voice is at half the time
+    it is singing) and the dead band is 0.5 dB.  Moving blocks on the same take:
+    20 % -> **63 %**.
+  * Fixing the dead band exposed a fourth: at Q 2.5 on a half-octave grid, a band-pass at
+    2 kHz answers a 1 kHz tone only -11.8 dB down, so each band's detector heard its
+    neighbour's note.  With a wide dead band that was invisible; with a reachable one it
+    cut -1.18 dB of a neighbouring note.  The band is now Q 4.5 (-16.7 dB an octave down,
+    unity at its centre), one constant in `Stabilizer.h` that the learn bank, the running
+    bank and the test helper all read.
+  CHECK: ./build/aeq_live
+  EXPECT: the picture moves with the take instead of sitting still
+  EVIDENCE: VERIFIED - 42 distinct drawn pictures over 44 draws, 44 draws carrying a
+  moving layer, 0 cards at exactly 0 dB, on a 30 s sealed pass.
+  FALSIFY: remove the moving layers from `activeBandsIntoLocked()` -> "the picture is
+  frozen - the defect the user reported" and "the moving layers are working and not
+  drawn" both FAIL.  Put the five zero-gain manual bands back -> "no card is drawn for a
+  band that does nothing (245 such cards)" FAILS.  Set `deadBandDb` back to 2.0 ->
+  moving blocks drop 63 % -> 20 % on the same take.  Set the band Q back to 2.5 with the
+  0.5 dB dead band -> "the band an octave away does not (-1.18 dB)" FAILS.
 
 - [x] G43: the panel is readable, not just dark - every text/background pair we
   EVIDENCE: UNAVAILABLE - python environment not built here: python3 -m venv .venv && .venv/bin/pip install -r analysis/requirements.txt

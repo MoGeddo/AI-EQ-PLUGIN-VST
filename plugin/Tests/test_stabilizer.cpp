@@ -59,7 +59,10 @@ static std::vector<float> swell(double hz, double sr, double quietDb, double lou
 
 static aeq::Stabilizer::Band bandAt(double hz, double targetDb, double maxGr = 3.0) {
     aeq::Stabilizer::Band b;
-    b.hz = hz; b.targetDb = targetDb; b.maxGrDb = maxGr; b.q = 2.5;
+    // The product's own Q, not a literal: this helper used to pin 2.5 while the plugin ran
+    // 2.5 as well, so when the width was fixed the test kept building the old filter and
+    // failed on a band that was no longer in the product.
+    b.hz = hz; b.targetDb = targetDb; b.maxGrDb = maxGr; b.q = aeq::Stabilizer::kQ;
     return b;
 }
 

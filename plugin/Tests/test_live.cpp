@@ -46,6 +46,104 @@ static int bandAt(const aeq::LiveSpectrum& L, double f) {
     return best;
 }
 
+// ---------------------------------------------------------------------------------------
+// G116: the picture the person watches must contain the layers that move.
+//
+// The report was "نقط ثابتة مش بتتحرك وفي نقط بتظهر وتختفي" - points that do not move, and
+// points that appear and disappear - shown next to a headline that read "STATIC 11 .
+// DYNAMIC 0".  The stabiliser was working (measured: 20 % of the pass with a layer cutting
+// up to 2.5 dB) and the panel was drawing the static decision only, so the ten bands that
+// actually move were nowhere on the graph, and every circle that WAS drawn was frozen.  A
+// moving layer that is not drawn cannot be told apart from a layer that does not exist.
+//
+// So this measures the list the window draws, `activeBands()`, over a take that is being
+// played after the clamp:
+//   * it must CHANGE - a frozen picture is the defect;
+//   * it must CONTAIN the moving layers, at their live gain;
+//   * and a band at 0.00 dB must NOT be in it, because a card reading "+0.0 dB" is the other
+//     half of the same complaint.
+// ---------------------------------------------------------------------------------------
+static void g116TheDrawnPictureMoves()
+{
+    const double sr = 48000.0;
+    // a take with phrases, a syllable rate and 6 dB of accent, so the stabiliser has
+    // something to hold and the levels actually move
+    std::vector<float> take(size_t(60.0 * sr));
+    for (size_t i = 0; i < take.size(); ++i) {
+        const double t = double(i) / sr;
+        const bool phrase = std::fmod(t, 4.0) < 3.0;
+        const double syl = std::fmod(t, 0.24) / 0.24;
+        const double env = phrase ? std::pow(syl, 0.35) * std::pow(1.0 - syl, 1.3) : 0.0;
+        const double accent = 0.5 + 0.5 * std::sin(2.0 * 3.14159265358979323846 * t / 3.7);
+        double v = 0.0;
+        for (int h = 1; h < 26; ++h) {
+            const double f = 146.0 * h;
+            if (f > 14000.0) break;
+            v += std::pow(double(h), -1.1) * std::sin(2.0 * 3.14159265358979323846 * f * t + h * 0.3);
+        }
+        take[i] = float(0.22 * env * (0.45 + 0.55 * accent) * v);
+    }
+
+    aeq::RestoreCore core;
+    core.prepare(sr, 512);
+    aeq::RestoreSettings st;
+    st.learn = true;
+    st.applyImmediately = true;   // so a decision exists while the take plays; the plugin
+                                  // gets there by the person pressing the clamp
+    core.setSettings(st);
+
+    std::vector<std::vector<aeq::BandSpec>> drawn;
+    int block = 0;
+    bool sealed = false;
+    for (size_t off = 0; off + 512 <= take.size(); off += 512) {
+        std::vector<float> a(take.begin() + long(off), take.begin() + long(off) + 512), c = a;
+        core.processBlock(a.data(), c.data(), 512);
+        if (++block % 40 == 0) core.refresh();
+        if (! sealed && core.passSeconds() >= 30.0) { core.commit(); sealed = true; }
+        if (sealed && block % 40 == 0) drawn.push_back(core.activeBands());
+    }
+
+    int distinct = 0, withMoving = 0, withZero = 0;
+    std::vector<std::vector<aeq::BandSpec>> seen;
+    for (const auto& d : drawn) {
+        if (d.empty()) continue;
+        // "Did the picture change?" - compared only against pictures of the SAME SIZE, so a
+        // layer appearing or leaving is not mistaken for a new picture.  (The first version
+        // compared across sizes and reported 8224 distinct pictures out of 8224 draws, which
+        // is the arithmetic of a check that always says yes.)
+        bool fresh = true;
+        for (const auto& prev : seen)
+            if (prev.size() == d.size()) {
+                bool same = true;
+                for (size_t i = 0; i < d.size(); ++i)
+                    if (std::abs(prev[i].f0 - d[i].f0) > 1.0
+                        || std::abs(prev[i].gainDb - d[i].gainDb) > 0.01)
+                        { same = false; break; }
+                if (same) { fresh = false; break; }
+            }
+        if (fresh) { ++distinct; seen.push_back(d); }
+        // Measured on the list itself, because the list is what the window iterates: the
+        // static decision plus anything else means a moving layer is in the picture.
+        if (d.size() > size_t(core.correctiveCount() + 1)) ++withMoving;
+        for (const auto& b : d)
+            if (std::abs(b.gainDb) < 1e-9) ++withZero;
+    }
+
+    std::printf("\n  G116 - the drawn picture\n");
+    std::printf("    draws sampled                 %zu\n", drawn.size());
+    std::printf("    distinct drawn pictures       %d\n", distinct);
+    std::printf("    draws carrying a moving layer %d\n", withMoving);
+    std::printf("    bands drawn at exactly 0 dB   %d\n", withZero);
+    checkF(distinct > 1,
+           "the picture moves with the take instead of sitting still (%.0f distinct)", double(distinct));
+    if (! (distinct > 1)) std::printf("           ^ that is the defect the user reported\n");
+    checkF(withMoving > 0,
+           "the moving layers are in the picture, not only in the headline (%.0f draws)",
+           double(withMoving));
+    checkF(withZero == 0,
+           "no card is drawn for a band that does nothing (%.0f such cards)", double(withZero));
+}
+
 int main() {
     std::printf("\n===== GEDDO AEQ - does the analyser move? =====\n\n");
 
@@ -128,6 +226,7 @@ int main() {
         checkF(mean > -60.0, "the settled measurement also has the tone: %.1f dB", mean);
     }
 
+    g116TheDrawnPictureMoves();
     std::printf("\n===== %d passed, %d failed =====\n\n", gPass, gFail);
     return gFail ? 1 : 0;
 }

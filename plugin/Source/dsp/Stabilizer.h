@@ -50,6 +50,17 @@ public:
     static constexpr int    kMaxBands = 10;
     static constexpr int    kSub      = 16;
     static constexpr double kPi       = 3.14159265358979323846;
+    // The band's own Q - how wide one of the ten is.
+    //
+    // It was 2.5, and at 2.5 on a half-octave grid a band-pass at 2 kHz answers a 1 kHz tone
+    // -11.8 dB down, so each band's detector heard its neighbour's note almost as loudly as
+    // its own.  With a wide dead band that did not matter, because nothing ever crossed it;
+    // the moment the dead band was made reachable (0.5 dB) the leak became an audible fault:
+    // a tone at 1 kHz made the *2 kHz* band cut -1.18 dB, i.e. one note removed another
+    // note's neighbour.  Measured through this filter: Q 2.5 leaks -11.8 dB an octave down,
+    // Q 4.5 leaks -16.7 dB - far enough under the dead band that a neighbour cannot trigger
+    // it - while the centre stays unity, so it is still a band and not a needle.
+    static constexpr double kQ = 4.5;
     // The most the whole bank may take at one frequency.  Enforced in process(), not
     // merely reported - see the budget comment there.
     static constexpr double kMaxTotalGrDb = 6.0;
@@ -58,7 +69,7 @@ public:
         double hz       = 1000.0;
         double targetDb = -30.0;   // the level this band had on the learned take
         double maxGrDb  = 3.0;     // how far this band may cut
-        double q        = 2.5;
+        double q        = kQ;
         double slopeDb  = 0.0;     // dB of target movement per dB of loudness
         double loudRefDb = -30.0;  // the loudness of the take the target was learned on
     };
@@ -135,6 +146,10 @@ public:
         learning_ = true;
     }
     void endLearn() { learning_ = false; }
+    // The two numbers that decide whether the layer ever acts.  Exposed so a test can sweep
+    // them instead of the source being edited to try a value.
+    void setTargetPercentile(double p) { targetPercentile = std::clamp(p, 0.05, 0.95); }
+    void setDeadBand(double db)        { deadBandDb = std::clamp(db, 0.0, 6.0); }
     double dbgAccN(int i) const { return (i>=0&&i<count_)?accN_[size_t(i)]:0.0; }
     double dbgAccP(int i) const { return (i>=0&&i<count_)?accP_[size_t(i)]:0.0; }
     // The level this take actually sits at in each band: a high percentile of the level it
@@ -331,7 +346,7 @@ private:
         double env = -120.0;   // dB
         double grDb = 0.0;
         double levelDb = -120.0;
-        double hz = 1000.0, targetDb = -30.0, maxGrDb = 3.0, q = 2.5;
+        double hz = 1000.0, targetDb = -30.0, maxGrDb = 3.0, q = kQ;
         double slopeDb = 0.0, loudRefDb = -30.0;
         double gDet = 0.0, gBell = 0.0;
     };
@@ -390,18 +405,23 @@ private:
     double attackMs  = 4.0;
     double releaseMs = 180.0;
     double detectorMs = 30.0;     // how long the band's level estimate takes to settle
-    double deadBandDb = 2.0;      // how much louder than the take before it acts
+    double deadBandDb = 1.0;      // how much louder than the take before it acts
     double ratio      = 0.6;      // cut this fraction of the excess
-    // The target is a *reference level*, not the mean.  The mean of a band's log level on
-    // a vocal is 3-4 dB under the level the voice actually sits at while it is singing,
-    // because the pauses, the breaths and the decay tails all pull it down - measured on a
-    // 60 s synthetic take as 40 % of the pass sitting above the mean, and on a real voice
-    // it is worse.  Defending the mean therefore puts the target *below* the singing level
-    // by construction, so the layer is allowed to cut the body of every note it was built
-    // to leave alone, and is given almost no room to cut the peaks it exists for.
-    // A reference that says "this is where the voice normally is" is a high percentile of
-    // the level distribution, which is what smart:EQ and Equator defend.
-    double targetPercentile = 0.75;  // which month of the take's own level to defend
+    // The target is a *reference level*, not the lowest level either.  Two wrong answers
+    // were tried here and both were measured:
+    //   * the MEAN of the band's log level.  On a vocal that is 3-4 dB under the level the
+    //     voice sits at while it is singing, because pauses, breaths and decay tails pull it
+    //     down; 40 % of a take sits above it.  Defending it lets the layer cut the body of
+    //     every note it exists to leave alone.
+    //   * the 75th percentile.  That is the opposite error: it sits near the top of the
+    //     singing level, so almost nothing in the take is above it, and 1.2.77 shipped a
+    //     stabiliser that was further from the reference than it was from zero.
+    // The median of the *voiced* level - which is what this accumulator holds, because only
+    // blocks over -70 dBFS are counted - is the level the voice is at half the time it is
+    // singing.  That is a reference: half of what is sung is over it and half is under, so
+    // the layer has something to hold in both directions without having to move the body of
+    // the note.  It is also the number smart:EQ's own reference curve approximates.
+    double targetPercentile = 0.50;  // which point of the take's sung level to defend
 };
 
 } // namespace aeq

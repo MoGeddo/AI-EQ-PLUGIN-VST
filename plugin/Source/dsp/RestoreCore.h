@@ -151,6 +151,12 @@ struct RestoreState {
 
 class RestoreCore {
 public:
+    // The one Q the stabiliser runs at - it lives in Stabilizer.h, where the filter is, so
+    // the learn bank and the running bank cannot disagree about it.
+    static constexpr double kStabQ = Stabilizer::kQ;
+
+private:
+public:
     // The workflow the product is built around: listen to the whole take, the user
     // stops it, then it is frozen.
     //
@@ -252,6 +258,17 @@ public:
         phase_.store(int(Phase::Learning), std::memory_order_release);
         reset();
         version_.fetch_add(1, std::memory_order_release);
+    }
+
+    // How many bands of `activeBands()` are the moving layers (they come last, so this is
+    // also the index where they start).
+    int movingBandCount() const {
+        std::lock_guard<std::mutex> lk (stateMx_);
+        const int nb = stabPubCount_.load(std::memory_order_relaxed);
+        int n = 0;
+        for (int i = 0; i < nb; ++i)
+            if (std::abs(stabPubGain_[size_t(i)].load(std::memory_order_relaxed)) >= 0.02) ++n;
+        return n;
     }
 
     // The dynamic layers currently in the signal path (0 when nothing was committed).
@@ -372,7 +389,7 @@ private:
     void beginLearnBank() {
         double hz[Stabilizer::kMaxBands] = {};
         const int n = Stabilizer::grid(hz, Stabilizer::kMaxBands);
-        learnStab_.beginLearn(hz, n, 2.5);
+        learnStab_.beginLearn(hz, n, kStabQ);
         learning_ = true;
         learnLoudDb_ = -30.0;
         learnLoudN_ = 0;
@@ -1186,7 +1203,7 @@ public:
                     b.targetDb += hp.magDb(hz[i]);
                     for (int k = 0; k < nSt; ++k) b.targetDb += bandMagDb(st[size_t(k)], hz[i], fs_);
                     b.maxGrDb = 3.0;
-                    b.q = 2.5;
+                    b.q = kStabQ;
                     b.slopeDb = std::clamp(corpusSlope(hz[i]), 0.0, 1.0);
                     b.loudRefDb = learnLoudDb_;
                     pendingStab_[size_t(i)] = b;
@@ -1483,6 +1500,15 @@ private:
     int manualBandsInto(BandSpec* out, int cap) const {
         int n = 0;
         auto push = [&](BandType t, double f, double q, double g) {
+            // **A band at 0.0 dB is not a band.**  These six are the taste axes: five of them
+            // are `axisN x k`, and the axes are 0.0 until the user moves them, so five of
+            // them were pushed at exactly 0.00 dB - dead filters, in the signal path as
+            // identities, and drawn on the panel as five cards reading "+0.0 dB".  On the
+            // user's screenshot that was four of eleven: the row was a third full of numbers
+            // that could not move, sitting next to a headline saying nothing was dynamic.
+            // "وفي ارقام تحت صفر مش فاهم ايه لزمتها مش بيتحركو اصلا" is the correct reading of
+            // that picture, and the fix is not to explain the cards - it is to not draw them.
+            if (std::abs(g) < 1e-9) return;
             if (n < cap) out[n++] = BandSpec{t, f, q, g};
         };
         if (std::abs(settings_.airTrimDb) > 0.01) push(BandType::HighShelf, 9000.0, 0.7, settings_.airTrimDb);
@@ -1515,6 +1541,30 @@ private:
             push(b);
         }
         for (const auto& r : state_.resonance) push(r);
+        // The moving layers, at where they are standing this instant.
+        //
+        // This is the list the window draws, and until 1.2.78 it was the static decision
+        // only.  So the panel sold ten moving bands - "STATIC 11 . DYNAMIC 0" sat under a
+        // graph in which every drawn circle was frozen, and the ten bands that really do
+        // move were nowhere on screen.  The user read that correctly and called it what it
+        // looked like: "نقط ثابتة مش بتتحرك" - points that do not move.  A moving layer that
+        // is not drawn is indistinguishable from a layer that does not exist, however well
+        // it measures, and that is a product failure and not a display detail.
+        //
+        // They are pushed *after* the static ones so a caller that wants to tell them apart
+        // can, and they are pushed only while they are cutting: a moving band resting at
+        // 0.00 dB is not a section in the path, and drawing one would be the mirror-image
+        // lie - a permanent constellation of dots that never does anything.
+        {
+            const int nb = stabPubCount_.load(std::memory_order_relaxed);
+            for (int i = 0; i < nb && n < cap; ++i) {
+                const double g = stabPubGain_[size_t(i)].load(std::memory_order_relaxed);
+                if (std::abs(g) < 0.02) continue;          // resting: not a section right now
+                const double f = stabPubHz_[size_t(i)].load(std::memory_order_relaxed);
+                if (f <= 0.0) continue;
+                push(BandSpec{BandType::Peak, f, kStabQ, std::clamp(g, -6.0, 0.0)});
+            }
+        }
         return n + manualBandsInto(out + n, cap - n);
     }
 
