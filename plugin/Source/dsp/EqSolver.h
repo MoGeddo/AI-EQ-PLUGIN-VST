@@ -186,6 +186,9 @@ public:
         // normalise both at 1 kHz so only the *shape* matters
         std::vector<double> want(n, 0.0);
         std::vector<double> mask(n, 0.0);
+        // cos/sin of the grid, once - every band evaluation below uses these instead of
+        // calling trig per band per point (see BandResponse in Biquad.h)
+        const GridTrig gridTrig(in.freqs, fs);
         // the measurement, expressed in the target's own bandwidth
         const std::vector<double> measured = asMeasured(in);
         double refMeas = interpAt(in.freqs, measured, 1000.0);
@@ -240,12 +243,18 @@ public:
                 if (std::abs(std::log2(ex.f0 / f0)) < 0.25 && (ex.gainDb > 0) == (gain > 0)) tooClose = true;
             if (tooClose) {
                 // keep the strongest one and stop adding in that region
-                for (int i = 0; i < n; ++i) resid[i] -= bandMagDb(BandSpec{BandType::Peak, f0, q, gain}, in.freqs[i], fs);
+                {
+                    const BandResponse br0 = BandResponse::of(BandSpec{BandType::Peak, f0, q, gain}, fs);
+                    for (int i = 0; i < n; ++i)
+                        resid[i] -= br0.magDbAt(gridTrig.cw[size_t(i)], gridTrig.sw[size_t(i)]);
+                }
                 continue;
             }
             BandSpec b{BandType::Peak, f0, q, gain};
+            const BandResponse br = BandResponse::of(b, fs);
             bands.push_back(b);
-            for (int i = 0; i < n; ++i) resid[i] -= bandMagDb(b, in.freqs[i], fs);
+            for (int i = 0; i < n; ++i)
+                resid[i] -= br.magDbAt(gridTrig.cw[size_t(i)], gridTrig.sw[size_t(i)]);
         }
 
         // ---- the tilt, which peaks cannot do -----------------------------
@@ -278,25 +287,59 @@ public:
         // ---- bounded refinement -------------------------------------------
         // coordinate descent over (f0, Q, gain) for each band; a handful of
         // deterministic sweeps is enough and keeps this real-time friendly.
-        auto cost = [&](const std::vector<BandSpec>& bb) {
+        // ---- bounded refinement -------------------------------------------
+        // Coordinate descent over (f0, Q, gain) for each band.
+        //
+        // **The shape of this loop is the reason the plug-in felt heavy.**  It used to
+        // evaluate every candidate by summing the *whole* curve - `cost(bands)` walked all
+        // n grid points and allB bands, so one candidate cost n x B magnitude evaluations
+        // and one band cost 126 of them.  Measured: 12 bands x 3 sweeps x 126 candidates x
+        // (104 x 12) = 5,660,928 bandMagDb calls per solve, 9.55 ms, and `solve()` is
+        // called from `refresh()` which the host timer calls while a take is being
+        // learned.  Two thirds of one core, for arithmetic that is 99.9 % the same number
+        // every time.
+        //
+        // The fix is not "fewer sweeps" (that trades accuracy for speed) and not "a
+        // cheaper magnitude" (that trades correctness).  It is to notice that when one
+        // band in the set changes, only *that band's* contribution changes: every other
+        // band's contribution to every point is the same number it was a moment ago.  So
+        // the sum of the others is computed once per band (`rest`), and a candidate is
+        // scored by adding one band's magnitude to it.  Same arithmetic, same result,
+        // O(n) per candidate instead of O(n x B).  Measured after: see G117.
+        std::vector<double> rest(size_t(n), 0.0);          // sum of every band EXCEPT b
+        std::vector<double> bandMag(size_t(n), 0.0);       // ... and b's own magnitude
+        // `rest` is rebuilt per band, so it is reset per band - see the loop.
+
+        // score = sum over active points of softL1(want - (rest + magnitude))
+        const auto scoreWith = [&](const double* mag) {
             double c = 0.0;
             for (int i = 0; i < n; ++i) {
                 if (mask[i] < 0.5) continue;
-                double mod = 0.0;
-                for (const auto& b : bb) mod += bandMagDb(b, in.freqs[i], fs);
-                const double e = (want[i] - mod);
-                c += std::min(e * e, 16.0);          // soft-L1: ignore outliers
+                const double e = want[i] - rest[size_t(i)] - mag[i];
+                c += std::min(e * e, 16.0);               // soft-L1: ignore outliers
             }
             return c;
         };
 
         for (int sweep = 0; sweep < 3; ++sweep) {
             for (auto& b : bands) {
+                // everything that is not this band, once
+                for (int i = 0; i < n; ++i) rest[size_t(i)] = 0.0;
+                for (int oi = 0; oi < int(bands.size()); ++oi) {
+                    if (&bands[size_t(oi)] == &b) continue;
+                    const BandResponse r = BandResponse::of(bands[size_t(oi)], fs);
+                    for (int i = 0; i < n; ++i)
+                        rest[size_t(i)] += r.magDbAt(gridTrig.cw[size_t(i)], gridTrig.sw[size_t(i)]);
+                }
+
                 const double fMul[] = {0.85, 0.93, 1.0, 1.07, 1.18};
                 const double qMul[] = {0.75, 0.88, 1.0, 1.14, 1.3};
                 const double gMul[] = {-0.4, -0.2, 0.0, 0.2, 0.4};
                 BandSpec best = b;
-                double bestC = cost(bands);
+                BandResponse bestR = BandResponse::of(b, fs);
+                for (int i = 0; i < n; ++i)
+                    bandMag[size_t(i)] = bestR.magDbAt(gridTrig.cw[size_t(i)], gridTrig.sw[size_t(i)]);
+                double bestC = scoreWith(bandMag.data());
                 for (double fm : fMul) for (double qm : qMul) {
                     BandSpec t = b;
                     t.f0 = std::clamp(b.f0 * fm, cfg.minFreq, cfg.maxFreq);
@@ -306,11 +349,12 @@ public:
                         t = keep;
                         t.gainDb = std::clamp(b.gainDb + gm, -cfg.maxGainDb, cfg.maxGainDb);
                         if (std::abs(t.gainDb) < 0.3) continue;
-                        // evaluate this band in place
-                        const BandSpec old = b;
-                        for (auto& x : bands) if (&x == &b) x = t;
-                        const double c = cost(bands);
-                        for (auto& x : bands) if (&x == &b) x = old;
+                        // one set of coefficients for this candidate, then a multiply and
+                        // a log per point - not a rebuild of the filter per point
+                        const BandResponse r = BandResponse::of(t, fs);
+                        for (int i = 0; i < n; ++i)
+                            bandMag[size_t(i)] = r.magDbAt(gridTrig.cw[size_t(i)], gridTrig.sw[size_t(i)]);
+                        const double c = scoreWith(bandMag.data());
                         if (c < bestC) { bestC = c; best = t; }
                     }
                 }

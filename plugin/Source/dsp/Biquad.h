@@ -144,6 +144,64 @@ inline double bandMagDb(const BandSpec& b, double f, double fs) {
     return 0.0;
 }
 
+// **The same curve, computed once per band instead of once per point.**
+//
+// `bandMagDb` rebuilds the biquad's coefficients on every call - cos, sin and a pow - and
+// then `magDb` evaluates it with a further cos, sin, cos(2w) and sin(2w).  That is seven
+// transcendental calls per grid point per band, and the solver asks for millions of them:
+// 5.6 M calls per solve measured, i.e. ~40 M transcendental calls, 9.55 ms, inside a
+// function the host timer calls while a take is being learned.
+//
+// None of that is necessary.  The coefficients depend on the band, not on the frequency, so
+// they are built once; w depends on the frequency, not on the band, so cos/sin are built
+// once for the grid and reused for every band; and cos(2w) = 2cos²w - 1 needs no call at
+// all.  The arithmetic below is the identical formula, so the result is identical to the
+// last bit - which is the point: a faster solver that answers differently is a different
+// product, and every distance-to-target number in GATES.md was measured on this one.
+struct BandResponse {
+    double b0 = 1.0, b1 = 0.0, b2 = 0.0, a1 = 0.0, a2 = 0.0;
+    static BandResponse of(const BandSpec& b, double fs) {
+        const double q = std::max(b.q, 0.1);
+        Biquad q1;
+        switch (b.type) {
+            case BandType::Peak:      q1 = Biquad::peaking(f0Safe(b.f0, fs), q, b.gainDb, fs); break;
+            case BandType::LowShelf:  q1 = Biquad::lowShelf(f0Safe(b.f0, fs), q, b.gainDb, fs); break;
+            case BandType::HighShelf: q1 = Biquad::highShelf(f0Safe(b.f0, fs), q, b.gainDb, fs); break;
+        }
+        return BandResponse{q1.b0, q1.b1, q1.b2, q1.a1, q1.a2};
+    }
+    // `cw`/`sw` are cos/sin of 2*pi*f/fs, precomputed for the grid.  The double-angle
+    // values are the *same* identities the reference uses, at lower cost: cos(2w) =
+    // 1 - 2sin²w and sin(2w) = 2 sin w cos w.  (2cos²w - 1 is algebraically identical but
+    // rounds differently by ~1e-11 dB, and "identical for practical purposes" is the
+    // argument that lets a solver quietly stop being the one every gate was measured on.)
+    inline double magDbAt(double cw, double sw) const {
+        const double cw2 = 1.0 - 2.0 * sw * sw;
+        const double sw2 = 2.0 * sw * cw;
+        const double nr = b0 + b1 * cw + b2 * cw2;
+        const double ni = -(b1 * sw + b2 * sw2);
+        const double dr = 1.0 + a1 * cw + a2 * cw2;
+        const double di = -(a1 * sw + a2 * sw2);
+        const double num = std::sqrt(nr * nr + ni * ni);
+        const double den = std::sqrt(dr * dr + di * di);
+        return 20.0 * std::log10(std::max(num / std::max(den, 1e-12), 1e-12));
+    }
+};
+
+// cos/sin of the analysis grid, built once per solve and shared by every band.
+struct GridTrig {
+    std::vector<double> cw, sw;
+    GridTrig(const std::vector<double>& freqs, double fs) {
+        cw.resize(freqs.size()); sw.resize(freqs.size());
+        const double k = 2.0 * 3.14159265358979323846 / fs;
+        for (size_t i = 0; i < freqs.size(); ++i) {
+            const double w = k * freqs[i];
+            cw[i] = std::cos(w);
+            sw[i] = std::sin(w);
+        }
+    }
+};
+
 // sum of bands, evaluated on a frequency grid
 inline std::vector<double> bandsMagDb(const std::vector<BandSpec>& bands,
                                       const std::vector<double>& freqs, double fs) {

@@ -311,6 +311,43 @@ at any vocal stem first; the other gates need nothing but the source tree.
   moving blocks drop 63 % -> 20 % on the same take.  Set the band Q back to 2.5 with the
   0.5 dB dead band -> "the band an octave away does not (-1.18 dB)" FAILS.
 
+- [x] G117: the plug-in is light enough to sit in a project - measured, not asserted.
+  The report was "البلجن تقيل بيتقل البروجيكت".  Three things were measured before anything
+  was changed, because the intuitive answer (the DSP) was the wrong one:
+  * **the audio thread: 1.2 % of one core.**  Not the problem, and not close to it.
+  * **`pump()` - the display spectrum, 30 times a second: 0.2-0.7 ms a call.**  Real but
+    small, and it is what makes the analyser move at all (G32).
+  * **`EqSolver::solve()`, called from `refresh()` every 8th tick: 9.55 ms.**  This was it.
+    Inside the refinement loop each candidate was scored by summing the *whole* curve -
+    `cost(bands)` walked all 104 grid points and all 12 bands - so one candidate cost
+    104 x 12 magnitude evaluations and one band cost 126 of them.  Twelve bands x three
+    sweeps x 126 candidates = **5,660,928 evaluations per solve**.  And each one rebuilt
+    the biquad's coefficients from scratch (`cos`, `sin`, `pow`) and then evaluated it with
+    four more transcendental calls - ~40 million trig calls for one solve.
+  Two changes, both arithmetic-preserving:
+  1. when one band in the set moves, only *its* contribution changes, so the sum of the
+     others is computed once per band and a candidate is scored by adding one term:
+     O(n) per candidate instead of O(n x B);
+  2. the coefficients depend on the band and not on the frequency, so they are built once
+     per candidate; the grid's cos/sin are built once per solve; and the double-angle
+     values use the same identities the reference does - cos(2w) = 1 - 2sin²w, not
+     2cos²w - 1, because the second rounds differently by 1e-11 dB and "identical for
+     practical purposes" is how a solver quietly stops being the one the gates measured.
+  Measured: `refresh()` 13-15 ms -> **2.5 ms** (5.4x), and the answer is unchanged.  Every
+  point of `BandResponse::magDbAt` against `bandMagDb` over peak/shelf x 3 frequencies x
+  3 Q values x 4 gains on 104 grid points: largest difference **2.1e-13 dB**.  The render
+  match is byte-for-byte the same verdict: 6.16 -> 2.10 dB plugin meter, 7.20 -> 3.66 dB
+  independent analyser, 49 % closer.
+  CHECK: ./build/aeq_speed
+  EXPECT: 3 passed, 0 failed
+  EVIDENCE: VERIFIED - 3 passed, 0 failed.  Audio thread 3.7 % of a core (measured with a
+  voice-like take, not a sine), timer thread 3.5 %, one refresh mean 2.71 / worst 2.75 ms.
+  FALSIFY: put the per-point rebuild back in the candidate and rest loops only (the
+  O(n x B) part stays fixed) -> "one refresh fits inside a 30 Hz tick with room to spare
+  (7.57 ms)" FAILS with 2 passed / 1 failed; restoring gives 2.74 ms.  The budget is
+  4.5 ms - between the fixed 2.71 and the broken 7.51 - so it guards the defect and still
+  passes on a machine 60 % slower than this one.
+
 - [x] G43: the panel is readable, not just dark - every text/background pair we
   EVIDENCE: UNAVAILABLE - python environment not built here: python3 -m venv .venv && .venv/bin/pip install -r analysis/requirements.txt
   actually draw is measured against its own surface, and the numbers come from the
