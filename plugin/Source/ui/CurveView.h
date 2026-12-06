@@ -5,6 +5,7 @@
 
 #include "Theme.h"
 #include "DecisionCurve.h"
+#include "Layout.h"        // curveFit/edgeOf: the graph's window, as arithmetic
 #include "../../Source/dsp/RestoreCore.h"
 
 namespace aeq::ui {

@@ -1760,7 +1760,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
   kit-03 cards stack a title, a value and a caption - which is also what makes it re-flow
   instead of overprint.
   CHECK: ./build/aeq_layout
-  EXPECT: layout: 19 passed, 0 failed
+  EXPECT: layout: 24 passed, 0 failed
   EVIDENCE: VERIFIED - `aeq_layout` 12/0.  It was 10/0 when this gate was written; **1.2.67
   shipped 10/0 green and failed on the runner** because nothing here measured (a) a dial
   *label* against the column it is drawn in, or (b) a *sentence* against the box it is
@@ -1855,7 +1855,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
   `aeq_layout` walks 6 states x 2 forms x 7 window sizes (including both corners of the
   resize range, 1000x660 and 1800x1160) and asserts each state is representable in one form.
   CHECK: ./build/aeq_layout
-  EXPECT: layout: 19 passed, 0 failed
+  EXPECT: layout: 24 passed, 0 failed
   EVIDENCE: VERIFIED - `aeq_layout` 15/0; the harness's own check now asks the same question
   through JUCE's real font stack ("and so do all six states the copy module can be in, in
   one of its two forms"), so the two agree by construction rather than by coincidence.
@@ -1940,7 +1940,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
   shot agrees with the font, not with the old table: the drawn ink of that card is 112 px
   wide inside 10 px of air on each side.
   CHECK: ./build/aeq_layout
-  EXPECT: layout: 19 passed, 0 failed
+  EXPECT: layout: 24 passed, 0 failed
   EVIDENCE: VERIFIED - `aeq_layout` 15/0, including "the measurement agrees with the font it
   draws with, separator and all" against Cairo's own numbers read out with fontTools
   (7.606 em = 114.09 px for the long caption, 6.907 em = 103.61 px for the short one).
@@ -2019,7 +2019,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
   exist; equal = read exactly; newer = refuse the whole state and say so rather than apply
   half a decision), and a gate that reads the two functions.
   CHECK: ./build/aeq_state
-  EXPECT: 18 passed, 0 failed
+  EXPECT: 20 passed, 0 failed
   EVIDENCE: VERIFIED - 18 passed, 0 failed.
   FALSIFY: `if (false && version > kStateVersion)` -> "a project written by a newer build
   is refused" FAILS; deleting the `takeProfile` write -> "the take ... is saved with the
@@ -2062,3 +2062,29 @@ at any vocal stem first; the other gates need nothing but the source tree.
   re-running the emitter on the stems does that, and the binary prints that sentence
   every time it runs instead of claiming otherwise.  G74 stays the gate for that claim;
   this is the one that runs anywhere.
+
+- [x] G123: a file includes the header it uses - the class of defect that needs JUCE to see.
+  Two builds of 1.2.81/1.2.82 failed on the same mistake, and neither was visible locally:
+  `CurveView.h` used `aeq::ui::layout::edgeOf` without including `Layout.h`, and
+  `PluginProcessor.cpp` called `ValueTree::setProperty` with two arguments.  Both are in
+  translation units that need JUCE, so **all 48 Linux binaries compiled green while the
+  build was broken** - which is the honest limit of a local gate_check, now measured twice.
+  This gate closes the mechanical half of it: any file that names `layout::` must have a
+  line that includes `Layout.h`.
+  CHECK: ./build/aeq_state
+  EXPECT: 20 passed, 0 failed
+  EVIDENCE: VERIFIED - 20 passed, 0 failed.
+  FALSIFY: delete the `#include "Layout.h"` line from CurveView.h -> "a file uses layout::
+  without including Layout.h: plugin/Source/ui/CurveView.h" FAILS.  The first version of
+  this check PASSED with the include deleted, because a comment in the same file contains
+  the words "Layout.h" - so it now looks for an `#include` line, and the falsification is
+  what found that.
+  NOTE: this does not replace the Windows build as a gate.  It catches one member of a
+  family, and the family is what CI is for.
+
+- [~] G124: one case, one spelling, at every window size.
+  The outside review's list: the three dial names were lowercase while every other caption
+  is uppercase, and the panel said "stabiliser" where the code says Stabilizer.  Both fixed
+  (32 occurrences of the spelling; the three names are uppercase and still fit the 78 px
+  label budget - test_layout walks every window width).  EVIDENCE: UNAVAILABLE as a visual
+  claim until the next CI screenshot; the arithmetic is in test_layout (24 passed).

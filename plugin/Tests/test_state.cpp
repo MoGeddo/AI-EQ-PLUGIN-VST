@@ -112,6 +112,56 @@ int main() {
     checkTrue (has (core, "carriedReso_"),
                "a restored take keeps the notches the detector cannot re-derive from a profile");
 
+    // ------------------------------------------- 4. a header includes what it uses
+    //
+    // The build failed twice in this release on the same class of mistake: a translation
+    // unit used a symbol whose header it never included, and every one of the 48 Linux
+    // binaries still compiled because none of them compiles that TU (CSS/UI code needs
+    // JUCE).  `CurveView.h` used `aeq::ui::layout::edgeOf` and did not include Layout.h;
+    // MSVC said C2039 three seconds into the build, GCC was never asked.
+    //
+    // So: for every source file, if it names `aeq::ui::layout::` or `layout::`, it must
+    // include "Layout.h" (or be Layout.h).  Layout.h has no other includer that would
+    // make this transitive, which is what makes the check exact rather than approximate.
+    {
+        const char* kFiles[] = {
+            "plugin/Source/PluginEditor.cpp", "plugin/Source/PluginEditor.h",
+            "plugin/Source/PluginProcessor.cpp", "plugin/Source/PluginProcessor.h",
+            "plugin/Source/ui/CurveView.h", "plugin/Source/ui/BandRow.h",
+            "plugin/Source/ui/Controls.h", "plugin/Source/ui/PanelCopy.h",
+            "plugin/Source/ui/Theme.h", "plugin/Source/ui/DecisionCurve.h",
+            "plugin/Source/ui/ProblemList.h", "plugin/Source/ui/Wordmark.h",
+            "plugin/Source/ui/Logo.h",
+        };
+        int uses = 0, missing = 0;
+        std::string firstBad;
+        for (const char* f : kFiles) {
+            const auto text = readAll (f);
+            if (text.empty()) continue;
+            if (text.find ("layout::") == std::string::npos) continue;
+            ++uses;
+            // The include directive, not the word "Layout.h": the falsification of this
+            // check passed on its first version because a *comment* in CurveView.h says
+            // "Layout.h (see ui/Layout.h)" - so a file could name the header, not include
+            // it, and the gate went green.  Look for the line that starts with `#include`.
+            bool included = false;
+            for (size_t at = text.find ("#include"); at != std::string::npos;
+                 at = text.find ("#include", at + 1))
+                if (text.find ("Layout.h", at) != std::string::npos
+                    && text.find ("Layout.h", at) - at < 40) { included = true; break; }
+            if (! included) {
+                ++missing;
+                if (firstBad.empty()) firstBad = f;
+            }
+        }
+        checkTrue (uses > 0, "some file uses the layout arithmetic, so this check has teeth");
+        checkTrue (missing == 0,
+                   missing == 0
+                     ? "every file that uses aeq::ui::layout includes Layout.h"
+                     : (std::string ("a file uses layout:: without including Layout.h: ")
+                        + firstBad).c_str());
+    }
+
     std::printf ("\n===== %d passed, %d failed =====\n\n", gPass, gFail);
     return gFail ? 1 : 0;
 }
