@@ -1,0 +1,866 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Geddo AEQ — Locked: Analogue Plate</title>
+<style>
+/* ============================================================================
+   GEDDO AEQ — FINAL DIRECTION: "ANALOGUE PLATE"
+   ----------------------------------------------------------------------------
+   A + B, resolved into one object rather than two ideas stapled together.
+
+   The single rule this panel is built on:
+
+       one continuous machined plate; parts sit ON it, nothing floats ABOVE it.
+
+   That is A's law.  B's contribution is not its look, it is its *hierarchy*:
+   a big quiet field of measurement, controls that recede, and a header that
+   breathes.  So B's spacing and B's restraint, A's matter and A's lighting.
+
+   From C we take exactly one thing: the vermilion discipline.  #EC4F02 is a
+   screen orange - it is pure and it vibrates.  A machined part's orange is a
+   *printed* orange: #D6490C, slightly red, slightly dull, sitting on metal the
+   way silkscreen sits on an anodised face.  Same meaning, better material.
+
+   ---------------------------------------------------------------------------
+   GEOMETRY IS THE SHIPPING GEOMETRY, not a mockup grid.
+   These numbers are read out of plugin/Source/PluginEditor.cpp and ui/Layout.h
+   so the sheet and the build cannot drift:
+       window           1180 x 700          (kDesignW / kDesignH)
+       margin             22               (kMargin)
+       plate radius       16               (kPanelR)
+       hero well radius   14               (kWellR)
+       card radius        12               (kChipR)
+       band card height   96               (Layout.h kChipsDesignH)
+       dial column width  186, 3 columns   (Layout.h kDialColW / kDialColumns)
+       corner inset       16               (kDialCornerInset)
+   Two deviations, both forced, both measured, both shown on the index page:
+     * the dial grows 62 -> 84.  At 62 the knurled skirt is under 0.8 px per
+       ridge and the tick ring is under its 2 px floor, which is exactly what
+       ui/KnobSpec.h records (kKnurlMinBox 84, kKnobTicksMinBox 66).  A's knob
+       cannot live in the shipped 46 px footer.
+     * the footer pays for it, and the hero pays for the footer.  The ledger,
+       in design px, adds up exactly:
+             header   58 -> 78   (+20)
+             top air  10 -> 12   ( +2)
+             gap      2  -> 10   ( +8)
+             hero    458 -> 388  (-70)
+             cards    96 ->  96  (  0)
+             footer   46 ->  88  (+42)
+           net: 686 -> 688, and the plate is 700. Nothing was invented.
+   ---------------------------------------------------------------------------
+   MOTION comes from ui/MotionSpec.h and nowhere else:
+       quick 150 ms · fast 250 ms · smoothOut(0.22,1,0.36,1) · linear for meters
+       LED = colour only.  No scale, no glow animation (MotionSpec.h, seal::ledOn)
+       bounce is banned (MotionSpec.h rule 7)  -> every transition here is an
+       ease-out; none overshoots.
+   ========================================================================= */
+
+:root{
+  /* ---- plugin/Source/ui/Theme.h, verbatim ---------------------------------- */
+  --bg:#0F1218;
+  --surface:#171B22;
+  --surface-hi:#1F242D;
+  --hairline:#39404D;
+  --ink:#F3F2EF;
+  --muted:#BFC3CB;
+  --dim:#8F949F;
+  --take:#0E76EB;
+  --take-ink:#62ADF1;
+  --warn:#FFC24A;
+
+  /* ---- the one change: the accent is printed, not emissive ----------------- */
+  --accent:#D6490C;
+  --accent-hi:#FF7A3C;
+  --accent-ink:#F2703A;        /* 13-16 px type on the plate */
+
+  /* ---- plate stock -------------------------------------------------------- */
+  --plate-a:#262A32;           /* top face, catches the ceiling light */
+  --plate-b:#1B1F26;
+  --plate-c:#14171D;
+  --well:#0A0D12;
+  --alu-a:#9AA2AC;
+  --alu-b:#5A626C;
+  --alu-c:#7E8791;
+
+  /* ---- motion: ui/MotionSpec.h ------------------------------------------- */
+  --t-quick:150ms;
+  --t-fast:250ms;
+  --ease:cubic-bezier(.22,1,.36,1);   /* smoothOut */
+}
+
+/* A custom property is not animatable until it is registered, and an EQ arc
+   that jumps instead of filling is the exact defect this panel is trying to
+   avoid.  Declaring it also gives the value a type, so `--sweep:.465turn`
+   interpolates instead of snapping. */
+@property --sweep{
+  syntax:'<angle>'; inherits:false; initial-value:0turn;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:
+    radial-gradient(120% 90% at 50% -20%, #151922 0%, #0b0d11 55%, #070809 100%);
+  min-height:100vh; display:flex; align-items:center; justify-content:center;
+  padding:24px; overflow:hidden;
+  font-family:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* the window is drawn at true design size and scaled to the viewport, so every
+   measurement below is a real design pixel and not a guess at a responsive one */
+.z{transform-origin:50% 50%; will-change:transform}
+
+/* ============================================================ the plate === */
+.plugin{
+  position:relative; width:1180px; height:700px; border-radius:16px;
+  overflow:hidden; isolation:isolate;
+  /* one billet, one light.  A raking key from the upper left, a cool bounce
+     from the lower right, and a cold edge where the metal turns away. */
+  background:
+    linear-gradient(168deg, var(--plate-a) 0%, var(--plate-b) 34%, var(--plate-c) 100%);
+  box-shadow:
+    0 1px 0 rgba(255,255,255,.10) inset,      /* the milled top edge */
+    0 -1px 0 rgba(0,0,0,.75) inset,           /* and the shadowed bottom */
+    0 0 0 1px rgba(0,0,0,.85),                /* the part's own outline */
+    0 44px 90px -30px rgba(0,0,0,.95),
+    0 3px 10px rgba(0,0,0,.6);
+}
+/* the billet's grain: brushed along X, fading out as the face turns away */
+.plugin::before{
+  content:''; position:absolute; inset:0; pointer-events:none; z-index:0; opacity:.5;
+  background-image:repeating-linear-gradient(90deg,
+    rgba(255,255,255,.020) 0 1px, transparent 1px 3px);
+  mask-image:linear-gradient(180deg,rgba(0,0,0,.85),rgba(0,0,0,.18));
+}
+/* the key light.  One source, upper-left, and it is the ONLY light that decides
+   what is bright: every part below is shaded against this, not against itself. */
+.plugin::after{
+  content:''; position:absolute; inset:0; pointer-events:none; z-index:0;
+  background:radial-gradient(90% 62% at 18% -8%, rgba(255,255,255,.075), transparent 62%);
+}
+
+/* ============================================================== header === */
+.hdr{
+  position:absolute; left:22px; right:22px; top:12px; height:78px; z-index:3;
+  display:flex; align-items:center; gap:20px;
+}
+.mark{display:flex; align-items:center; gap:13px}
+/* the logo is a part: a turned steel boss with a groove, not an icon in a box */
+.boss{
+  width:38px; height:38px; border-radius:50%; position:relative; flex:none;
+  background:conic-gradient(from 205deg,#8E97A2,#525A64 18%,#9BA4AE 37%,#4C545E 58%,
+             #8A939D 76%,#59616B 92%,#8E97A2);
+  box-shadow:0 2px 4px rgba(0,0,0,.8), 0 1px 0 rgba(255,255,255,.22) inset,
+             0 -2px 3px rgba(0,0,0,.55) inset;
+}
+.boss::before{
+  content:''; position:absolute; inset:6px; border-radius:50%;
+  background:radial-gradient(62% 58% at 38% 28%, #3D444E, #1B1F25 62%, #101318);
+  box-shadow:0 1px 2px rgba(0,0,0,.9) inset;
+}
+.boss::after{
+  content:''; position:absolute; inset:13px; border-radius:50%;
+  background:conic-gradient(from 0deg, var(--accent), var(--accent-hi) 40%, var(--accent) 72%,
+             #7A2A06 88%, var(--accent));
+  box-shadow:0 0 8px rgba(214,73,12,.55), 0 0 0 1px rgba(0,0,0,.6);
+}
+.wordmark{
+  font-weight:300; font-size:25px; letter-spacing:.42em; color:var(--ink);
+  line-height:1; padding-right:0;
+}
+.wordmark b{font-weight:700; color:var(--accent-ink); letter-spacing:.30em}
+.tagline{
+  margin-top:6px; font-size:10.5px; letter-spacing:.15em; text-transform:uppercase;
+  color:var(--dim); font-weight:500;
+}
+.hdr-right{margin-left:auto; display:flex; align-items:center; gap:9px}
+
+/* a pill is a machined button, seated in the plate, with a lamp in it */
+.pill{
+  height:32px; padding:0 15px; border-radius:16px; display:flex; align-items:center; gap:8px;
+  font-size:10.5px; font-weight:650; letter-spacing:.12em; text-transform:uppercase;
+  color:var(--muted); white-space:nowrap; position:relative;
+  background:linear-gradient(180deg,#242A33,#191E25);
+  box-shadow:0 1px 0 rgba(255,255,255,.09) inset, 0 -1px 0 rgba(0,0,0,.7) inset,
+             0 2px 5px rgba(0,0,0,.55), 0 0 0 1px rgba(0,0,0,.7);
+}
+.pill b{color:var(--ink); font-weight:650; letter-spacing:.06em}
+.pill .lamp{
+  width:6px; height:6px; border-radius:50%; flex:none;
+  background:var(--take-ink); box-shadow:0 0 7px rgba(98,173,241,.9);
+  transition:background var(--t-quick) linear, box-shadow var(--t-quick) linear;
+}
+/* the sealed pill is the one part that is filled rather than seated: it is a
+   committed state, so it is a printed + lit legend, not another button */
+.pill.sealed{
+  color:#FFE7DC; background:linear-gradient(180deg,#3A1D10,#2A150B);
+  box-shadow:0 1px 0 rgba(255,255,255,.10) inset, 0 -1px 0 rgba(0,0,0,.8) inset,
+             0 0 0 1px rgba(214,73,12,.55), 0 0 22px rgba(214,73,12,.22),
+             0 2px 6px rgba(0,0,0,.6);
+}
+.pill.sealed::after{
+  content:''; position:absolute; inset:3px; border-radius:14px;
+  border:1px solid rgba(255,138,77,.16); pointer-events:none;
+}
+.pill .lamp.warm{background:var(--accent-hi); box-shadow:0 0 8px rgba(255,122,60,.9)}
+
+/* ================================================================ hero === */
+.hero{
+  position:absolute; left:22px; right:22px; top:100px; height:388px; z-index:2;
+  border-radius:14px; overflow:hidden;
+  background:linear-gradient(180deg,#090C11,#0B0F15 62%,#080A0E);
+  box-shadow:
+    0 2px 0 rgba(255,255,255,.045),                 /* top lip catching light */
+    0 -18px 34px rgba(0,0,0,.8) inset,               /* the well's own depth */
+    0 0 0 1px rgba(0,0,0,.9),
+    0 0 0 2px rgba(255,255,255,.030);                /* the machined chamfer */
+}
+.hero svg.plot{position:absolute; left:0; top:0; width:100%; height:100%}
+
+/* ---- the twin ladders: B's contribution, cut into A's plate -------------- */
+.ladders{
+  position:absolute; right:14px; top:14px; height:292px; width:74px;
+  display:flex; gap:9px; z-index:2;
+}
+.rail{
+  flex:1; display:flex; flex-direction:column-reverse; gap:2px; padding:3px;
+  border-radius:5px; background:rgba(0,0,0,.55);
+  box-shadow:0 0 0 1px rgba(0,0,0,.9) inset, 0 1px 0 rgba(255,255,255,.045);
+}
+.seg{flex:1; border-radius:1.5px; background:rgba(255,255,255,.055);
+  transition:background var(--t-quick) linear, box-shadow var(--t-quick) linear}
+.seg.lit{background:var(--take); box-shadow:0 0 6px rgba(14,118,235,.75)}
+.seg.warm{background:var(--warn); box-shadow:0 0 6px rgba(255,194,74,.7)}
+.seg.hot{background:#FF4D5E; box-shadow:0 0 7px rgba(255,77,94,.8)}
+.seg.acc{background:var(--accent); box-shadow:0 0 7px rgba(214,73,12,.8)}
+.railcap{
+  position:absolute; bottom:-14px; font-size:8px; letter-spacing:.11em;
+  color:var(--dim); text-transform:uppercase; font-weight:650;
+}
+
+/* ---- the clamp label, the ribbon and the caption: the panel's own grammar,
+        kept because it is what the product actually says ------------------- */
+.stoprow{
+  position:absolute; left:0; right:0; top:324px; height:12px; z-index:2;
+  display:flex; align-items:center; padding:0 18px;
+}
+.stoprow .word{
+  font-size:9.5px; letter-spacing:.16em; font-weight:700; color:var(--accent-ink);
+  text-transform:uppercase; white-space:nowrap;
+}
+.stoprow .line{
+  flex:1; height:1px; margin-left:10px;
+  background:linear-gradient(90deg,rgba(214,73,12,.55),rgba(214,73,12,.12) 40%,transparent);
+}
+.ribbon{
+  position:absolute; left:18px; right:18px; top:342px; height:22px; z-index:2;
+  display:flex; align-items:center; gap:14px;
+}
+.ribbon .cnt{
+  font-family:"JetBrains Mono",ui-monospace,monospace; font-size:11px; letter-spacing:.04em;
+  color:var(--dim); white-space:nowrap;
+}
+.ribbon .cnt b{color:var(--ink); font-weight:600}
+.ribbon .track{
+  flex:1; height:5px; border-radius:3px; position:relative;
+  background:linear-gradient(180deg,#04060A,#080B10);
+  box-shadow:0 1px 0 rgba(255,255,255,.05), 0 1px 2px rgba(0,0,0,.9) inset;
+}
+.ribbon .fill{
+  position:absolute; inset:0; width:62%; border-radius:3px;
+  background:linear-gradient(90deg,#0A5CB5,var(--take) 70%,var(--take-ink));
+  box-shadow:0 0 12px rgba(14,118,235,.5);
+}
+/* the clamp: a real part that has been dropped onto the take bar */
+.ribbon .clamp{
+  position:absolute; top:-6px; left:62%; width:4px; height:16px; border-radius:2px;
+  margin-left:-2px; background:linear-gradient(180deg,#FFC7A6,var(--accent) 55%,#8A2F06);
+  box-shadow:0 0 9px rgba(214,73,12,.85), 0 1px 2px rgba(0,0,0,.9);
+  transition:left var(--t-fast) var(--ease);
+}
+.ribbon .verdict{
+  font-family:"JetBrains Mono",ui-monospace,monospace; font-size:11px; letter-spacing:.06em;
+  color:var(--accent-ink); white-space:nowrap;
+}
+.caption{
+  position:absolute; left:18px; right:18px; top:372px; height:14px; z-index:2;
+  display:flex; align-items:center; gap:18px;
+}
+.caption .key{
+  font-size:9.5px; letter-spacing:.13em; text-transform:uppercase;
+  color:var(--dim); font-weight:600; white-space:nowrap;
+}
+.caption .legend{
+  margin-left:auto; display:flex; gap:15px; align-items:center;
+  font-size:9.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--dim); font-weight:600; white-space:nowrap;
+}
+.caption .legend i{
+  display:inline-block; width:14px; height:2.5px; border-radius:2px; margin-right:5px;
+  vertical-align:middle;
+}
+
+/* =============================================================== cards === */
+.cards{
+  position:absolute; left:22px; right:22px; top:496px; height:96px; z-index:2;
+  display:flex; gap:9px;
+}
+.card{
+  flex:1; border-radius:12px; position:relative; padding:9px 10px 0; overflow:hidden;
+  background:linear-gradient(180deg,#232831 0%,#1A1F26 52%,#161A21 100%);
+  box-shadow:
+    0 1px 0 rgba(255,255,255,.085) inset,
+    0 -1px 0 rgba(0,0,0,.75) inset,
+    0 3px 9px rgba(0,0,0,.5);
+  transition:transform var(--t-quick) var(--ease), box-shadow var(--t-quick) var(--ease);
+}
+/* the card's lit top face: a one-pixel chamfer that catches the key light */
+.card::before{
+  content:''; position:absolute; left:0; right:0; top:0; height:1px;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.22) 22%,
+             rgba(255,255,255,.10) 70%,transparent);
+}
+.card:hover{
+  transform:translateY(-1px);
+  box-shadow:0 1px 0 rgba(255,255,255,.11) inset, 0 -1px 0 rgba(0,0,0,.75) inset,
+             0 6px 14px rgba(0,0,0,.55);
+}
+.card .r1{display:flex; align-items:baseline; justify-content:space-between}
+.card .idx{
+  font-family:"JetBrains Mono",ui-monospace,monospace; font-size:11px;
+  color:#737A85; letter-spacing:.07em;
+}
+.card .mode{
+  font-size:8.5px; font-weight:700; letter-spacing:.13em; color:#828A96;
+  text-transform:uppercase;
+}
+.card .mode.cut{color:var(--accent-ink)}
+.card .rule{
+  margin-top:5px; height:1px;
+  background:linear-gradient(90deg,rgba(255,255,255,.10),rgba(255,255,255,.02));
+  box-shadow:0 1px 0 rgba(0,0,0,.5);
+}
+.card .db{
+  font-family:"JetBrains Mono",ui-monospace,monospace; font-size:24px; font-weight:500;
+  letter-spacing:-.02em; margin-top:5px; line-height:1.04;
+  text-shadow:0 1px 0 rgba(0,0,0,.9);
+}
+.card .db.cut{color:var(--accent-ink)}
+.card .db.boost{color:var(--take-ink)}
+.card .hz{
+  font-family:"JetBrains Mono",ui-monospace,monospace; font-size:10.5px;
+  color:#7B838F; margin-top:3px; letter-spacing:.01em;
+}
+/* the gain-reduction thread: the one live thing on a card, so it reads as movement
+   rather than as another rule */
+.card .thread{
+  position:absolute; left:10px; right:10px; bottom:8px; height:2.5px; border-radius:2px;
+  background:rgba(255,255,255,.055); overflow:hidden;
+}
+.card .thread i{
+  position:absolute; left:0; top:0; bottom:0; border-radius:2px;
+  background:linear-gradient(90deg,var(--accent),var(--accent-hi));
+  transition:width var(--t-quick) linear;
+}
+.card.live .idx{color:var(--take-ink)}
+.card.live .mode{color:var(--take-ink)}
+
+/* ============================================================== footer === */
+.footer{
+  position:absolute; left:22px; right:22px; top:600px; height:88px; z-index:3;
+  display:flex; align-items:center; gap:24px;
+}
+/* footerCopy(): left = rowLeft + modeW + 20, right = dialGroupLeft - 16.
+   With an unchanged 188 px mode switch that is a 710 px box, and the sentence
+   is drawn there at kCap (20) on a 1.25 pitch - the shipped type, not a
+   re-invented one.  Three lines is the most this row can hold (75 of 88 px). */
+.say{
+  width:710px; flex:none; font-size:20px; line-height:1.25; color:#A8AEB8;
+}
+.say b{color:var(--ink); font-weight:600}
+
+/* the mode switch: a two-position rocker, a real part with a detent */
+/* the mode switch, kept at the shipped width (2 x 90 px keys + an 8 px gutter
+   = 188, i.e. `modeW`, which footerCopy() subtracts from the sentence).  Making
+   it narrower would silently give the sentence 96 px it was never measured
+   against, so the width is a constraint here, not a style choice. */
+.mode{display:flex; flex-direction:column; align-items:center; gap:6px; width:188px; flex:none}
+.rocker{
+  width:188px; height:34px; border-radius:9px; position:relative; padding:3px;
+  display:flex; background:linear-gradient(180deg,#080B0F,#13171D);
+  box-shadow:0 1px 0 rgba(255,255,255,.05), 0 -1px 3px rgba(0,0,0,.9) inset,
+             0 0 0 1px rgba(0,0,0,.9), 0 2px 5px rgba(0,0,0,.6);
+}
+.rocker .knob{
+  position:absolute; top:3px; left:3px; width:90px; height:28px; border-radius:7px;
+  background:linear-gradient(180deg,#4E5762,#2A3038);
+  box-shadow:0 1px 0 rgba(255,255,255,.20) inset, 0 -1px 0 rgba(0,0,0,.6) inset,
+             0 3px 6px rgba(0,0,0,.75);
+  transition:left var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+}
+.rocker.right .knob{
+  left:95px; background:linear-gradient(180deg,#5B4A3E,#33251C);
+  box-shadow:0 1px 0 rgba(255,199,166,.30) inset, 0 -1px 0 rgba(0,0,0,.6) inset,
+             0 3px 6px rgba(0,0,0,.75), 0 0 16px rgba(214,73,12,.28);
+}
+.rocker .lbl{
+  position:relative; z-index:2; flex:1; display:flex; align-items:center;
+  justify-content:center; font-size:10px; font-weight:700; letter-spacing:.13em;
+  color:#69707B; text-transform:uppercase; transition:color var(--t-quick) linear;
+}
+.rocker .lbl.on{color:var(--ink)}
+
+/* ---- a dial column, exactly as ui/Layout.h::dialColumn lays one out ---------
+   186 wide: label and value stacked at the LEFT, the dial at the RIGHT, 16 px
+   of corner inset.  The type is left-aligned to the column, not centred under
+   the knob, because that is what the shipped grid does. */
+/* dialColumn() at scale 1, with the dial at 84 instead of 62:
+       column      186 wide, its right edge at rowRight - 16 (corner inset)
+       dial centre c.right - 16 - 42            -> the dial ends 16 px inside
+       label box   78 wide, ending 8 px left of the dial's edge
+       value box   74 wide, ending AT the dial's edge
+   86 + 84 = 170, and the remaining 16 is the corner inset.  The three columns
+   are flush right, so the group's left edge is rowRight - 16 - 3 * 186. */
+.dialcol{
+  width:186px; flex:none; display:flex; align-items:center; padding-right:16px;
+  margin-left:auto;            /* the three columns are flush right; this pins them */
+}
+.dialcol .read{
+  width:86px; flex:none; display:flex; flex-direction:column; align-items:flex-end;
+  justify-content:center; gap:0;
+}
+/* the shipped type: kCap (17) for the name, kValue (26) for the number, and the
+   name's box is the one that stops 8 px short of the dial.  Measured against
+   ui/FontMetrics.h: "auto-stop" 71.8 px in 78, "100%" 58.2 px in 74 - both fit
+   with room, which is the whole reason the column is 186 and not 150. */
+.dialcol .lbl{
+  padding-right:8px; font-size:17px; font-weight:400; line-height:1.15;
+  color:#B6BCC6; white-space:nowrap;
+}
+.dialcol .val{
+  font-size:26px; font-weight:600; color:var(--ink); line-height:1.1;
+  font-variant-numeric:tabular-nums; letter-spacing:-.01em; white-space:nowrap;
+}
+.dialcol .sub{
+  font-family:"JetBrains Mono",ui-monospace,monospace; font-size:11px;
+  color:#7A828E; white-space:nowrap; margin-top:1px;
+}
+
+/* ======================================================== the knob (84) ===
+   A's part, built from ui/KnobSpec.h's own fractions at box = 84.  Every
+   percentage below is that fraction of the 42 px half-box, so the sheet can be
+   checked against the header's arithmetic instead of by eye:
+
+     body       0.312 -> 26.2 r    cap diameter 52.4   (inset 18.8 %)
+     knurlOut   0.354 -> 29.7 r    the brushed band,  26.2 .. 29.7
+     groove     0.390 -> 32.8 r    the value ring    30.7 .. 34.9
+     tickIn     0.442 -> 37.1 r    the scale         37.1 .. 40.2
+     tickOut    0.478 -> 40.2 r
+
+   A mask's radial-gradient is sized to the *farthest corner* by default, which
+   on a square is 1.414 x the half-box - so an unmasked `86%` ring lands at
+   51 px and is clipped away entirely.  Every mask below says `closest-side`.
+   ======================================================================== */
+.knob{
+  position:relative; width:84px; height:84px; flex:none;
+}
+/* the seat: a recess cut into the plate.  Dark on the upper left, because the
+   key light comes from there and this hole faces away from it. */
+.knob .seat{
+  position:absolute; inset:0; border-radius:50%;
+  background:radial-gradient(circle closest-side at 50% 38%,
+             #14181F 0%, #0B0E13 62%, #06080C 100%);
+  box-shadow:0 -1px 0 rgba(255,255,255,.08), 0 2px 6px rgba(0,0,0,.9) inset;
+}
+/* the travel: 270 deg, opening downward, 225 deg clockwise from 12 o'clock.
+   The track is cut into the seat (darker), the lit part is printed (accent). */
+.knob .track{
+  position:absolute; inset:0; border-radius:50%;
+  background:conic-gradient(from 225deg,
+    rgba(255,255,255,.085) 0deg 0.75turn, transparent 0.75turn 1turn);
+  mask-image:radial-gradient(circle closest-side,
+    transparent 72.6%, #000 74.0%, #000 82.2%, transparent 83.6%);
+  -webkit-mask-image:radial-gradient(circle closest-side,
+    transparent 72.6%, #000 74.0%, #000 82.2%, transparent 83.6%);
+}
+.knob .track .lit{
+  position:absolute; inset:0; border-radius:50%;
+  background:conic-gradient(from 225deg,
+    var(--accent) 0deg var(--sweep,0turn), transparent var(--sweep,0turn) 1turn);
+  transition:--sweep var(--t-quick) linear;
+}
+/* the scale: 24 ticks of 11.25 deg, printed on the PANEL rather than on the
+   knob (B's rule).  Only the 270 deg of travel is ruled - a full ring would
+   claim travel the parameter does not have. */
+.knob .scale{
+  position:absolute; inset:0; border-radius:50%;
+  background:repeating-conic-gradient(from 225deg,
+    rgba(255,255,255,.34) 0deg .80deg, transparent .80deg 11.25deg);
+  mask-image:radial-gradient(circle closest-side,
+    transparent 88.0%, #000 88.6%, #000 95.4%, transparent 96.0%);
+  -webkit-mask-image:radial-gradient(circle closest-side,
+    transparent 88.0%, #000 88.6%, #000 95.4%, transparent 96.0%);
+  opacity:.8;
+}
+/* the brushed aluminium skirt - A's signature.  Not rotationally symmetric:
+   the light bands are fixed to the plate's key light, so the metal has a
+   direction and does not spin with the value. */
+.knob .skirt{
+  position:absolute; inset:15.5%; border-radius:50%;
+  background:
+    conic-gradient(from 198deg,
+      #AAB2BC 0deg, #5C646D 24deg, #99A2AC 58deg, #4E565F 94deg, #8F98A2 130deg,
+      #555D66 166deg, #A4ACB6 202deg, #59616A 238deg, #949DA7 274deg, #515961 310deg,
+      #AAB2BC 360deg);
+  box-shadow:0 3px 8px rgba(0,0,0,.85), 0 1px 0 rgba(255,255,255,.30) inset,
+             0 -2px 4px rgba(0,0,0,.62) inset;
+}
+/* the knurl: 44 ridges (KnobSpec knurlCount), cut only into the band between
+   the cap and the skirt's own edge - 90.4 % to 100 % of the skirt's radius. */
+.knob .skirt::after{
+  content:''; position:absolute; inset:0; border-radius:50%;
+  background:repeating-conic-gradient(from 0deg,
+    rgba(0,0,0,.55) 0deg 2.0deg, rgba(255,255,255,.10) 2.0deg 4.09deg);
+  mask-image:radial-gradient(circle closest-side,
+    transparent 89.0%, #000 90.5%, #000 100%);
+  -webkit-mask-image:radial-gradient(circle closest-side,
+    transparent 89.0%, #000 90.5%, #000 100%);
+}
+/* the lacquered cap: dark, wet, lit by the same key light as the plate.  The
+   specular sits upper-left and never moves - the cap does not rotate, only the
+   needle inside it. */
+.knob .cap{
+  position:absolute; inset:18.8%; border-radius:50%;
+  background:
+    radial-gradient(circle closest-side at 36% 24%,
+      #4C545E 0%, #2B313A 30%, #171B21 64%, #0E1116 100%);
+  box-shadow:0 2px 5px rgba(0,0,0,.88), 0 1px 0 rgba(255,255,255,.16) inset,
+             0 -3px 8px rgba(0,0,0,.82) inset;
+}
+.knob .cap::after{
+  content:''; position:absolute; inset:0; border-radius:50%;
+  background:radial-gradient(34% 24% at 34% 18%, rgba(255,255,255,.48), transparent 72%);
+  mix-blend-mode:screen; pointer-events:none;
+}
+/* the needle: a slot milled into the cap, not a painted line.  It is a layer
+   the size of the whole knob so its origin IS the knob's centre - a needle that
+   pivots a few pixels off centre traces a small circle instead of a radius,
+   which is the single most common way a drawn knob gives itself away. */
+.knob .needle{
+  position:absolute; inset:0; border-radius:50%; transform-origin:50% 50%;
+  transition:transform var(--t-quick) var(--ease);
+}
+.knob .needle::before{
+  content:''; position:absolute; left:50%; top:24.5%; width:3px; height:17px;
+  margin-left:-1.5px; border-radius:1.5px;
+  background:linear-gradient(180deg,#FFDCC6,#FF7A3C 32%,#D6490C 78%,#8B2F06);
+  box-shadow:0 0 7px rgba(214,73,12,.75), 0 0 0 1px rgba(0,0,0,.5);
+}
+.knob.dim .needle::before{
+  background:linear-gradient(180deg,#7F878F,#454C55);
+  box-shadow:0 0 0 1px rgba(0,0,0,.5);
+}
+.knob.dim .skirt{filter:saturate(.30) brightness(.70)}
+.knob.dim .cap{filter:brightness(.80)}
+
+/* ==================================================== interaction states ===
+   Hover and focus are part of the design, not a browser default: a part lifts
+   toward the light and its seat deepens.  150 ms, ease-out, no scale past 1.0 -
+   nothing in this panel may overshoot (MotionSpec.h, rule 7).
+   ======================================================================== */
+.pill:focus-visible, .rocker:focus-visible{
+  outline:2px solid var(--accent-hi); outline-offset:3px;
+}
+.card:focus-visible{outline:2px solid var(--take-ink); outline-offset:3px}
+</style>
+</head>
+<body>
+<div class="z" id="zoom">
+<div class="plugin">
+
+  <!-- ==================================================== header ========= -->
+  <div class="hdr">
+    <div class="mark">
+      <div class="boss"></div>
+      <div>
+        <div class="wordmark">GEDDO<b>AEQ</b></div>
+        <div class="tagline">analogue hardware &nbsp;·&nbsp; digital precision</div>
+      </div>
+    </div>
+    <div class="hdr-right">
+      <div class="pill" tabindex="0"><span class="lamp"></span>scanned <b>45 s</b></div>
+      <div class="pill" tabindex="0">reference <b>A</b></div>
+      <div class="pill sealed"><span class="lamp warm"></span>sealed</div>
+    </div>
+  </div>
+
+  <!-- ====================================================== hero ========= -->
+  <div class="hero">
+    <svg class="plot" viewBox="0 0 1136 388" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="takeFill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#0E76EB" stop-opacity=".30"/>
+          <stop offset="1" stop-color="#0E76EB" stop-opacity=".02"/>
+        </linearGradient>
+        <linearGradient id="decGlow" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#FF7A3C" stop-opacity=".9"/>
+          <stop offset="1" stop-color="#D6490C" stop-opacity=".9"/>
+        </linearGradient>
+      </defs>
+
+      <!-- engraved grid: hairline shadow + a bright counter-line under it, which
+           is how a rule cut into metal actually reads -->
+      <g stroke="#FFFFFF" stroke-opacity=".045" stroke-width="1">
+        <line x1="0" y1="44"  x2="1040" y2="44"/>
+        <line x1="0" y1="88"  x2="1040" y2="88"/>
+        <line x1="0" y1="132" x2="1040" y2="132"/>
+        <line x1="0" y1="176" x2="1040" y2="176"/>
+        <line x1="0" y1="220" x2="1040" y2="220"/>
+        <line x1="0" y1="264" x2="1040" y2="264"/>
+      </g>
+      <g stroke="#000000" stroke-opacity=".45" stroke-width="1">
+        <line x1="0" y1="45"  x2="1040" y2="45"/>
+        <line x1="0" y1="89"  x2="1040" y2="89"/>
+        <line x1="0" y1="133" x2="1040" y2="133"/>
+        <line x1="0" y1="177" x2="1040" y2="177"/>
+        <line x1="0" y1="221" x2="1040" y2="221"/>
+        <line x1="0" y1="265" x2="1040" y2="265"/>
+      </g>
+      <line x1="0" y1="154.5" x2="1040" y2="154.5" stroke="#FFFFFF" stroke-opacity=".10"/>
+      <g stroke="#FFFFFF" stroke-opacity=".032" stroke-width="1">
+        <line x1="130" y1="0" x2="130" y2="318"/>
+        <line x1="288" y1="0" x2="288" y2="318"/>
+        <line x1="446" y1="0" x2="446" y2="318"/>
+        <line x1="604" y1="0" x2="604" y2="318"/>
+        <line x1="762" y1="0" x2="762" y2="318"/>
+        <line x1="920" y1="0" x2="920" y2="318"/>
+      </g>
+
+      <!-- the take: a measured band, blue, because blue means measured -->
+      <path d="M34,158 L92,156 122,151 154,136 182,112 208,96 234,120 262,144
+               290,134 320,126 350,138 382,130 414,142 446,134 478,146 510,140
+               542,146 574,138 606,148 638,142 670,150 702,144 734,152 766,146
+               798,156 830,148 862,160 894,152 926,172 958,186 990,206 L990,158 L34,158 Z"
+            fill="url(#takeFill)"/>
+      <path d="M34,158 L92,156 122,151 154,136 182,112 208,96 234,120 262,144
+               290,134 320,126 350,138 382,130 414,142 446,134 478,146 510,140
+               542,146 574,138 606,148 638,142 670,150 702,144 734,152 766,146
+               798,156 830,148 862,160 894,152 926,172 958,186 990,206"
+            fill="none" stroke="#62ADF1" stroke-width="1.4" stroke-opacity=".8"/>
+
+      <!-- the reference: a white hairline, dashed, above the take -->
+      <path d="M34,150 L112,141 190,122 268,110 346,116 424,122 502,128 580,134
+               658,140 736,146 814,151 892,157 970,163"
+            fill="none" stroke="#FFFFFF" stroke-opacity=".30" stroke-width="1.3"
+            stroke-dasharray="4 5"/>
+
+      <!-- the decision: the plugin's answer, in the printed orange -->
+      <path d="M34,238 L92,220 128,204 164,180 208,160 262,148 316,142 370,138
+               424,140 478,144 532,146 586,148 640,150 694,152 748,154 802,156
+               856,158 910,162 964,166 1018,170"
+            fill="none" stroke="url(#decGlow)" stroke-width="2.4" stroke-linecap="round"/>
+
+      <!-- band posts: a ring cut into the plate with an orange centre, and a
+           second ring for a band that is live -->
+      <g>
+        <g transform="translate(262,148)">
+          <circle r="6.5" fill="#0B0E13" stroke="#2E343D" stroke-width="1.4"/>
+          <circle r="2.1" fill="#D6490C"/></g>
+        <g transform="translate(316,142)">
+          <circle r="6.5" fill="#0B0E13" stroke="#2E343D" stroke-width="1.4"/>
+          <circle r="2.1" fill="#D6490C"/></g>
+        <g transform="translate(370,138)">
+          <circle r="6.5" fill="#0B0E13" stroke="#2E343D" stroke-width="1.4"/>
+          <circle r="2.1" fill="#D6490C"/></g>
+        <g transform="translate(424,140)">
+          <circle r="6.5" fill="#0B0E13" stroke="#2E343D" stroke-width="1.4"/>
+          <circle r="2.1" fill="#D6490C"/></g>
+        <g transform="translate(478,144)">
+          <circle r="6.5" fill="#0B0E13" stroke="#2E343D" stroke-width="1.4"/>
+          <circle r="2.1" fill="#D6490C"/></g>
+        <g transform="translate(532,146)">
+          <circle r="6.5" fill="#0B0E13" stroke="#2E343D" stroke-width="1.4"/>
+          <circle r="2.1" fill="#D6490C"/></g>
+        <g transform="translate(586,148)">
+          <circle r="6.5" fill="#0B0E13" stroke="#2E343D" stroke-width="1.4"/>
+          <circle r="2.1" fill="#D6490C"/></g>
+        <g transform="translate(694,152)">
+          <circle r="6.5" fill="#0B0E13" stroke="#2E343D" stroke-width="1.4"/>
+          <circle r="2.1" fill="#D6490C"/></g>
+      </g>
+      <!-- the two live bands: an open ring, blue, and it is the only thing on
+           the plot that is allowed to move -->
+      <g fill="none" stroke="#62ADF1" stroke-width="1.6">
+        <circle cx="640" cy="150" r="4.4"/>
+        <circle cx="640" cy="150" r="8.6" stroke-opacity=".35"/>
+        <circle cx="748" cy="154" r="4.4"/>
+      </g>
+
+      <!-- the clamp: the pass ended here, and the plate says so -->
+      <line x1="208" y1="0" x2="208" y2="318" stroke="#D6490C" stroke-opacity=".5"
+            stroke-width="1.2" stroke-dasharray="3 5"/>
+      <text x="219" y="22" fill="#F2703A" font-family="JetBrains Mono,monospace"
+            font-size="10.5" letter-spacing="1.1">LOW CUT 118 Hz</text>
+      <text x="34" y="314" fill="#565D68" font-family="JetBrains Mono,monospace"
+            font-size="9.5" letter-spacing="1">20 Hz</text>
+      <text x="1018" y="314" fill="#565D68" font-family="JetBrains Mono,monospace"
+            font-size="9.5" letter-spacing="1" text-anchor="end">20 kHz</text>
+    </svg>
+
+    <!-- the twin ladders: IN / GR, seated into the plate's right end -->
+    <div class="ladders">
+      <div class="rail" title="input">
+        <div class="seg"></div><div class="seg"></div><div class="seg hot"></div>
+        <div class="seg warm"></div><div class="seg warm"></div><div class="seg warm"></div>
+        <div class="seg lit"></div><div class="seg lit"></div><div class="seg lit"></div>
+        <div class="seg lit"></div><div class="seg lit"></div><div class="seg lit"></div>
+        <div class="seg lit"></div><div class="seg lit"></div><div class="seg lit"></div>
+        <div class="seg lit"></div><div class="seg lit"></div><div class="seg lit"></div>
+        <div class="seg lit"></div><div class="seg lit"></div><div class="seg lit"></div>
+        <div class="seg lit"></div><div class="seg lit"></div><div class="seg lit"></div>
+      </div>
+      <div class="rail" title="gain reduction">
+        <div class="seg"></div><div class="seg"></div><div class="seg"></div>
+        <div class="seg"></div><div class="seg"></div><div class="seg"></div>
+        <div class="seg"></div><div class="seg"></div><div class="seg"></div>
+        <div class="seg"></div><div class="seg"></div><div class="seg"></div>
+        <div class="seg"></div><div class="seg"></div><div class="seg"></div>
+        <div class="seg"></div><div class="seg"></div><div class="seg acc"></div>
+        <div class="seg acc"></div><div class="seg acc"></div><div class="seg"></div>
+        <div class="seg"></div><div class="seg"></div><div class="seg"></div>
+      </div>
+      <div class="railcap" style="left:6px">in</div>
+      <div class="railcap" style="left:43px">gr</div>
+    </div>
+
+    <div class="stoprow">
+      <span class="word">stopped by you · 45 s</span>
+      <span class="line"></span>
+    </div>
+
+    <div class="ribbon">
+      <span class="cnt">take <b>45 s</b> · <b>8</b> bands · amir 15</span>
+      <span class="track"><span class="fill"></span><span class="clamp"></span></span>
+      <span class="verdict">static 8 · dynamic 2 · −3.1 dB</span>
+    </div>
+
+    <div class="caption">
+      <span class="key">measured · 20 Hz – 20 kHz · 1/12 oct</span>
+      <span class="legend">
+        <span><i style="background:rgba(255,255,255,.38)"></i>reference</span>
+        <span><i style="background:#62ADF1"></i>take</span>
+        <span><i style="background:#D6490C"></i>decision</span>
+      </span>
+    </div>
+  </div>
+
+  <!-- ===================================================== cards ========= -->
+  <div class="cards">
+    <div class="card" tabindex="0"><div class="r1"><span class="idx">01</span>
+        <span class="mode cut">cut</span></div><div class="rule"></div>
+      <div class="db cut">−1.4</div><div class="hz">200 Hz · Q 1.10</div>
+      <div class="thread"><i style="width:16%"></i></div></div>
+
+    <div class="card" tabindex="0"><div class="r1"><span class="idx">02</span>
+        <span class="mode">boost</span></div><div class="rule"></div>
+      <div class="db boost">+5.9</div><div class="hz">269 Hz · Q 0.90</div>
+      <div class="thread"><i style="width:0%"></i></div></div>
+
+    <div class="card" tabindex="0"><div class="r1"><span class="idx">03</span>
+        <span class="mode cut">cut</span></div><div class="rule"></div>
+      <div class="db cut">−2.6</div><div class="hz">388 Hz · Q 1.00</div>
+      <div class="thread"><i style="width:24%"></i></div></div>
+
+    <div class="card" tabindex="0"><div class="r1"><span class="idx">04</span>
+        <span class="mode">boost</span></div><div class="rule"></div>
+      <div class="db boost">+1.0</div><div class="hz">425 Hz · Q 0.80</div>
+      <div class="thread"><i style="width:0%"></i></div></div>
+
+    <div class="card" tabindex="0"><div class="r1"><span class="idx">05</span>
+        <span class="mode">boost</span></div><div class="rule"></div>
+      <div class="db boost">+1.2</div><div class="hz">4.49 kHz · Q 1.20</div>
+      <div class="thread"><i style="width:0%"></i></div></div>
+
+    <div class="card" tabindex="0"><div class="r1"><span class="idx">06</span>
+        <span class="mode cut">cut</span></div><div class="rule"></div>
+      <div class="db cut">−6.0</div><div class="hz">8.48 kHz · Q 1.40</div>
+      <div class="thread"><i style="width:52%"></i></div></div>
+
+    <div class="card live" tabindex="0"><div class="r1"><span class="idx">07</span>
+        <span class="mode">live</span></div><div class="rule"></div>
+      <div class="db boost">−0.4</div><div class="hz">1.20 kHz · Q 4.50</div>
+      <div class="thread"><i style="width:7%"></i></div></div>
+
+    <div class="card live" tabindex="0"><div class="r1"><span class="idx">08</span>
+        <span class="mode">live</span></div><div class="rule"></div>
+      <div class="db cut">−2.8</div><div class="hz">2.40 kHz · Q 4.50</div>
+      <div class="thread"><i style="width:34%"></i></div></div>
+  </div>
+
+  <!-- ==================================================== footer ========= -->
+  <div class="footer">
+    <div class="say">Sealed at <b>8 bands</b>. The curve is frozen; the dynamic layer keeps working.</div>
+
+    <div class="mode">
+      <div class="rocker right" tabindex="0">
+        <span class="lbl">restore</span><span class="lbl on">match</span>
+        <span class="knob"></span>
+      </div>
+    </div>
+
+    <!-- 186 px columns, label+value left, dial right, 16 px corner inset -->
+    <div class="dialcol">
+      <div class="read"><span class="lbl">strength</span><span class="val">100%</span></div>
+      <div class="knob">
+        <span class="seat"></span><span class="track"><span class="lit"
+          style="--sweep:270deg"></span></span><span class="scale"></span>
+        <span class="skirt"></span><span class="cap"></span>
+        <span class="needle" style="transform:rotate(45deg)"></span>
+      </div>
+    </div>
+
+    <div class="dialcol">
+      <div class="read"><span class="lbl">stabiliser</span><span class="val">62%</span>
+        <span class="sub">−0.8 dB</span></div>
+      <div class="knob">
+        <span class="seat"></span><span class="track"><span class="lit"
+          style="--sweep:167deg"></span></span><span class="scale"></span>
+        <span class="skirt"></span><span class="cap"></span>
+        <span class="needle" style="transform:rotate(9deg)"></span>
+      </div>
+    </div>
+
+    <div class="dialcol">
+      <div class="read"><span class="lbl">auto-stop</span><span class="val">OFF</span>
+        <span class="sub">you stop it</span></div>
+      <div class="knob dim">
+        <span class="seat"></span><span class="track"><span class="lit"
+          style="--sweep:0deg"></span></span><span class="scale"></span>
+        <span class="skirt"></span><span class="cap"></span>
+        <span class="needle" style="transform:rotate(-120deg)"></span>
+      </div>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<script>
+// Draw at true design size, then scale to whatever the preview gives us.  A
+// concept that reflows is a concept you cannot measure; this one only zooms.
+(function () {
+  const stage = document.getElementById('zoom');
+  const W = 1180, H = 700, PAD = 48;
+  function fit() {
+    const s = Math.min((innerWidth - PAD) / W, (innerHeight - PAD) / H, 1);
+    stage.style.transform = 'scale(' + s.toFixed(4) + ')';
+    stage.style.width = W + 'px';
+    stage.style.height = H + 'px';
+  }
+  addEventListener('resize', fit);
+  fit();
+})();
+</script>
+</body></html>

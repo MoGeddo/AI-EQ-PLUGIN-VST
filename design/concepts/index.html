@@ -1,60 +1,65 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Geddo AEQ — UI Concepts, Round 1</title>
+<title>Geddo AEQ — Locked Direction: Analogue Plate</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:#0b0d11;color:#e8e6e1;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  min-height:100vh;padding:26px 22px 60px}
-.wrap{max-width:1240px;margin:0 auto}
+body{background:#0b0d11;color:#e8e6e1;
+  font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  min-height:100vh;padding:24px 20px 56px}
+.wrap{max-width:1260px;margin:0 auto}
 
-/* ---- masthead ------------------------------------------------------------ */
-.head{display:flex;align-items:flex-end;gap:22px;flex-wrap:wrap;padding-bottom:18px;
-  border-bottom:1px solid #22262e;margin-bottom:22px}
-.head h1{font-size:20px;font-weight:650;letter-spacing:-.01em}
-.head h1 em{font-style:normal;color:#EC4F02}
-.head p{font-size:13px;color:#8b8f98;max-width:560px;line-height:1.55}
-.head .round{margin-left:auto;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;
-  color:#8b8f98;border:1px solid #2a2f38;border-radius:999px;padding:6px 13px}
+.head{display:flex;align-items:flex-end;gap:20px;flex-wrap:wrap;padding-bottom:16px;
+  border-bottom:1px solid #22262e;margin-bottom:16px}
+.head h1{font-size:19px;font-weight:650;letter-spacing:-.01em}
+.head h1 em{font-style:normal;color:#FF7A3C}
+.head p{font-size:12.5px;color:#8b8f98;max-width:620px;line-height:1.55;margin-top:5px}
+.badge{margin-left:auto;font-size:10px;letter-spacing:.14em;text-transform:uppercase;
+  color:#FFD9C4;border:1px solid rgba(214,73,12,.55);border-radius:999px;padding:6px 13px;
+  background:rgba(214,73,12,.10);white-space:nowrap}
 
-/* ---- tabs --------------------------------------------------------------- */
-.tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
 .tab{appearance:none;border:1px solid #2a2f38;background:#12151b;color:#a9adb6;
-  border-radius:8px;padding:11px 16px 12px;cursor:pointer;text-align:left;
-  transition:.16s background,.16s border-color,.16s color;min-width:190px;font:inherit}
+  border-radius:8px;padding:10px 15px 11px;cursor:pointer;text-align:left;font:inherit;
+  transition:.16s background,.16s border-color,.16s color;min-width:196px}
 .tab:hover{background:#171b22;border-color:#39404D;color:#d9d7d2}
-.tab b{display:block;font-size:13.5px;font-weight:600;letter-spacing:.01em;margin-bottom:3px}
-.tab s{display:block;text-decoration:none;font-size:11px;color:#7d828c;line-height:1.4}
-.tab[aria-selected="true"]{background:#1b2028;border-color:#EC4F02;color:#fff}
+.tab b{display:block;font-size:13px;font-weight:600;margin-bottom:3px}
+.tab s{display:block;text-decoration:none;font-size:10.5px;color:#7d828c;line-height:1.4}
+.tab[aria-selected="true"]{background:#1b2028;border-color:#D6490C;color:#fff}
 .tab[aria-selected="true"] s{color:#a08d84}
+.tab .tag{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:#FF7A3C;
+  display:block;margin-top:5px;font-weight:650}
 
-/* ---- stage -------------------------------------------------------------- */
-.stage{border:1px solid #22262e;border-radius:12px;overflow:hidden;background:#0b0d11;
-  box-shadow:0 26px 60px -30px #000}
-.stage iframe{display:block;width:100%;height:820px;border:0;background:#0b0d11}
+.stage{border:1px solid #22262e;border-radius:12px;overflow:hidden;
+  box-shadow:0 26px 60px -30px #000;background:#070809}
+.stage iframe{display:block;width:100%;height:790px;border:0;background:#070809}
 
-/* ---- notes -------------------------------------------------------------- */
-.notes{display:grid;grid-template-columns:1.15fr 1fr;gap:14px;margin-top:16px}
-.panel{border:1px solid #22262e;border-radius:10px;background:#0f1218;padding:16px 18px}
-.panel h2{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8b8f98;
-  font-weight:650;margin-bottom:11px}
-.panel ul{list-style:none;display:flex;flex-direction:column;gap:9px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:13px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;margin-top:13px}
+.panel{border:1px solid #22262e;border-radius:10px;background:#0f1218;padding:15px 17px}
+.panel h2{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#8b8f98;
+  font-weight:650;margin-bottom:10px}
+.panel ul{list-style:none;display:flex;flex-direction:column;gap:8px}
 .panel li{font-size:12.5px;line-height:1.55;color:#b8bcc4;padding-left:14px;position:relative}
 .panel li::before{content:'';position:absolute;left:0;top:8px;width:5px;height:5px;
   border-radius:50%;background:#39404D}
 .panel li b{color:#e8e6e1;font-weight:600}
-.panel li.hot::before{background:#EC4F02}
+.panel li.hot::before{background:#D6490C}
+.panel li.ok::before{background:#4AD07A}
 .panel li.warn::before{background:#FFC24A}
 .panel li.warn b{color:#FFC24A}
 
 table{width:100%;border-collapse:collapse;font-size:12px}
-th,td{text-align:left;padding:7px 8px;border-bottom:1px solid #1b2026;vertical-align:top}
-th{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#7d828c;font-weight:650}
-td:first-child{color:#8b8f98;white-space:nowrap}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #1b2026;vertical-align:top}
+th{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:#7d828c;font-weight:650}
+td:first-child{color:#8b8f98;white-space:nowrap;width:1%}
 td b{color:#e8e6e1;font-weight:600}
+td.num{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap;color:#c9cdd4}
+.same{color:#4AD07A}
+.chg{color:#FFC24A}
 
-.foot{margin-top:20px;font-size:12px;color:#7d828c;line-height:1.6}
-.foot code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;
+.foot{margin-top:14px;font-size:11.5px;color:#7d828c;line-height:1.65}
+.foot code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;
   color:#a9adb6;background:#12151b;padding:1px 5px;border-radius:4px}
 </style>
 </head>
@@ -63,70 +68,162 @@ td b{color:#e8e6e1;font-weight:600}
 
   <div class="head">
     <div>
-      <h1>Geddo AEQ — <em>three directions</em>, round 1</h1>
-      <p>Same plugin, same features, same information. Three genuinely different
-         answers to "what is this object?" — a machined plate, a floating instrument,
-         and a light precision faceplate. Judge them as objects first, controls second.</p>
+      <h1>Geddo AEQ — <em>Analogue Plate</em></h1>
+      <p>A + B resolved into one object: A's matter and lighting, B's hierarchy, and one
+         idea borrowed from C — the accent is printed, not emissive. Built at the shipping
+         geometry (1180 × 700), so what you see is what gets coded.</p>
     </div>
-    <div class="round">Nothing implemented yet</div>
+    <div class="badge">locked direction</div>
   </div>
 
   <div class="tabs" role="tablist">
-    <button class="tab" role="tab" data-target="concept-a-lacquer.html" aria-selected="true">
-      <b>A — Lacquer</b><s>Graphite plate · lacquer &amp; brass · warm</s></button>
-    <button class="tab" role="tab" data-target="concept-b-instrument.html" aria-selected="false">
-      <b>B — Instrument</b><s>Floating slabs · anodised · blue-led</s></button>
-    <button class="tab" role="tab" data-target="concept-c-daylight.html" aria-selected="false">
-      <b>C — Daylight</b><s>Enamel faceplate · engraved · vermilion</s></button>
+    <button class="tab" data-target="concept-final-analogue-plate.html" aria-selected="true">
+      <b>Final — Analogue Plate</b>
+      <s>One machined plate · lacquer &amp; brushed alu · printed orange</s>
+      <span class="tag">the merge · built to ship</span></button>
+    <button class="tab" data-target="concept-a-lacquer.html" aria-selected="false">
+      <b>A — Lacquer</b><s>Graphite plate · warm · the source of the material</s>
+      <span class="tag">round 1</span></button>
+    <button class="tab" data-target="concept-b-instrument.html" aria-selected="false">
+      <b>B — Instrument</b><s>Floating slabs · blue-led · the source of the layout</s>
+      <span class="tag">round 1</span></button>
+    <button class="tab" data-target="concept-c-daylight.html" aria-selected="false">
+      <b>C — Daylight</b><s>Enamel faceplate · vermilion · rejected, kept for the record</s>
+      <span class="tag">round 1</span></button>
   </div>
 
-  <div class="stage"><iframe id="frame" src="concept-a-lacquer.html" title="concept preview"></iframe></div>
+  <div class="stage">
+    <iframe id="frame" src="concept-final-analogue-plate.html" title="concept preview"></iframe>
+  </div>
 
-  <div class="notes">
+  <div class="grid3">
+
     <div class="panel">
-      <h2>What is actually different</h2>
-      <table>
-        <tr><th>Axis</th><th>A — Lacquer</th><th>B — Instrument</th><th>C — Daylight</th></tr>
-        <tr><td>Object</td><td>One continuous <b>machined plate</b></td><td>Floating <b>slabs</b> on a field</td><td>Printed <b>enamel faceplate</b></td></tr>
-        <tr><td>Light</td><td>One raking source, top-left</td><td>Horizon glow from behind</td><td>Flat, even room light</td></tr>
-        <tr><td>Knob</td><td>Lacquered dome + knurled skirt</td><td>Anodised cylinder, milled ridge</td><td>Machined aluminium, engraved groove</td></tr>
-        <tr><td>Indicator</td><td>Machined slot needle</td><td>Tick ring printed <i>on the panel</i></td><td>Shadow groove + vermilion flag</td></tr>
-        <tr><td>Switches</td><td>Rocker</td><td>Segmented pill</td><td>Toggle paddle</td></tr>
-        <tr><td>Meter</td><td>Discrete segment ladder</td><td>Twin vertical ladders (IN / GR)</td><td>Horizontal peak strip</td></tr>
-        <tr><td>Band cards</td><td>Machined inset parts</td><td>Rounded cards w/ GR thread</td><td>Inked index cards, engraved rule</td></tr>
-        <tr><td>Accent</td><td><b>#EC4F02</b></td><td>#62ADF1</td><td>#C8451A</td></tr>
-      </table>
+      <h2>Where the direction came from</h2>
+      <ul>
+        <li class="hot"><b>Knobs from A.</b> Lacquered dome on a brushed-aluminium knurled
+            skirt, and the indicator is a slot <i>milled</i> into the cap — a shadow, not a
+            painted line. The skirt's light is fixed to the plate, so the metal has a
+            direction and does not spin with the value.</li>
+        <li><b>Layout from B.</b> A big quiet measurement field, controls that recede, a
+            header that breathes, and the scale printed on the <i>panel</i> instead of on
+            the knob. The twin IN / GR ladders are B's, cut into A's plate.</li>
+        <li><b>One idea from C.</b> <code>#EC4F02</code> is a screen orange — pure, and it
+            vibrates. A machined part's orange is a printed one: <b>#D6490C</b>, slightly
+            red and slightly dull, sitting on metal the way silkscreen sits on anodised
+            face. Same meaning, better material.</li>
+      </ul>
     </div>
 
     <div class="panel">
-      <h2>Honest trade-offs</h2>
+      <h2>What makes it read as hardware</h2>
       <ul>
-        <li class="hot"><b>A</b> is the closest to the existing dark identity — lowest risk to ship, but also the least separation from other EQs in an insert list.</li>
-        <li><b>A</b> needs the most expensive knob art: the knurled skirt is a real filmstrip or a shader, not a gradient.</li>
-        <li><b>B</b> has the strongest hierarchy — big graph, quiet controls. Its weakness is that the tick ring lives on the panel, so the knob cap itself has almost no texture at 100 %.</li>
-        <li class="warn"><b>C</b> is the boldest and the most likely to polarise. A light faceplate is rare in this market — it will be remembered — but some users read light panels as "not pro" and it fights dark DAWs.</li>
-        <li><b>All three</b> keep the same information and the same information <i>order</i>, so switching later is a reskin, not a redesign.</li>
+        <li><b>One light source</b>, upper-left, stated once at the top of the file. Every
+            part is shaded against it: the seat is dark on the upper-left, the cap's
+            specular is upper-left, the card's top edge catches it.</li>
+        <li><b>Nothing floats.</b> Every element is seated in a recess, or proud of the
+            surface by one pixel of highlight and one of shadow. No element has a soft
+            drop shadow that could belong to any layer.</li>
+        <li><b>Parts are turned, fields are printed.</b> Round things get conic gradients
+            (real metal has a direction); flat things get 1 px engraved rules, a dark line
+            with a bright counter-line beneath it.</li>
+        <li><b>The needle pivots at the true centre.</b> The rotator is a layer the size of
+            the whole knob, so the needle traces a radius — not a small circle, which is
+            the commonest way a CSS knob gives itself away.</li>
+      </ul>
+    </div>
+
+    <div class="panel">
+      <h2>Interaction, specified</h2>
+      <ul>
+        <li class="ok"><b>150 ms</b> — a state swap in place: lamp on, word change, arc fill.
+            Ease-out only (<code>smoothOut 0.22,1,0.36,1</code>).</li>
+        <li class="ok"><b>250 ms</b> — a click that moves something: the clamp dropping onto
+            the take bar, the mode switch travelling.</li>
+        <li class="ok"><b>Linear</b> — meters and the live gain-reduction thread. A meter
+            that eases is a meter that lies about when the peak happened.</li>
+        <li><b>No bounce, no overshoot</b>, anywhere. That is <code>MotionSpec.h</code>'s
+            rule 7 written as a CSS constraint, not a taste.</li>
+        <li><b>LED feedback is colour only</b> — no scale, no glow animation, because it
+            sits next to a meter and anything that pulses there reads as audio.</li>
       </ul>
     </div>
   </div>
 
-  <div class="panel" style="margin-top:14px">
-    <h2>What I need from you</h2>
+  <div class="grid" style="margin-top:13px">
+    <div class="panel">
+      <h2>The geometry ledger — why this is buildable</h2>
+      <table>
+        <tr><th>Block</th><th>Shipped</th><th>Locked</th><th></th></tr>
+        <tr><td>window</td><td class="num">1180 × 700</td><td class="num">1180 × 700</td>
+            <td class="same">unchanged</td></tr>
+        <tr><td>margin</td><td class="num">22</td><td class="num">22</td>
+            <td class="same">unchanged</td></tr>
+        <tr><td>header</td><td class="num">58</td><td class="num">78</td>
+            <td class="chg">+20</td></tr>
+        <tr><td>hero</td><td class="num">458</td><td class="num">388</td>
+            <td class="chg">−70</td></tr>
+        <tr><td>band cards</td><td class="num">96</td><td class="num">96</td>
+            <td class="same">unchanged</td></tr>
+        <tr><td>footer</td><td class="num">46</td><td class="num">88</td>
+            <td class="chg">+42</td></tr>
+        <tr><td><b>total</b></td><td class="num">686</td><td class="num">688</td>
+            <td class="same">of 700</td></tr>
+        <tr><td>dial ⌀</td><td class="num">62</td><td class="num">84</td>
+            <td class="chg">forced</td></tr>
+        <tr><td>dial column</td><td class="num">186 × 3</td><td class="num">186 × 3</td>
+            <td class="same">unchanged</td></tr>
+      </table>
+    </div>
+
+    <div class="panel">
+      <h2>The two changes I had to make — and why</h2>
+      <ul>
+        <li class="warn"><b>The dial grows from 62 to 84.</b> <code>ui/KnobSpec.h</code>
+            already says it: below 84 the knurled skirt's ridges are under 0.8 px and read
+            as a smudge (<code>kKnurlMinBox</code>), and below 66 the tick ring is under its
+            2 px floor (<code>kKnobTicksMinBox</code>). <b>A's knob cannot live in a 46 px
+            footer.</b> That is not a style opinion, it is the file's own rule.</li>
+        <li class="warn"><b>The hero gives up 70 px</b> to pay for the footer and the
+            header. 388 px is still the largest thing on the panel, and the layout keeps
+            all four blocks in their shipped order — so this is a re-flow, not a redesign.</li>
+        <li class="ok"><b>The footer columns are untouched</b> at 186 px each with a 16 px
+            corner inset, because that is the arithmetic <code>Layout.h::dialColumn</code>
+            already performs and <code>test_layout.cpp</code> already walks. With an 84 px
+            dial: 86 px of type + 84 px of dial + 16 px of corner = 186 exactly.</li>
+        <li><b>The mode switch stays 188 px wide</b> (2 × 90 + 8), the width
+            <code>footerCopy()</code> subtracts from the sentence box. Narrowing it would
+            hand the sentence space it was never measured against.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:13px">
+    <h2>What is verified, and what is not</h2>
     <ul>
-      <li>Pick <b>one direction</b> to develop — or tell me to <b>mix</b> (e.g. A's knobs on B's layout) or to send a <b>round 2</b>.</li>
-      <li>Tell me if any of them is <b>wrong for the product</b>, not just not-your-taste.</li>
-      <li>Only after that: the component system, filmstrip generation, and the JUCE build.</li>
+      <li class="ok"><b>Verified:</b> the sheet is 1180 × 700 at scale 1 and scales by
+          transform only, so no block reflows; the four blocks' tops and bottoms sum to 688
+          of 700 with no overlap; every class used has a definition; the type sizes are the
+          shipped <code>kMicro / kCap / kValue</code>, and the two footer labels that a gate
+          already measures (“stabiliser” 74.5 px, “auto-stop” 84.4 px at 17 px) fit the 86 px
+          label box; the dial's radii are <code>knobMetrics(84)</code> written out.</li>
+      <li class="warn"><b>Not verified:</b> I cannot render. There is no browser in this
+          sandbox and the Python preview pipeline does not run here, so <b>no screenshot
+          backs any of the above</b>. The visual judgement — whether the lacquer reads wet,
+          whether the knurl reads as machining, whether the orange is printed rather than
+          emissive — is yours, on your screen.</li>
+      <li><b>Not started:</b> filmstrips, the JUCE component system, and any change inside
+          <code>plugin/</code>. Those wait for your word on this frame.</li>
     </ul>
   </div>
 
   <div class="foot">
-    Files: <code>design/concepts/concept-a-lacquer.html</code> ·
-    <code>design/concepts/concept-b-instrument.html</code> ·
-    <code>design/concepts/concept-c-daylight.html</code><br>
-    Type scale, spacing and the accent/ink colours are rooted in <code>plugin/Source/ui/Theme.h</code>
-    (<code>#EC4F02</code>, <code>#0E76EB</code>, <code>#FFC24A</code>, <code>#FF4D5E</code>);
-    C deliberately re-derives the accent as vermilion <code>#C8451A</code> because
-    <code>#EC4F02</code> vibrates badly on enamel. Nothing in <code>plugin/</code> was changed.
+    <code>design/concepts/concept-final-analogue-plate.html</code><br>
+    Round 1 sheets kept beside it: <code>concept-a-lacquer</code> ·
+    <code>concept-b-instrument</code> · <code>concept-c-daylight</code>.<br>
+    Geometry read from <code>PluginEditor.cpp</code>, <code>ui/Layout.h</code>,
+    <code>ui/KnobSpec.h</code>; colour from <code>ui/Theme.h</code>; motion from
+    <code>ui/MotionSpec.h</code>. Nothing in <code>plugin/</code> was changed.
   </div>
 
 </div>
