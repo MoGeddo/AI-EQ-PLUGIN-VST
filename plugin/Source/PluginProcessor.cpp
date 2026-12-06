@@ -100,10 +100,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout AeqAudioProcessor::createLay
                 .withStringFromValueFunction([](float v, int) {
                     return v < 1.f ? juce::String("END OF TAKE") : juce::String((int)v) + " s";
                 })));
-    // The stabiliser: ten moving bands that hold the voice on the curve this take gave
+    // The stabilizer: ten moving bands that hold the voice on the curve this take gave
     // it.  100 % is the product; 0 % takes them out of the path, which is the honest way
     // to hear what they are doing.
-    l.add(std::make_unique<AudioParameterFloat>(kStable, "Stabiliser",
+    l.add(std::make_unique<AudioParameterFloat>(kStable, "Stabilizer",
               NormalisableRange<float>(0.f, 100.f, 1.f), 100.f,
               AudioParameterFloatAttributes().withLabel("%")));
     l.add(std::make_unique<AudioParameterBool>(kBypass, "Bypass", false));

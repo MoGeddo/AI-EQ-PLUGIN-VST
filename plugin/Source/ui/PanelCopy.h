@@ -38,7 +38,7 @@ struct Facts
     int  bands = 0;             // bands in that decision (the frozen ones)
     double heardSeconds = 0.0;  // how much of the take was analysed
     double trustSeconds = 0.0;  // how much the solver wants before it calls it settled
-    int  dynamicLayers = 0;     // layers moving the signal right now (stabiliser + de-esser
+    int  dynamicLayers = 0;     // layers moving the signal right now (stabilizer + de-esser
                                 // + tracked), 0 when nothing is committed
     double movingDb = 0.0;      // and how much they are taking off, in total, right now
     // Who ended the pass.  The user asked "does it scan all the audio or does it stop by
@@ -271,7 +271,7 @@ inline std::string scanLine (const Facts& f)
 // dynamic", as one line, with the live number at the end.
 //
 // `movingLayers` is counted against `bands`, but a moving layer is not one of the bands:
-// the stabiliser has its own ten-band grid and the tracked layers sit on the note.  So the
+// the stabilizer has its own ten-band grid and the tracked layers sit on the note.  So the
 // line never adds them into one total that would be a lie; it prints the frozen count and
 // the moving count side by side, and the dB the moving ones are taking off right now.
 inline std::string layerLine (const Facts& f)
@@ -329,7 +329,7 @@ inline std::string stopRuleLine (double stopAtSeconds, bool dialled, double cloc
 // The footer's summary of what needs no hand.  The gain match is measured on every pass and
 // needs no hand; the dynamic layers run when there is a decision to carry, which is what
 // `committed` says.  It used to claim "+ DYNAMIC" unconditionally once committed, including
-// on the passes where the stabiliser's amount was at zero and no layer was in the path -
+// on the passes where the stabilizer's amount was at zero and no layer was in the path -
 // so the panel advertised a feature that was switched off underneath it.
 inline std::string autoLine (const Facts& f)
 {

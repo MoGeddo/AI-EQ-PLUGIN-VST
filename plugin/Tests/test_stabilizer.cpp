@@ -1,6 +1,6 @@
 // test_stabilizer.cpp - the bank of moving cuts, measured.
 //
-// The claim this file has to earn: the stabiliser holds a take on its own learned
+// The claim this file has to earn: the stabilizer holds a take on its own learned
 // curve, continuously, and it does it without touching what is already on the curve.
 // Every assertion below is a measurement of the output signal, not a check that a
 // number was stored.
@@ -67,7 +67,7 @@ static aeq::Stabilizer::Band bandAt(double hz, double targetDb, double maxGr = 3
 }
 
 int main() {
-    std::printf("\n===== GEDDO AEQ - the stabiliser =====\n\n");
+    std::printf("\n===== GEDDO AEQ - the stabilizer =====\n\n");
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     const double sr = 48000.0;
 
@@ -97,7 +97,7 @@ int main() {
         s.setBands(&b, 1);
 
         // 5 dB over the take, a 2 dB dead band, a 0.6 ratio: the band should cut 1.8 dB.
-        // The number matters - it is the difference between a stabiliser and a compressor
+        // The number matters - it is the difference between a stabilizer and a compressor
         // with a spectrum, and asserting only "it went down" would accept both.
         auto v = swell(1000.0, sr, -26.0, -21.0);
         auto out = v;

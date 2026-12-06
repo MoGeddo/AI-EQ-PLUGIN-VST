@@ -435,7 +435,7 @@ int main() {
                    "8m. once committed, the dynamic layer is part of what runs by itself");
         {
             // ... but only when a layer is actually in the path.  The line used to say
-            // "+ DYNAMIC" for any committed pass, including the ones where the stabiliser's
+            // "+ DYNAMIC" for any committed pass, including the ones where the stabilizer's
             // amount was zero and nothing was moving - advertising a switched-off feature.
             aeq::copy::Facts off = g;
             off.dynamicLayers = 0;

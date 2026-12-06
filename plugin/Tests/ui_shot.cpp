@@ -205,7 +205,7 @@ int runControls(const juce::File& dir) {
             { AeqAudioProcessorEditor::Control::ModeMatch,   "MATCH" },
             { AeqAudioProcessorEditor::Control::StrengthKnob, "strength dial" },
             { AeqAudioProcessorEditor::Control::AutoStopKnob, "auto-stop dial" },
-            { AeqAudioProcessorEditor::Control::StabiliserKnob, "stabiliser dial" },
+            { AeqAudioProcessorEditor::Control::StabilizerKnob, "stabilizer dial" },
         };
         // find each one by scanning the window at 2 px: the layout is the layout, not a
         // number copied into this test
@@ -765,7 +765,7 @@ int runControls(const juce::File& dir) {
         // corner radius, not against the panel's edge - an edge is not a corner.
         for (const auto c : { AeqAudioProcessorEditor::Control::StrengthKnob,
                               AeqAudioProcessorEditor::Control::AutoStopKnob,
-                              AeqAudioProcessorEditor::Control::StabiliserKnob }) {
+                              AeqAudioProcessorEditor::Control::StabilizerKnob }) {
             const auto r = ed->controlBounds (c).toFloat();
             const float corner = 16.0f * k;
             const bool inside = r.getX() >= 0.0f && r.getY() >= 0.0f
@@ -774,7 +774,7 @@ int runControls(const juce::File& dir) {
             check (inside, (juce::String ("the ") + (c == AeqAudioProcessorEditor::Control::StrengthKnob
                                                          ? "strength"
                                                          : c == AeqAudioProcessorEditor::Control::AutoStopKnob
-                                                               ? "auto-stop" : "stabiliser")
+                                                               ? "auto-stop" : "stabilizer")
                             + " dial clears the plate's corner and its bottom edge").toRawUTF8());
         }
 

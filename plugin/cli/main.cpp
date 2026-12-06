@@ -453,7 +453,7 @@ int main(int argc, char** argv) {
         // and a layer that moves the voice without saying how far is the "unclear" the
         // panel kept being reported for.  Same numbers the editor draws.
         std::printf("--- dynamic layers after the pass ---\n");
-        std::printf("stabiliser       : %d bands", core.stabilizerBands());
+        std::printf("stabilizer       : %d bands", core.stabilizerBands());
         if (core.stabilizerBands() > 0) std::printf("  (total %.2f dB)", core.stabilizerTotalDb());
         std::printf("\n");
         for (int i = 0; i < core.stabilizerBands(); ++i)

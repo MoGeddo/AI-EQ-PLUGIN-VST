@@ -49,7 +49,7 @@ struct RestoreSettings {
     double axis1 = 0.0;              // -1 .. +1
     double axis2 = 0.0;              // -1 .. +1
 
-    // The stabiliser's strength, 0..1.  0 takes the bank out of the path entirely.
+    // The stabilizer's strength, 0..1.  0 takes the bank out of the path entirely.
     // The user asked for a plug-in that keeps the take *on* the curve while it plays,
     // not only one that draws a curve once; this is that layer's amount.
     double stabilizer = 1.0;
@@ -151,7 +151,7 @@ struct RestoreState {
 
 class RestoreCore {
 public:
-    // The one Q the stabiliser runs at - it lives in Stabilizer.h, where the filter is, so
+    // The one Q the stabilizer runs at - it lives in Stabilizer.h, where the filter is, so
     // the learn bank and the running bank cannot disagree about it.
     static constexpr double kStabQ = Stabilizer::kQ;
 
@@ -359,7 +359,7 @@ public:
     double trackedSlope(int i) const {
         return (i >= 0 && i < kTrackedMax) ? trackSpec_[size_t(i)].slopeDb : 1.0;
     }
-    // ---- the stabiliser (public, because the editor draws it) ------------------
+    // ---- the stabilizer (public, because the editor draws it) ------------------
     int stabilizerBands() const { return stabPubCount_.load(std::memory_order_relaxed); }
     double stabilizerHz(int i) const {
         return (i >= 0 && i < Stabilizer::kMaxBands) ? stabPubHz_[size_t(i)].load(std::memory_order_relaxed) : 0.0;
@@ -661,10 +661,10 @@ public:
                 trackedPubHz_[size_t(i)].store(b.centreHz(), std::memory_order_relaxed);
             }
 
-            // 3b. the stabiliser.  Ten bands that hold each part of the voice at the
+            // 3b. the stabilizer.  Ten bands that hold each part of the voice at the
             //     level this take had while the plug-in was listening, cutting only when
             //     something pushes above it.  This is the layer that moves *all the time*
-            //     - Ozone's stabiliser, Equator's resonance suppression and AQ's adaptive
+            //     - Ozone's stabilizer, Equator's resonance suppression and AQ's adaptive
             //     curve, in one bank - and it sits last so it sees what the static curve
             //     and the pitch bands left over.
             if (stabActive_ > 0) {
@@ -834,7 +834,7 @@ public:
             for (size_t i = 0; i < n; ++i) chunk[i] = fifo_[size_t((r + i) & kFifoMask)];
             fifoRead_.store(r + n, std::memory_order_release);
             analyzer_.processBlock(chunk.data(), int(n));
-            // The stabiliser's targets are measured by the bank's own detector on this
+            // The stabilizer's targets are measured by the bank's own detector on this
             // very audio, so the number it defends is the number it saw.  Learn-mode
             // bands never cut (maxGrDb 0), so this cannot touch the signal.
             if (learning_ && settings_.learn && !settings_.bypass) {
@@ -1295,7 +1295,7 @@ public:
             for (int i = 0; i < nLayers; ++i) pendingTrack_[size_t(i)] = layers[size_t(i)];
             pendingTrackCount_ = nLayers;
 
-            // The stabiliser's targets, from the same measurement the curve was solved
+            // The stabilizer's targets, from the same measurement the curve was solved
             // from: the level this take had in each band, after the static curve and the
             // pitch layers have had their say.  A band that was never learned keeps a
             // target of -120 dB, so it stays silent forever instead of cutting audio the
@@ -1430,7 +1430,7 @@ public:
             b.reset();
             trackSpec_[size_t(i)] = sp;
         }
-        // the stabiliser travels in the same slot; its targets were measured at commit
+        // the stabilizer travels in the same slot; its targets were measured at commit
         stab_.setAmount(settings_.stabilizer);
         stabActive_ = (settled && settings_.stabilizer > 0.001)
                         ? std::min(pendingStabCount_, Stabilizer::kMaxBands) : 0;
@@ -1449,7 +1449,7 @@ public:
 
     // ------------------------------------------------------------- settings
     void setSettings(const RestoreSettings& s) {
-        // The stabiliser's amount is the one setting that decides whether a layer that is
+        // The stabilizer's amount is the one setting that decides whether a layer that is
         // already solved is in the path, so moving it has to make the audio thread look at
         // the pending slot again - otherwise turning it back up after a commit does
         // nothing until the next solve, and there is no next solve: the pass is frozen.

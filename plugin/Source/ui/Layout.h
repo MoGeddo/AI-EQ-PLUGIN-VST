@@ -6,7 +6,7 @@
 // `(rowWidth - gap * (n - 1)) / n`, so at seven bands a cell is ~150 px wide while it still drew
 // a 26 px number, a "dB" beside it and a right-aligned 150 px box holding "371 Hz · Q 0.90" -
 // they landed on each other ("+3.4 dB Q 2.20" printed on top of itself).  In the footer the
-// dials' labels, their values and the stabiliser's live dB were placed from constants (370 /
+// dials' labels, their values and the stabilizer's live dB were placed from constants (370 /
 // 202 / 52 px from the right edge, a 60 px value box, a 14 px vertical step for a 26 px number),
 // so "100.0 dB" ran under the strength dial's "100%".
 //
@@ -23,10 +23,53 @@
 // header only compares those numbers.
 #include <algorithm>
 #include <cstddef>
+#include <vector>
 
 #include "FontMetrics.h"
 
 namespace aeq::ui::layout {
+
+// ---- the graph's scale ----------------------------------------------------------
+//
+// The plot draws a curve in a fixed dB window (+/-30 dB around the take's own 1 kHz),
+// and a real take can leave it: a voice with a loud low end sits above the top, a take
+// whose top end has been eaten sits below the bottom.  The drawing clamps those points
+// to the edge, which is what every analyser does - and it is also how a *flat line at
+// the bottom of the graph* starts to read as "the measurement is -30 dB there" instead
+// of "the measurement is off this scale".  The outside review of 1.2.80 read exactly
+// that: "the measured curve looks cut - flat at -30 from 1.5 k to 9 k, the user will
+// think it is clipping".
+//
+// So "is this point inside the window" is arithmetic, and it lives here where a test can
+// walk it: the paint code uses `edgeOf` to split the curve into the part it may draw
+// solid and the part it must draw faintly, and `curveFit` is what a gate asserts on.
+enum class Edge { In, Above, Below };
+
+inline Edge edgeOf (double db, double minDb, double maxDb) noexcept
+{
+    if (db > maxDb) return Edge::Above;
+    if (db < minDb) return Edge::Below;
+    return Edge::In;
+}
+
+struct CurveFit
+{
+    int in = 0, above = 0, below = 0;
+    int size() const noexcept { return in + above + below; }
+    bool clipped() const noexcept { return above > 0 || below > 0; }
+};
+
+inline CurveFit curveFit (const std::vector<double>& relDb, double minDb, double maxDb) noexcept
+{
+    CurveFit f {};
+    for (double v : relDb)
+        switch (edgeOf (v, minDb, maxDb)) {
+            case Edge::In:    ++f.in;    break;
+            case Edge::Above: ++f.above; break;
+            case Edge::Below: ++f.below; break;
+        }
+    return f;
+}
 
 // ---- the band card ---------------------------------------------------------------
 // Three rows and a rule, the way the reference's kit-03 cards stack a title, a value and a
@@ -212,7 +255,7 @@ struct DialColumn
 
 constexpr int kDialColumns = 3;
 // The column has to hold the dial (62) + the inset that keeps it off the corner (16) + the
-// widest label under it ("stabiliser", 82 px of Cairo 15) with air between them.  150 was the
+// widest label under it ("stabilizer", 82 px of Cairo 15) with air between them.  150 was the
 // first number and it forgot the label: with 62 + 16 there were 72 px left for a word that
 // needs 82, so the label's box crossed into the previous column's dial.  The 1.2.67 CI run
 // failed on exactly that ("each footer dial clears its neighbour's label", at 1240, 1024 and

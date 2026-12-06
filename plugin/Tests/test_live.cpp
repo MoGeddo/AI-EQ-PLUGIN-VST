@@ -51,7 +51,7 @@ static int bandAt(const aeq::LiveSpectrum& L, double f) {
 //
 // The report was "نقط ثابتة مش بتتحرك وفي نقط بتظهر وتختفي" - points that do not move, and
 // points that appear and disappear - shown next to a headline that read "STATIC 11 .
-// DYNAMIC 0".  The stabiliser was working (measured: 20 % of the pass with a layer cutting
+// DYNAMIC 0".  The stabilizer was working (measured: 20 % of the pass with a layer cutting
 // up to 2.5 dB) and the panel was drawing the static decision only, so the ten bands that
 // actually move were nowhere on the graph, and every circle that WAS drawn was frozen.  A
 // moving layer that is not drawn cannot be told apart from a layer that does not exist.
@@ -66,7 +66,7 @@ static int bandAt(const aeq::LiveSpectrum& L, double f) {
 static void g116TheDrawnPictureMoves()
 {
     const double sr = 48000.0;
-    // a take with phrases, a syllable rate and 6 dB of accent, so the stabiliser has
+    // a take with phrases, a syllable rate and 6 dB of accent, so the stabilizer has
     // something to hold and the levels actually move
     std::vector<float> take(size_t(60.0 * sr));
     for (size_t i = 0; i < take.size(); ++i) {

@@ -18,7 +18,7 @@
 // octave, 42.7 ms windows, gated frames) and compared it against a corpus table that was
 // produced by a *different* program (1/3-octave, register-corrected, smoothed to 1/6,
 // resampled).  Two different instruments, two different statistics - the same class of
-// error that made the stabiliser cut 6 dB on a quiet take (see GATES G71), only at the
+// error that made the stabilizer cut 6 dB on a quiet take (see GATES G71), only at the
 // corpus boundary where nobody could see it.
 //
 // A Profile is the fix: a spectrum measured by *this* analyser, in *this* frame, that can

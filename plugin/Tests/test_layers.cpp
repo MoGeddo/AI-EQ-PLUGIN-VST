@@ -264,7 +264,7 @@ int main() {
         return r.play(take);
     };
 
-    // 6 dB of range is what the core itself gives such a layer (it is a stabiliser, not a
+    // 6 dB of range is what the core itself gives such a layer (it is a stabilizer, not a
     // compressor), and 18 dB is the same band with the room to hold outright - the pair
     // shows that the mechanism can hold, and what the shipped range buys.
     const double kCoreRange = 6.0;

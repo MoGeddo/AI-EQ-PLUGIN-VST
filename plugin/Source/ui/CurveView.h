@@ -342,30 +342,67 @@ private:
                 if (m.freqs[i] >= 900 && m.freqs[i] < 1150) { ref += v[i]; ++n; }
             return n ? ref / n : 0.0;
         };
+        // The curve, drawn honestly at its own scale.
+        //
+        // It used to be clamped into the plot: every point outside the window was pushed
+        // to the edge, so a take whose level fell 30 dB below its own 1 kHz was drawn as a
+        // *flat line along the bottom of the graph* - the outside review of 1.2.80 read
+        // that, correctly, as "the curve is clipped and the user will think the
+        // measurement is -30 dB there".  The flat line was the clamp, not the data.
+        //
+        // Now a point inside the window is a solid line, and a point outside it lets the
+        // line leave the plot (dashed, under the plot's clip region): the one convention
+        // that cannot be mistaken for a measurement, because it visibly continues
+        // somewhere else.  When anything is off the window the plot also says so in its
+        // own corner with the real number, so the reading exists where the curve does not.
+        struct Curves { juce::Path inWindow, offScale; };
         auto pathOf = [&] (const std::vector<double>& v, double ref, bool skipSilent) {
-            juce::Path p;
-            bool started = false;
+            Curves c;
+            bool startedSolid = false, startedOff = false;
             for (size_t i = 0; i < m.freqs.size() && i < v.size(); ++i) {
                 const double f = m.freqs[i];
                 if (f < kFmin || f > kFmax) continue;
-                if (skipSilent && v[i] <= -119.0) { started = false; continue; }
+                if (skipSilent && v[i] <= -119.0) {
+                    startedSolid = startedOff = false;
+                    continue;
+                }
                 const double rel = v[i] - ref;
-                // A take with a loud low end sits above the top of a fixed +18 dB window;
-                // it clips there, the way every analyser in this market clips, instead of
-                // leaving a hole in the line where the voice went over.
-                const float x = xOf (f), y = yOf (juce::jlimit (kDbMin, kDbMax, rel));
-                if (! started) { p.startNewSubPath (x, y); started = true; } else p.lineTo (x, y);
+                const auto edge = aeq::ui::layout::edgeOf (rel, kDbMin, kDbMax);
+                // a point off the window sits just outside it, so the line leaves the plot
+                // instead of lying along its edge
+                const double shown = edge == aeq::ui::layout::Edge::Above ? kDbMax + 1.0
+                                   : edge == aeq::ui::layout::Edge::Below ? kDbMin - 1.0 : rel;
+                const float x = xOf (f), y = yOf (shown);
+                if (edge == aeq::ui::layout::Edge::In) {
+                    if (! startedSolid) { c.inWindow.startNewSubPath (x, y); startedSolid = true; }
+                    else                 c.inWindow.lineTo (x, y);
+                } else {
+                    if (! startedOff) { c.offScale.startNewSubPath (x, y); startedOff = true; }
+                    else               c.offScale.lineTo (x, y);
+                }
             }
-            return p;
+            return c;
+        };
+        // one place that draws a curve, so the solid part and the off-scale part can never
+        // disagree about colour, width or clip
+        const auto stroke = [&] (const Curves& c, juce::Colour col, float width) {
+            g.setColour (col);
+            g.strokePath (c.inWindow, juce::PathStrokeType (width));
+            if (! c.offScale.isEmpty()) {
+                const float dashes[] = { 3.0f, 4.0f };
+                juce::PathStrokeType (width - 0.3f).createDashedStroke (
+                    c.offScale, c.offScale, dashes, 2);
+                g.strokePath (c.offScale, juce::PathStrokeType (width - 0.3f));
+            }
         };
 
         if (! m.bandDb.empty()) {                       // the settled mean of the take
-            g.setColour (Palette::text().withAlpha (0.22f));
-            g.strokePath (pathOf (bandMean, reference (bandMean), true), juce::PathStrokeType (1.0f));
+            stroke (pathOf (bandMean, reference (bandMean), true),
+                    Palette::text().withAlpha (0.22f), 1.0f);
         }
         if (data_.peakDb.size() == m.freqs.size()) {    // peak hold, falling 18 dB/s
-            g.setColour (Palette::accent2().withAlpha (0.28f));
-            g.strokePath (pathOf (peak, reference (live), true), juce::PathStrokeType (1.0f));
+            stroke (pathOf (peak, reference (live), true),
+                    Palette::accent2().withAlpha (0.28f), 1.0f);
         }
         // the body under the curve: the render shows the take as an area, and a bare
         // line on a dark well reads as a wire rather than as the voice
@@ -391,8 +428,25 @@ private:
             }
         }
 
-        g.setColour (Palette::accent2());               // the live analyser
-        g.strokePath (pathOf (live, reference (live), true), juce::PathStrokeType (1.8f));
+        stroke (pathOf (live, reference (live), true), Palette::accent2(), 1.8f);
+        // and the honest note in the corner when part of the take is off the window:
+        // the curve visibly leaves the plot, and this says by how much, so the flat line
+        // that used to imply "the measurement is -30 dB here" cannot come back.
+        {
+            const double ref = reference (live);
+            std::vector<double> rel (live.size(), 0.0);
+            for (size_t i = 0; i < live.size() && i < rel.size(); ++i) rel[i] = live[i] - ref;
+            const auto fit = aeq::ui::layout::curveFit (rel, kDbMin, kDbMax);
+            if (fit.clipped() && plot_.getWidth() > 300.0f) {
+                const auto text = fit.below > 0
+                    ? juce::String ("below -30 dB: ") + juce::String (fit.below) + " bands"
+                    : juce::String ("above +30 dB: ") + juce::String (fit.above) + " bands";
+                const juce::Rectangle<float> box (plot_.getRight() - 150.0f,
+                                                   plot_.getBottom() - 18.0f, 142.0f, 14.0f);
+                label (g, text, box.toNearestInt(), Palette::muted().withAlpha (0.85f),
+                       12.0f, juce::Justification::centredRight, false);
+            }
+        }
     }
 
     void drawEnvelope (juce::Graphics& g) {
@@ -573,13 +627,12 @@ private:
     // and not a constant in the paint code, so the answer cannot drift from the drawing.
     static constexpr double dbMin() { return kDbMin; }
     static constexpr double dbMax() { return kDbMax; }
-    // Is this curve's own range inside the graph's?  A curve that pins at the top edge
-    // reads as clipping even when it is not, which is exactly what the review saw on a
-    // take whose measured level sat 30 dB under its own 1 kHz.
-    static bool curveFitsScale (const std::vector<double>& relativeDb, double marginDb = 0.0) {
-        for (double v : relativeDb)
-            if (! (v >= kDbMin + marginDb && v <= kDbMax - marginDb)) return false;
-        return true;
+    // ... and the question itself, in ui/Layout.h where the other geometry lives:
+    // how much of this curve is inside the window, and how much is off it in each
+    // direction.  A curve that is half off the bottom is not an error - it is a fact
+    // about the take that the drawing has to *say* rather than clamp to a flat line.
+    static aeq::ui::layout::CurveFit curveFit (const std::vector<double>& relativeDb) {
+        return aeq::ui::layout::curveFit (relativeDb, kDbMin, kDbMax);
     }
 
     void drawLegend (juce::Graphics& g, juce::Rectangle<float> r) {

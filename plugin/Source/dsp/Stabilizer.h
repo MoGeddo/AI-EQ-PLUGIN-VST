@@ -1,4 +1,4 @@
-// The stabiliser: a bank of moving cuts that keeps the take on its own learned curve.
+// The stabilizer: a bank of moving cuts that keeps the take on its own learned curve.
 //
 // Three of the four reference plugins do something this plugin did not:
 //
@@ -34,7 +34,7 @@
 //     same measurement the static curve is solved against - so there is no second
 //     opinion about "how loud is too loud" competing with the first.
 //   * bounded.  3 dB per band, 6 dB in total, and a hard 0.6 x excess ratio, because a
-//     stabiliser that can move 12 dB at 200 Hz is a compressor with a spectrum.
+//     stabilizer that can move 12 dB at 200 Hz is a compressor with a spectrum.
 //   * block-safe.  No allocation, no locks, no branches on anything but numbers.
 #pragma once
 
@@ -115,7 +115,7 @@ public:
     // arithmetically, which is the worst kind of wrong.  With the corpus slope the target
     // rises with the loudness the way a real voice's spectrum does, so what is left for
     // the bank to cut is the part of the phrase that is louder *than the take at that
-    // frequency* - which is what a stabiliser is for.
+    // frequency* - which is what a stabilizer is for.
     void setLoudness(double loudDb) { loudNow_ = loudDb; }
 
     // ---- the learn pass ------------------------------------------------------
@@ -222,7 +222,7 @@ public:
             // published a total floored at -6 dB and then let ten bells each take their
             // own 3 dB.  On a take where several bands peak together - a sibilant, a
             // plosive, a harmonic stack - that is 14.7 dB of cut at one frequency, which
-            // is not a stabiliser, it is an unlabelled compressor with a spectrum.  The
+            // is not a stabilizer, it is an unlabelled compressor with a spectrum.  The
             // measured worst case on a 90 s take was 14.67 dB.
             //
             // So the wants are solved first, their sum is held to the ceiling, and only
@@ -401,7 +401,7 @@ private:
     std::array<double, kMaxBands> histLo_{}, histHi_{};
 
     // 4 ms attack / 180 ms release: fast enough to catch a plosive, slow enough that a
-    // vibrato does not pump the band - the same numbers a mastering stabiliser uses.
+    // vibrato does not pump the band - the same numbers a mastering stabilizer uses.
     double attackMs  = 4.0;
     double releaseMs = 180.0;
     double detectorMs = 30.0;     // how long the band's level estimate takes to settle
@@ -415,7 +415,7 @@ private:
     //     every note it exists to leave alone.
     //   * the 75th percentile.  That is the opposite error: it sits near the top of the
     //     singing level, so almost nothing in the take is above it, and 1.2.77 shipped a
-    //     stabiliser that was further from the reference than it was from zero.
+    //     stabilizer that was further from the reference than it was from zero.
     // The median of the *voiced* level - which is what this accumulator holds, because only
     // blocks over -70 dBFS are counted - is the level the voice is at half the time it is
     // singing.  That is a reference: half of what is sung is over it and half is under, so

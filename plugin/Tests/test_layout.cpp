@@ -1,7 +1,7 @@
 // test_layout.cpp - the band row and the footer never overlap, at any band count.
 //
 // The screenshot the user sent is the specification for this file: at **7 bands** the cells
-// read "+3.4 dB Q 2.20" on top of each other, and at the footer "100.0 dB" (the stabiliser
+// read "+3.4 dB Q 2.20" on top of each other, and at the footer "100.0 dB" (the stabilizer
 // readout) ran under the strength dial's "100%".  Both are the same bug - a fixed offset
 // inside a row whose contents vary - and both are arithmetic, so both are checked here for
 // every band count the product can produce (1..8) and every window size it allows.
@@ -283,7 +283,7 @@ int main() {
     // failed "each footer dial clears its neighbour's label", because nothing here ever
     // compared a *label's* width with the box it was drawn in.  A label beside the value
     // needs column width for the dial AND the value AND the word; stacked, it needs the
-    // width of the widest word only - and "stabiliser" (82 px at Cairo 15) is the widest
+    // width of the widest word only - and "stabilizer" (82 px at Cairo 15) is the widest
     // word on the row, so it is the one that decides.
     {
         bool ok = true;
@@ -291,7 +291,7 @@ int main() {
         for (const float rowW : rows)
             for (int i = 0; i < kDialColumns; ++i) {
                 const auto c = dialColumn (i, rowW - margin, 640.0f, 46.0f, 1.0f);
-                const float labelW = tightMicroWidth ("stabiliser");
+                const float labelW = tightMicroWidth ("stabilizer");
                 const float slack = c.labelBoxW - labelW;
                 if (slack < worstSlack) worstSlack = slack;
                 // the label's box must be inside the column, left of the dial
@@ -438,6 +438,42 @@ int main() {
         std::printf ("        worst room for the strip sentence %.0f px\n", worst);
         check (ok, "the strip's sentence fits between the scan readout and the legend, and "
                    "the legend never starts left of it - at every window size");
+    }
+
+    // ---- the graph's window: a curve off the scale must be *sayable* -------------
+    //
+    // The outside review of 1.2.80 read the panel's measured curve as clipped: a flat
+    // line along the bottom of the plot from 1.5 kHz to 9 kHz, on a +/-30 dB scale.  That
+    // flat line was the paint code clamping off-scale points to the edge - which is how
+    // "off the scale" turns into "the measurement is -30 dB here".  `curveFit` is the
+    // arithmetic the drawing now uses to tell the two apart, so this is where it is
+    // asserted.
+    {
+        auto check = [&] (bool ok, const char* what) {
+            std::printf ("  %s  %s\n", ok ? "ok  " : "FAIL", what);
+            if (ok) ++passed; else ++failed;
+        };
+        std::vector<double> healthy (40, 0.0);
+        for (int i = 0; i < 40; ++i) healthy[size_t (i)] = 12.0 * std::sin (i * 0.3);
+        auto f = aeq::ui::layout::curveFit (healthy, -30.0, 30.0);
+        check (! f.clipped() && f.in == 40, "a curve inside the window reports nothing clipped");
+
+        std::vector<double> eaten (40, 0.0);
+        for (int i = 20; i < 40; ++i) eaten[size_t (i)] = -34.0;   // the review's flat line
+        f = aeq::ui::layout::curveFit (eaten, -30.0, 30.0);
+        check (f.below == 20 && f.in == 20,
+               "a curve that leaves the bottom of the window is counted, not silently clamped");
+        check (f.clipped(), "and the plot knows it has something to say about the scale");
+
+        std::vector<double> hot (40, 0.0);
+        for (int i = 0; i < 10; ++i) hot[size_t (i)] = 36.0;       // a take with a loud low end
+        f = aeq::ui::layout::curveFit (hot, -30.0, 30.0);
+        check (f.above == 10 && f.in == 30, "and so is a curve that leaves the top");
+
+        check (aeq::ui::layout::edgeOf (30.0, -30.0, 30.0) == aeq::ui::layout::Edge::In
+               && aeq::ui::layout::edgeOf (30.1, -30.0, 30.0) == aeq::ui::layout::Edge::Above
+               && aeq::ui::layout::edgeOf (-30.1, -30.0, 30.0) == aeq::ui::layout::Edge::Below,
+               "the window's own edges count as inside it");
     }
 
     std::printf ("layout: %d passed, %d failed\n", passed, failed);

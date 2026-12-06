@@ -22,7 +22,7 @@
 //   * every static band in the path (peaks and shelves, plus the user's trim on each)
 //   * the low cut, as its own magnitude response, because it is the section that lives
 //     below the lowest band
-// What is deliberately not in it: the moving layers.  The stabiliser, the de-esser and the
+// What is deliberately not in it: the moving layers.  The stabilizer, the de-esser and the
 // pitch-tracked bands change every block, so a single drawn line cannot be their sum -
 // their live total is the number on the stop row (STATIC n . DYNAMIC n . x dB).
 

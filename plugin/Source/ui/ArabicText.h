@@ -42,7 +42,7 @@ enum class Face { Regular, SemiBold };
 inline juce::String u8 (const char* utf8) { return juce::String::fromUTF8 (utf8); }
 
 // A number that keeps its width.  Every readout on this panel changes while the audio
-// plays - the level match, the stabiliser's total, the strengths - and a value going from
+// plays - the level match, the stabilizer's total, the strengths - and a value going from
 // 9.4 to 10.1 used to move the glyph after it by half a digit, which reads as the label
 // twitching.  `impeccable` calls this tabular figures and `make-interfaces-feel-better`
 // calls it "the number must not reflow"; JUCE has no OpenType feature switch, so the

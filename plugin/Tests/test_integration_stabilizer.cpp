@@ -59,7 +59,7 @@ static std::vector<float> voice(double f0, double seconds, double gainDb) {
     return x;
 }
 
-// the same voice, with one resonance ringing on it - the thing a stabiliser exists for
+// the same voice, with one resonance ringing on it - the thing a stabilizer exists for
 static std::vector<float> resonant(const std::vector<float>& dry, double hz, double db) {
     auto bq = aeq::Biquad::peaking(hz, 2.0, db, kSr);
     std::vector<float> y = dry;
@@ -116,7 +116,7 @@ struct Rig {
 };
 
 int main() {
-    std::printf("\n===== GEDDO AEQ - the stabiliser in the chain =====\n\n");
+    std::printf("\n===== GEDDO AEQ - the stabilizer in the chain =====\n\n");
     std::setvbuf(stdout, nullptr, _IONBF, 0);
 
     const auto take   = voice(196.0, 20.0, 0.0);     // what the plug-in listens to
@@ -151,7 +151,7 @@ int main() {
 
     // ---- 2. after the stop, on the take's own level, it is inaudible ----------
     {
-        const auto a = on.run(same);        // committed by now: stabiliser on
+        const auto a = on.run(same);        // committed by now: stabilizer on
         const auto b = off.run(same);       // identical chain, bank off
         const double da = magAt(a, 196.0, 0.2, 1.2), db = magAt(b, 196.0, 0.2, 1.2);
         const double dt = on.core->stabilizerTotalDb();

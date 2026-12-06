@@ -154,7 +154,7 @@ public:
     // The measurement as the comparison sees it: smoothed to the target's bandwidth.
     // Every metric in this file goes through here, so the solver's objective and the
     // number on the panel cannot be two different quantities (the mistake G71 found in
-    // the stabiliser, one layer down).
+    // the stabilizer, one layer down).
     static std::vector<double> asMeasured(const SolveInput& in) {
         std::vector<double> m = in.levelDb;
         smoothLogPower(m, in.targetWidthOct, 12.0);   // no-op when the width is 0

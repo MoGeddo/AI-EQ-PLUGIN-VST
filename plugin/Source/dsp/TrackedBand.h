@@ -183,7 +183,7 @@ public:
             // analyser's 1/3-octave level and this band's own detector, i.e. a 2.4 dB
             // offset that has nothing to do with the voice.
             double want = (tuning_.slopeDb >= 0.999) ? 0.0 : (targetNow - meas);
-            // The dead band is what makes this a stabiliser instead of a compressor on one
+            // The dead band is what makes this a stabilizer instead of a compressor on one
             // harmonic: inside it the band does nothing, so an ordinary note passing
             // through is not ridden.  Outside it the band aims at the target properly -
             // two earlier versions got this wrong in opposite ways: one removed only the

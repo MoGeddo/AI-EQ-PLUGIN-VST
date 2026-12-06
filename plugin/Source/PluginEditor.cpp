@@ -95,9 +95,23 @@ const char* kModeMatch   = "MATCH";
 // 1.2.26 window reads "CONSENSUS Â· AUTO GAIN" because a literal was at the mercy of the
 // build's source encoding.  One copy, used by every line that separates two facts.
 const char* kMidDot    = "  \xc2\xb7  ";
-const char* kStrength  = "strength";
-const char* kAutoStop  = "auto-stop";
-const char* kStabiliser = "stabiliser";
+// The three dials' names, in the one case the rest of the panel speaks.
+//
+// They were lowercase ("strength", "auto-stop", "stabilizer") while every other word on
+// the panel is an uppercase caption - STATIC, SCANNED, STOPPED BY YOU, AUTO GAIN.  The
+// outside review of 1.2.80 listed it as one of the things that makes the panel feel
+// unfinished, and it is right: two cases on one surface reads as two authors.
+//
+// Uppercase costs width, and width here is a *measured* budget: the label box is 78 px
+// (kDialColW 186 - 84 dial - 16 corner - 8 air) and "AUTO-STOP" in Cairo 17 is 84.4 px,
+// which does not fit - test_layout.cpp walks every window width and would fail.  So the
+// three names are the SHORT ones that do fit every case they are drawn in (STABILIZER
+// 84.4 px is the longest, and it is drawn at kCap 17 * sy, where sy shrinks with the
+// window).  If a future name does not fit, the gate says so; it does not become lowercase
+// again.
+const char* kStrength  = "STRENGTH";
+const char* kAutoStop  = "AUTO-STOP";
+const char* kStabilizer = "STABILIZER";
 
 // A tracked-out Latin caption.  Arabic must never be tracked (it breaks the joins),
 // so this path exists only for the Latin micro-lines.
@@ -330,7 +344,7 @@ void AeqAudioProcessorEditor::buildControls() {
     const K specs[] = {
         { &amountKnob_, &amountName_, "amount",   kStrength,  0 },
         { &settleKnob_, &settleName_, "auto_stop", kAutoStop, 0 },
-        { &stableKnob_, &stabName_,   "stable",    kStabiliser, 0 },
+        { &stableKnob_, &stabName_,   "stable",    kStabilizer, 0 },
     };
 
     for (const auto& k : specs) {
@@ -738,7 +752,7 @@ Rectangle<int> AeqAudioProcessorEditor::controlBounds (Control c) const {
         }
         case Control::StrengthKnob: return amountKnob_.getBounds();
         case Control::AutoStopKnob: return settleKnob_.getBounds();
-        case Control::StabiliserKnob: return stableKnob_.getBounds();
+        case Control::StabilizerKnob: return stableKnob_.getBounds();
         case Control::None:         break;
     }
     return {};
@@ -753,7 +767,7 @@ AeqAudioProcessorEditor::Control AeqAudioProcessorEditor::controlAt (Point<int> 
     if (modeSeg (1).contains (p))        return Control::ModeMatch;
     if (amountKnob_.getBounds().contains (p))  return Control::StrengthKnob;
     if (settleKnob_.getBounds().contains (p))  return Control::AutoStopKnob;
-    if (stableKnob_.getBounds().contains (p))  return Control::StabiliserKnob;
+    if (stableKnob_.getBounds().contains (p))  return Control::StabilizerKnob;
     if (chipAt (p) >= 0)                 return Control::Chip;
     return Control::None;
 }
@@ -792,7 +806,7 @@ String AeqAudioProcessorEditor::tooltipAt (Point<int> p) const {
                            "double click returns the solver's answer");
     }
     if (stableKnob_.getBounds().contains (p))
-        return String ("Stabiliser: ten bands that hold every part of the voice at the level this take gave it");
+        return String ("Stabilizer: ten bands that hold every part of the voice at the level this take gave it");
     if (ribbon().contains (p)) return String ("The take: it fills while the plugin listens");
     if (well().contains (p))   return String ("Measured (blue) against the decision (pink)");
     return {};
@@ -1644,7 +1658,7 @@ void AeqAudioProcessorEditor::drawFooter (Graphics& g, Rectangle<int> area) {
     }
 
     // ---- the three dials, as three columns ------------------------------------
-    // Each column owns a label, a value and (for the stabiliser) a live dB.  They used to be
+    // Each column owns a label, a value and (for the stabilizer) a live dB.  They used to be
     // placed from constants - a 60 px value box at `cy - 3`, a 14 px step for a 26 px
     // number - so "100.0 dB" printed through the dial beside it (the user's screenshot).
     // `ui/Layout.h::dialColumn` gives all of that one home, and test_layout.cpp walks it.
@@ -1677,7 +1691,7 @@ void AeqAudioProcessorEditor::drawFooter (Graphics& g, Rectangle<int> area) {
                                  : String ("you stop it");
     const bool stabLive = proc_.core().stabilizerBands() > 0
                           && std::abs (proc_.core().stabilizerTotalDb()) >= 0.05;
-    const Col cols[] = { { r0, kStabiliser, v0, true },
+    const Col cols[] = { { r0, kStabilizer, v0, true },
                          { r1, kStrength, v1, false },
                          { r2, kAutoStop, v2, false } };
     for (int i = 0; i < 3; ++i) {
@@ -1699,7 +1713,7 @@ void AeqAudioProcessorEditor::drawFooter (Graphics& g, Rectangle<int> area) {
                                             c.valueY, c.valueBoxW, kValue * sy * 1.25f),
                     Justification::centredRight, false);
     }
-    // the stabiliser's live number, under its own value and inside its own column - and only
+    // the stabilizer's live number, under its own value and inside its own column - and only
     // when it is doing something (a permanent "0.0 dB" is a number nobody reads)
     if (stabLive)
         aeq::ui::draw (g, aeq::ui::num (proc_.core().stabilizerTotalDb(), 1, 4) + " dB",
@@ -1751,7 +1765,7 @@ aeq::copy::Facts AeqAudioProcessorEditor::panelFacts() const {
     f.bands      = int (bands_.size());
     f.heardSeconds = st.heardSeconds;
     f.trustSeconds = st.needSeconds;
-    // the moving layer, from the core: the stabiliser's own ten bands, the de-esser's
+    // the moving layer, from the core: the stabilizer's own ten bands, the de-esser's
     // gain reduction and the pitch-tracked layers, counted as "doing something" at
     // 0.3 dB.  The frozen curve is deliberately not in this number - it cannot move.
     f.dynamicLayers = proc_.core().movingLayersNow();
@@ -1926,7 +1940,7 @@ bool AeqAudioProcessorEditor::dialRowFits() const {
     const float ds = dialScale();
     const auto b = blocks();
     const auto copy = footerCopyBox();
-    const char* names[] = { "stabiliser", "strength", "auto-stop" };
+    const char* names[] = { "stabilizer", "strength", "auto-stop" };
     float previousLeft = float (b.footer.getRight());
     for (int i = 2; i >= 0; --i) {
         const auto c = aeq::ui::layout::dialColumn (i, float (b.footer.getRight()),

@@ -3,7 +3,7 @@
 // "مهم جدا بالنسبالي اوي" - the one from the four reference plugins that matters most:
 // a band that finds its frequency in the voice, follows it while the note moves, and
 // keeps that part of the voice at a level instead of at a fixed dB.  Antares does the
-// following, Ozone's stabiliser does the holding; nobody's take on it is free of the
+// following, Ozone's stabilizer does the holding; nobody's take on it is free of the
 // two failure modes below, and both of those are what this file measures:
 //
 //   WATERY  a tracked band that recomputes its coefficients per block on unchanged
