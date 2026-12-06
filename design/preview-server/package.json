@@ -1,0 +1,9 @@
+{
+  "name": "aeq-concept-preview",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Static preview server for the Geddo AEQ UI concept sheets (design/concepts).",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

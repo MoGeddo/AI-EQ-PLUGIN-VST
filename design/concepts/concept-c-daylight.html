@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Geddo AEQ — Concept C: Daylight</title>
+<style>
+/* ============================================================================
+   CONCEPT C — "DAYLIGHT"
+   ----------------------------------------------------------------------------
+   The idea: break from dark-plugin convention entirely.  Almost every EQ in this
+   market is a black window, so a light precision panel reads as *confident* and
+   instantly separates the product in an insert list full of dark rectangles.
+   This is the Furman / SSL-4000E / GML faceplate direction: warm off-white
+   enamel, thin engraved rules, black type, one saturated accent.
+
+   Controls: knobs are solid machined aluminium with a *deep* engraved index
+   groove - the indicator is a shadow, not a highlight, which is what makes a
+   light panel read as physical.  Switches are miniature toggle paddles with a
+   visible detent.  The meter is a horizontal peak strip under the graph.
+
+   Typography carries the weight here: monospace numerals, tight tracking, and a
+   clear hierarchy (index → value → frequency) that survives at 60 % scale.
+
+   Colour: #f2efe8 enamel, #14161a ink, #c8451a vermilion accent, and the take
+   is a desaturated slate blue so it does not fight the enamel.
+   ========================================================================= */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto+Mono:wght@400;500;600&display=swap');
+
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:#cfcbc2; min-height:100vh; display:flex; align-items:center;
+  justify-content:center; padding:40px 20px; font-family:Inter,system-ui,sans-serif;
+}
+.plugin{
+  width:1080px; height:700px; position:relative; overflow:hidden; border-radius:8px;
+  background:linear-gradient(180deg,#f6f3ec 0%,#efece4 48%,#e6e2d9 100%);
+  box-shadow:0 30px 70px -18px rgba(0,0,0,.45), 0 1px 0 rgba(255,255,255,.9) inset,
+             0 -1px 0 rgba(0,0,0,.12) inset, 0 0 0 1px rgba(0,0,0,.14);
+}
+/* enamel's own unevenness - very slight, or it looks dirty */
+.plugin::before{
+  content:''; position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(80% 50% at 22% 10%, rgba(255,255,255,.55), transparent 60%),
+             radial-gradient(60% 40% at 90% 95%, rgba(0,0,0,.045), transparent 70%);
+}
+/* the dark keyline that separates the plate from the window chrome */
+.plugin::after{
+  content:''; position:absolute; inset:0; border-radius:8px; pointer-events:none;
+  box-shadow:0 0 0 1px rgba(20,22,26,.22) inset;
+}
+
+/* ---------------------------------------------------------------- header --- */
+.hdr{position:relative; height:76px; padding:0 26px; display:flex; align-items:center;
+  gap:18px; z-index:3; border-bottom:1px solid rgba(20,22,26,.14)}
+.mark{display:flex; flex-direction:column; gap:2px}
+.wordmark{font-weight:700; font-size:24px; letter-spacing:.26em; color:#14161a}
+.wordmark span{color:#c8451a}
+.tagline{font-size:11px; color:#6b6a66; letter-spacing:.02em}
+.hdr-right{margin-left:auto; display:flex; align-items:center; gap:9px}
+
+.pill{height:32px; padding:0 15px; border-radius:4px; display:flex; align-items:center;
+  gap:7px; font-size:10.5px; font-weight:700; letter-spacing:.11em; text-transform:uppercase;
+  color:#4d4c49; background:#eeeae1;
+  box-shadow:0 1px 0 rgba(255,255,255,.9) inset, 0 -1px 0 rgba(0,0,0,.07) inset,
+             0 0 0 1px rgba(20,22,26,.16);}
+.pill.on{color:#14161a; background:#e2ddd1}
+.pill.seal{color:#fff; background:#c8451a;
+  box-shadow:0 1px 0 rgba(255,255,255,.28) inset, 0 -1px 0 rgba(0,0,0,.20) inset,
+             0 2px 6px rgba(200,69,26,.35);}
+.pill .dot{width:6px;height:6px;border-radius:50%;background:#1f9d55}
+
+/* ------------------------------------------------------------------ well --- */
+.well{position:relative; margin:14px 26px 0; height:296px; border-radius:3px;
+  background:#fbfaf6;
+  box-shadow:0 0 0 1px rgba(20,22,26,.20), 0 2px 0 rgba(255,255,255,.8) inset,
+             0 10px 22px -14px rgba(0,0,0,.34) inset;
+  overflow:hidden;}
+.well svg{position:absolute; inset:0; width:100%; height:100%}
+
+/* --------------------------------------------------------------- readout --- */
+.strip{display:flex; align-items:center; gap:16px; margin:8px 26px 0; height:40px}
+.strip .cnt{font-family:'Roboto Mono',monospace; font-size:11.5px; color:#6b6a66;
+  letter-spacing:.03em; white-space:nowrap}
+.strip .cnt b{color:#14161a; font-weight:600}
+.strip .bar{flex:1; height:5px; border-radius:2px; background:#e2ddd1; position:relative;
+  box-shadow:0 1px 0 rgba(0,0,0,.07) inset}
+.strip .bar .fill{position:absolute; inset:0; width:62%; border-radius:2px;
+  background:linear-gradient(90deg,#5c7f9e,#7d9db8)}
+.strip .bar .head{position:absolute; top:-5px; left:62%; width:3px; height:15px;
+  background:#c8451a; border-radius:1px; box-shadow:0 0 0 1px rgba(255,255,255,.6)}
+.strip .verdict{font-family:'Roboto Mono',monospace; font-size:11.5px; color:#c8451a;
+  font-weight:500; letter-spacing:.04em; white-space:nowrap}
+
+/* ------------------------------------------------------------- band cards --- */
+.cards{display:flex; gap:8px; margin:8px 26px 0; position:relative; z-index:2}
+.card{
+  flex:1; height:92px; border-radius:3px; position:relative; padding:8px 10px 0;
+  background:#fdfcf8;
+  box-shadow:0 0 0 1px rgba(20,22,26,.18), 0 1px 0 rgba(255,255,255,.95) inset,
+             0 3px 8px -5px rgba(0,0,0,.28);
+}
+/* engraved rule under the header - the card header grammar, in one line */
+.card .rule{position:absolute; left:10px; right:10px; top:25px; height:1px;
+  background:rgba(20,22,26,.16); box-shadow:0 1px 0 rgba(255,255,255,.85)}
+.card .idx{font-family:'Roboto Mono',monospace; font-size:10.5px; font-weight:600;
+  color:#8a8880; letter-spacing:.08em}
+.card .mode{position:absolute; right:10px; top:7px; font-size:9px; font-weight:700;
+  letter-spacing:.1em; color:#8a8880}
+.card .mode.cut{color:#c8451a}
+.card .db{font-family:'Roboto Mono',monospace; font-size:24px; font-weight:500;
+  margin-top:13px; letter-spacing:-.03em; color:#14161a}
+.card .db.cut{color:#c8451a}
+.card .hz{font-family:'Roboto Mono',monospace; font-size:10.5px; color:#7d7b74;
+  margin-top:2px; letter-spacing:.01em}
+.card .tick{position:absolute; left:10px; right:10px; bottom:8px; height:2px;
+  background:rgba(20,22,26,.07); border-radius:1px; overflow:hidden}
+.card .tick i{position:absolute; left:0; top:0; bottom:0; background:#c8451a;
+  border-radius:1px; opacity:.75}
+.card.ghost{opacity:.5}
+
+/* the peak strip: a horizontal meter under the graph */
+.peakstrip{margin:10px 26px 0; height:14px; display:flex; align-items:center; gap:12px}
+.peakstrip .lbl{font-size:9px; letter-spacing:.12em; color:#8a8880; font-weight:700;
+  text-transform:uppercase}
+.peakstrip .segs{flex:1; display:flex; gap:2px; height:10px}
+.peakstrip .s{flex:1; border-radius:1px; background:#e2ddd1;
+  box-shadow:0 1px 0 rgba(0,0,0,.05) inset}
+.peakstrip .s.lit{background:#7d9db8}
+.peakstrip .s.warm{background:#e8a33d}
+.peakstrip .s.hot{background:#c8451a}
+
+/* ---------------------------------------------------------------- footer --- */
+.foot{position:absolute; left:26px; right:26px; bottom:0; height:140px;
+  display:flex; align-items:center; gap:24px; border-top:1px solid rgba(20,22,26,.14)}
+.foot .say{font-size:12.5px; line-height:1.6; color:#6b6a66; max-width:310px}
+.foot .say b{color:#14161a; font-weight:600}
+.dial{display:flex; flex-direction:column; align-items:center; gap:4px}
+.dial .val{font-family:'Roboto Mono',monospace; font-size:16px; font-weight:500;
+  color:#14161a}
+.dial .lbl{font-size:9.5px; letter-spacing:.13em; color:#8a8880; text-transform:uppercase;
+  font-weight:700}
+
+/* the daylight knob: machined aluminium, deep engraved index groove */
+.dknob{position:relative; width:80px; height:80px; display:flex; align-items:center;
+  justify-content:center}
+/* the seat ring engraved into the enamel */
+.dknob .seat{position:absolute; inset:0; border-radius:50%;
+  box-shadow:0 1px 3px rgba(0,0,0,.18) inset, 0 -1px 0 rgba(255,255,255,.85);
+  background:radial-gradient(circle at 50% 42%, #e8e4da, #ded9ce);}
+.dknob .seat::after{content:''; position:absolute; inset:6px; border-radius:50%;
+  background:radial-gradient(circle at 50% 25%, #fdfcf8, #f0ece3 65%, #e4dfd4);
+  box-shadow:0 1px 2px rgba(0,0,0,.10) inset;}
+.cap{
+  position:relative; width:56px; height:56px; border-radius:50%;
+  background:
+    radial-gradient(70% 62% at 42% 30%, #ffffff 0%, #f4f1e9 26%, #dcd7cc 62%, #bdb8ad 100%);
+  box-shadow:0 4px 9px rgba(0,0,0,.22), 0 1px 0 rgba(255,255,255,.95) inset,
+             0 -3px 7px rgba(120,116,106,.45) inset, 0 0 0 1px rgba(20,22,26,.13);
+}
+/* the cap does NOT rotate - only this layer does, so the room light stays put */
+.cap .mark{position:absolute; inset:0; border-radius:50%}
+.cap .mark::before{ /* the engraved index groove - a shadow, not a highlight */
+  content:''; position:absolute; left:50%; top:7px; width:2.5px; height:22px;
+  border-radius:1px; margin-left:-1.25px;
+  background:linear-gradient(180deg,#7c776d,#b8b3a8);
+  box-shadow:1px 0 0 rgba(255,255,255,.9), 0 0 3px rgba(20,22,26,.35) inset;
+}
+.cap .mark::after{ /* the vermilion index cap at the end of the groove */
+  content:''; position:absolute; left:50%; top:4px; width:2.5px; height:6px;
+  margin-left:-1.25px; border-radius:1px; background:#c8451a;
+}
+.cap.off{filter:grayscale(.35) brightness(.97)}
+.cap.off .mark::after{background:#a9a49a}
+
+/* the toggle paddle */
+.tseat{width:52px; height:56px; border-radius:4px; display:flex; align-items:center;
+  justify-content:center; background:#e8e4da;
+  box-shadow:0 1px 3px rgba(0,0,0,.16) inset, 0 -1px 0 rgba(255,255,255,.9);}
+.paddle{width:22px; height:36px; border-radius:11px; position:relative;
+  background:linear-gradient(180deg,#fdfcf8,#ded9ce);
+  box-shadow:0 2px 5px rgba(0,0,0,.26), 0 0 0 1px rgba(20,22,26,.18),
+             0 1px 0 rgba(255,255,255,.9) inset;}
+.paddle .knob{position:absolute; left:50%; width:16px; height:14px; border-radius:7px;
+  margin-left:-8px; top:3px;
+  background:linear-gradient(180deg,#ffffff,#d3cec3);
+  box-shadow:0 1px 2px rgba(0,0,0,.30), 0 0 0 1px rgba(20,22,26,.12);}
+.paddle.on .knob{top:19px; background:linear-gradient(180deg,#e86a3d,#c8451a);
+  box-shadow:0 1px 2px rgba(0,0,0,.35), 0 0 0 1px rgba(140,40,10,.4)}
+.legend{display:flex; gap:14px; font-size:9.5px; letter-spacing:.08em; color:#8a8880;
+  text-transform:uppercase; font-weight:700; align-items:center; margin-left:auto}
+.legend i{display:inline-block; width:13px; height:2.5px; margin-right:5px;
+  vertical-align:middle; border-radius:1px}
+</style>
+</head>
+<body>
+<div class="plugin">
+
+  <div class="hdr">
+    <div class="mark">
+      <div class="wordmark">GEDDO <span>AEQ</span></div>
+      <div class="tagline">listens to the whole take; you stop it</div>
+    </div>
+    <div class="hdr-right">
+      <div class="pill on"><span class="dot"></span>Scanned</div>
+      <div class="pill">Reference</div>
+      <div class="pill seal">Sealed by you</div>
+    </div>
+  </div>
+
+  <div class="well">
+    <svg viewBox="0 0 1028 296" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="cTake" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#5c7f9e" stop-opacity=".20"/>
+          <stop offset="1" stop-color="#5c7f9e" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <!-- engraved grid: a hairline, with a bright counter-line under it -->
+      <g stroke="#14161a" stroke-opacity=".10" stroke-width="1">
+        <line x1="0" y1="44" x2="1028" y2="44"/><line x1="0" y1="144" x2="1028" y2="144"
+          stroke-opacity=".22"/><line x1="0" y1="244" x2="1028" y2="244"/>
+      </g>
+      <g stroke="#ffffff" stroke-opacity=".75" stroke-width="1">
+        <line x1="0" y1="45" x2="1028" y2="45"/><line x1="0" y1="145" x2="1028" y2="145"/>
+        <line x1="0" y1="245" x2="1028" y2="245"/>
+      </g>
+      <g stroke="#14161a" stroke-opacity=".07" stroke-width="1">
+        <line x1="130" y1="0" x2="130" y2="296"/><line x1="280" y1="0" x2="280" y2="296"/>
+        <line x1="430" y1="0" x2="430" y2="296"/><line x1="580" y1="0" x2="580" y2="296"/>
+        <line x1="730" y1="0" x2="730" y2="296"/><line x1="880" y1="0" x2="880" y2="296"/>
+      </g>
+
+      <path d="M44,150 L100,148 142,143 180,128 210,104 240,126 272,140
+               306,130 342,124 380,134 418,128 456,138 494,132 532,142 570,136
+               608,144 646,138 684,146 722,140 760,150 798,144 836,154 874,148
+               912,160 950,154 986,170 L986,152 L44,150 Z" fill="url(#cTake)"/>
+      <path d="M44,150 L100,148 142,143 180,128 210,104 240,126 272,140
+               306,130 342,124 380,134 418,128 456,138 494,132 532,142 570,136
+               608,144 646,138 684,146 722,140 760,150 798,144 836,154 874,148
+               912,160 950,154 986,170"
+            fill="none" stroke="#4a6b87" stroke-width="1.5"/>
+      <path d="M44,144 L130,136 216,118 302,106 388,112 474,118 560,124 646,130
+               732,136 818,142 904,148 986,154"
+            fill="none" stroke="#14161a" stroke-opacity=".40" stroke-width="1.3"
+            stroke-dasharray="5 4"/>
+      <path d="M44,232 L104,214 154,196 210,170 272,152 334,144 396,140 458,142
+               520,146 582,148 644,150 706,152 768,154 830,156 892,160 954,164 986,166"
+            fill="none" stroke="#c8451a" stroke-width="2.6"/>
+      <!-- band posts: engraved rings, vermilion centre -->
+      <g>
+        <g transform="translate(272,154)"><circle r="6.5" fill="#fbfaf6" stroke="#14161a"
+          stroke-opacity=".55" stroke-width="1.4"/><circle r="2" fill="#c8451a"/></g>
+        <g transform="translate(336,144)"><circle r="6.5" fill="#fbfaf6" stroke="#14161a"
+          stroke-opacity=".55" stroke-width="1.4"/><circle r="2" fill="#c8451a"/></g>
+        <g transform="translate(404,141)"><circle r="6.5" fill="#fbfaf6" stroke="#14161a"
+          stroke-opacity=".55" stroke-width="1.4"/><circle r="2" fill="#c8451a"/></g>
+        <g transform="translate(484,144)"><circle r="6.5" fill="#fbfaf6" stroke="#14161a"
+          stroke-opacity=".55" stroke-width="1.4"/><circle r="2" fill="#c8451a"/></g>
+        <g transform="translate(576,147)"><circle r="6.5" fill="#fbfaf6" stroke="#14161a"
+          stroke-opacity=".55" stroke-width="1.4"/><circle r="2" fill="#c8451a"/></g>
+        <g transform="translate(682,151)"><circle r="6.5" fill="#fbfaf6" stroke="#14161a"
+          stroke-opacity=".55" stroke-width="1.4"/><circle r="2" fill="#c8451a"/></g>
+        <g transform="translate(794,155)"><circle r="6.5" fill="#fbfaf6" stroke="#14161a"
+          stroke-opacity=".55" stroke-width="1.4"/><circle r="2" fill="#c8451a"/></g>
+        <g transform="translate(906,159)"><circle r="6.5" fill="#fbfaf6" stroke="#14161a"
+          stroke-opacity=".55" stroke-width="1.4"/><circle r="2" fill="#c8451a"/></g>
+      </g>
+      <!-- moving layers: open green rings -->
+      <g fill="none" stroke="#2f8f5b" stroke-width="1.8">
+        <circle cx="360" cy="144" r="4.5"/><circle cx="740" cy="152" r="4.5"/>
+      </g>
+      <line x1="210" y1="0" x2="210" y2="296" stroke="#c8451a" stroke-opacity=".45"
+            stroke-width="1.2" stroke-dasharray="4 4"/>
+      <text x="220" y="22" fill="#c8451a" font-family="Roboto Mono,monospace" font-size="10.5"
+            font-weight="500" letter-spacing="1">LOW CUT 118 Hz</text>
+    </svg>
+  </div>
+
+  <div class="peakstrip">
+    <div class="lbl">peak</div>
+    <div class="segs">
+      <div class="s lit"></div><div class="s lit"></div><div class="s lit"></div>
+      <div class="s lit"></div><div class="s lit"></div><div class="s lit"></div>
+      <div class="s lit"></div><div class="s lit"></div><div class="s lit"></div>
+      <div class="s lit"></div><div class="s lit"></div><div class="s lit"></div>
+      <div class="s lit"></div><div class="s warm"></div><div class="s warm"></div>
+      <div class="s"></div><div class="s"></div><div class="s"></div><div class="s"></div>
+      <div class="s"></div><div class="s"></div><div class="s"></div><div class="s"></div>
+      <div class="s"></div>
+    </div>
+    <div class="lbl">−9.2 dBFS</div>
+  </div>
+
+  <div class="strip">
+    <div class="cnt">SCANNED <b>45 S</b> · <b>8</b> BANDS · AMIR 15</div>
+    <div class="bar"><div class="fill"></div><div class="head"></div></div>
+    <div class="verdict">STATIC 8 · DYNAMIC 2 · STILL→MOVING</div>
+    <div class="legend">
+      <span><i style="background:#14161a66"></i>ref</span>
+      <span><i style="background:#4a6b87"></i>take</span>
+      <span><i style="background:#c8451a"></i>decision</span>
+    </div>
+  </div>
+
+  <div class="cards">
+    <div class="card"><div class="idx">01</div><div class="mode cut">CUT</div>
+      <div class="rule"></div>
+      <div class="db cut">−1.4</div><div class="hz">200 Hz · Q 1.10</div>
+      <div class="tick"><i style="width:22%"></i></div></div>
+    <div class="card"><div class="idx">02</div><div class="mode">BOOST</div>
+      <div class="rule"></div>
+      <div class="db">+5.9</div><div class="hz">269 Hz · Q 0.90</div>
+      <div class="tick"><i style="width:0"></i></div></div>
+    <div class="card"><div class="idx">03</div><div class="mode cut">CUT</div>
+      <div class="rule"></div>
+      <div class="db cut">−2.6</div><div class="hz">388 Hz · Q 1.00</div>
+      <div class="tick"><i style="width:33%"></i></div></div>
+    <div class="card"><div class="idx">04</div><div class="mode">BOOST</div>
+      <div class="rule"></div>
+      <div class="db">+1.0</div><div class="hz">425 Hz · Q 0.80</div>
+      <div class="tick"><i style="width:0"></i></div></div>
+    <div class="card"><div class="idx">05</div><div class="mode">BOOST</div>
+      <div class="rule"></div>
+      <div class="db">+1.2</div><div class="hz">4.49 kHz · Q 1.20</div>
+      <div class="tick"><i style="width:0"></i></div></div>
+    <div class="card"><div class="idx">06</div><div class="mode cut">CUT</div>
+      <div class="rule"></div>
+      <div class="db cut">−6.0</div><div class="hz">8.48 kHz · Q 1.40</div>
+      <div class="tick"><i style="width:67%"></i></div></div>
+    <div class="card ghost"><div class="idx">07</div><div class="mode cut">LIVE</div>
+      <div class="rule"></div>
+      <div class="db cut">−0.4</div><div class="hz">1.20 kHz · Q 4.50</div>
+      <div class="tick"><i style="width:9%"></i></div></div>
+    <div class="card ghost"><div class="idx">08</div><div class="mode cut">LIVE</div>
+      <div class="rule"></div>
+      <div class="db cut">−2.8</div><div class="hz">2.40 kHz · Q 4.50</div>
+      <div class="tick"><i style="width:38%"></i></div></div>
+  </div>
+
+  <div class="foot">
+    <div class="say">Sealed at <b>8 bands</b>. The curve is frozen;<br>the dynamic layer keeps working.</div>
+
+    <div class="dial">
+      <div class="dknob"><div class="seat"></div>
+        <div class="cap"><div class="mark" style="transform:rotate(0deg)"></div></div></div>
+      <div class="lbl">stabiliser</div><div class="val">100%</div>
+    </div>
+
+    <div class="dial">
+      <div class="dknob"><div class="seat"></div>
+        <div class="cap"><div class="mark" style="transform:rotate(0deg)"></div></div></div>
+      <div class="lbl">strength</div><div class="val">100%</div>
+    </div>
+
+    <div class="dial">
+      <div class="dknob"><div class="seat"></div>
+        <div class="cap off"><div class="mark" style="transform:rotate(-125deg)"></div></div></div>
+      <div class="lbl">auto-stop</div><div class="val">OFF</div>
+    </div>
+
+    <div class="dial">
+      <div class="tseat"><div class="paddle on"><div class="knob"></div></div></div>
+      <div class="lbl" style="margin-top:6px">match</div><div class="val">on</div>
+    </div>
+  </div>
+
+</div>
+</body></html>

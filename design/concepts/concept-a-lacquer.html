@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Geddo AEQ — Concept A: Lacquer</title>
+<style>
+/* ============================================================================
+   CONCEPT A — "LACQUER"
+   ----------------------------------------------------------------------------
+   The idea: a mastering console's *faceplate*, not a screen.  Everything is a
+   physical part sitting on one continuous plate: no cards, no boxes, no borders
+   around groups.  Depth comes from a single light source above the plate, so
+   every element casts one small shadow down and one highlight up, and that
+   consistent direction is what makes a surface read as metal instead of as a
+   rectangle.
+
+   Controls: lacquered knobs — a deep black dome with a wet specular streak, a
+   brushed aluminium skirt with knurled ticks, and a needle that is a machined
+   slot cut into the dome rather than a painted line.  Switches are rockers
+   with visible travel.  The meter is a vertical ladder of discrete segments,
+   the way a hardware LED ladder reads, not a gradient.
+
+   Colour: warm graphite plate, one orange accent (the product's own #EC4F02,
+   sampled from his site), and the take's blue only where it means "the voice".
+   ========================================================================= */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:#0a0c0f;
+  min-height:100vh; display:flex; align-items:center; justify-content:center;
+  padding:40px 20px;
+  font-family:Inter,system-ui,sans-serif;
+}
+.plugin{
+  width:1080px; height:700px; position:relative; overflow:hidden;
+  border-radius:10px;
+  /* one plate, lit from above */
+  background:
+    radial-gradient(120% 70% at 50% -10%, #33383f 0%, transparent 60%),
+    linear-gradient(180deg, #262a31 0%, #1c1f25 40%, #14171c 100%);
+  box-shadow:
+    0 40px 90px -20px rgba(0,0,0,.85),
+    0 2px 0 rgba(255,255,255,.06) inset,
+    0 -1px 0 rgba(0,0,0,.6) inset,
+    0 0 0 1px rgba(0,0,0,.72);
+}
+/* the plate's own brushed grain, very low contrast */
+.plugin::before{
+  content:''; position:absolute; inset:0; pointer-events:none; opacity:.35;
+  background-image:repeating-linear-gradient(90deg,
+    rgba(255,255,255,.022) 0 1px, transparent 1px 3px);
+  mask-image:linear-gradient(180deg, rgba(0,0,0,.9), rgba(0,0,0,.25));
+}
+.plugin::after{ /* the top rail: a machined edge the plate hangs from */
+  content:''; position:absolute; left:0; right:0; top:0; height:3px;
+  background:linear-gradient(90deg,#0000,#5a636e 20%,#8a949f 50%,#5a636e 80%,#0000);
+  opacity:.5;
+}
+
+/* ---------------------------------------------------------------- header --- */
+.hdr{
+  position:relative; height:78px; padding:0 26px;
+  display:flex; align-items:center; gap:18px; z-index:3;
+  border-bottom:1px solid rgba(0,0,0,.7);
+  box-shadow:0 1px 0 rgba(255,255,255,.045) inset;
+}
+.mark{display:flex; flex-direction:column; gap:3px}
+.wordmark{
+  font-weight:700; font-size:25px; letter-spacing:.30em; color:#f2f1ee;
+  text-shadow:0 1px 0 rgba(0,0,0,.8), 0 -1px 0 rgba(255,255,255,.10);
+}
+.tagline{font-size:11.5px; color:#8a9099; letter-spacing:.02em; font-weight:400}
+.hdr-right{margin-left:auto; display:flex; align-items:center; gap:12px}
+
+.pill{
+  height:34px; padding:0 18px; border-radius:17px;
+  display:flex; align-items:center; gap:8px;
+  font-size:11.5px; font-weight:600; letter-spacing:.11em; text-transform:uppercase;
+  background:linear-gradient(180deg,#2b3038,#1d2127);
+  box-shadow:0 1px 0 rgba(255,255,255,.08) inset, 0 -1px 0 rgba(0,0,0,.6) inset,
+             0 3px 8px rgba(0,0,0,.55);
+  color:#c3c8d0;
+}
+.pill.on{color:#fff; background:linear-gradient(180deg,#3a4048,#242830)}
+.pill.seal{
+  color:#fff;
+  background:linear-gradient(180deg,#f0703a,#c33f05);
+  box-shadow:0 1px 0 rgba(255,255,255,.35) inset, 0 -2px 6px rgba(120,30,0,.6) inset,
+             0 4px 16px rgba(236,79,2,.34);
+}
+.pill .dot{width:7px;height:7px;border-radius:50%;background:#4ad07a;
+  box-shadow:0 0 8px #4ad07a; }
+
+/* ------------------------------------------------------------------ well --- */
+.well{
+  position:relative; margin:16px 26px 0; height:300px; border-radius:6px;
+  background:linear-gradient(180deg,#0b0e12,#0d1218 60%,#0a0d11);
+  box-shadow:0 2px 0 rgba(255,255,255,.05), 0 -14px 26px rgba(0,0,0,.75) inset,
+             0 0 0 1px rgba(0,0,0,.85), 0 0 0 2px rgba(255,255,255,.035);
+  overflow:hidden;
+}
+.well svg{position:absolute; inset:0; width:100%; height:100%}
+
+/* --------------------------------------------------------------- readout --- */
+.strip{
+  display:flex; align-items:center; gap:16px;
+  margin:14px 26px 0; height:46px; padding:0 4px; position:relative;
+}
+.strip .bar{
+  flex:1; height:6px; border-radius:3px; position:relative;
+  background:linear-gradient(180deg,#0a0d11,#0d1116);
+  box-shadow:0 1px 0 rgba(255,255,255,.05), 0 -1px 2px rgba(0,0,0,.8) inset;
+}
+.strip .bar .fill{
+  position:absolute; inset:0; border-radius:3px; width:62%;
+  background:linear-gradient(90deg,#0e76eb,#3f9bf5 80%,#62adf1);
+  box-shadow:0 0 12px rgba(14,118,235,.55);
+}
+.strip .bar .head{
+  position:absolute; top:-7px; width:3px; height:20px; border-radius:2px; left:62%;
+  background:linear-gradient(180deg,#ffb37a,#ec4f02);
+  box-shadow:0 0 10px rgba(236,79,2,.8);
+}
+.strip .cnt{
+  font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:.06em;
+  color:#9aa1ab; white-space:nowrap;
+}
+.strip .cnt b{color:#ec7a45; font-weight:600}
+.strip .verdict{
+  font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:.08em;
+  color:#ff8a4d; white-space:nowrap; margin-left:auto;
+}
+
+/* ------------------------------------------------------------- band cards --- */
+.cards{
+  display:flex; gap:9px; margin:12px 26px 0; position:relative; z-index:2;
+}
+.card{
+  flex:1; height:88px; border-radius:5px; position:relative; padding:9px 10px 0;
+  background:linear-gradient(180deg,#23272e,#1a1d23 55%,#161a1f);
+  box-shadow:0 1px 0 rgba(255,255,255,.085) inset, 0 -1px 0 rgba(0,0,0,.75) inset,
+             0 3px 8px rgba(0,0,0,.5);
+  overflow:hidden;
+}
+.card::before{ /* the machined top face catches the light */
+  content:''; position:absolute; left:0; right:0; top:0; height:1px;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.20),transparent);
+}
+.card .idx{
+  font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500;
+  color:#6d747e; letter-spacing:.1em;
+}
+.card .mode{
+  position:absolute; right:10px; top:9px; font-size:9.5px; font-weight:700;
+  letter-spacing:.12em; color:#ec7a45;
+}
+.card .db{
+  font-family:'JetBrains Mono',monospace; font-weight:500; font-size:25px;
+  letter-spacing:-.01em; margin-top:4px;
+  text-shadow:0 1px 0 rgba(0,0,0,.85);
+}
+.card .db.cut{color:#ec7a45}
+.card .db.boost{color:#62adf1}
+.card .hz{
+  font-family:'JetBrains Mono',monospace; font-size:11px; color:#767d87;
+  letter-spacing:.02em; margin-top:1px;
+}
+.card .qrule{
+  position:absolute; left:10px; right:10px; bottom:9px; height:1px;
+  background:linear-gradient(90deg,rgba(255,255,255,.10),rgba(255,255,255,.02));
+}
+.card.ghost{opacity:.42}
+
+/* ---------------------------------------------------------------- footer --- */
+.foot{
+  position:absolute; left:26px; right:26px; bottom:0; height:134px;
+  display:flex; align-items:center; gap:26px;
+}
+.foot .say{
+  font-size:13.5px; line-height:1.55; color:#9aa1ab; max-width:330px;
+}
+.foot .say b{color:#d8dce2; font-weight:600}
+
+.dial{display:flex; flex-direction:column; align-items:center; gap:6px}
+.dial .lbl{font-size:10.5px; letter-spacing:.13em; color:#79808a; text-transform:uppercase;
+  font-weight:600}
+.dial .val{font-family:'JetBrains Mono',monospace; font-size:17px; color:#e8eaee;
+  font-weight:500; margin-top:-2px}
+
+/* ---------------------------------------------------------------- the knob --- */
+.knob{position:relative; width:74px; height:74px}
+.knob .skirt{
+  position:absolute; inset:0; border-radius:50%;
+  background:
+    conic-gradient(from 210deg,#8d959f,#5b636d 12%,#9aa2ac 26%,#4e565f 40%,
+      #8b939d 55%,#545c66 70%,#9aa2ac 84%,#6a727c);
+  box-shadow:0 3px 7px rgba(0,0,0,.72), 0 1px 0 rgba(255,255,255,.16) inset,
+             0 -2px 4px rgba(0,0,0,.55) inset;
+}
+.knob .skirt::after{ /* the knurled ticks around the skirt */
+  content:''; position:absolute; inset:2px; border-radius:50%;
+  background:repeating-conic-gradient(from 0deg,
+    rgba(0,0,0,.42) 0deg 1.6deg, transparent 1.6deg 6deg);
+  mask-image:radial-gradient(circle, transparent 60%, #000 62%, #000 100%);
+}
+.knob .cap{
+  position:absolute; inset:11px; border-radius:50%;
+  background:
+    radial-gradient(60% 55% at 38% 26%, #4c545e 0%, #2b3138 34%, #1a1e23 68%, #12151a 100%);
+  box-shadow:0 2px 5px rgba(0,0,0,.8), 0 1px 0 rgba(255,255,255,.13) inset,
+             0 -3px 7px rgba(0,0,0,.75) inset;
+}
+.knob .cap::after{ /* the wet specular streak */
+  content:''; position:absolute; inset:0; border-radius:50%;
+  background:radial-gradient(38% 26% at 36% 20%, rgba(255,255,255,.50), transparent 70%);
+  mix-blend-mode:screen;
+}
+.knob .needle{ /* a machined slot, not a painted line */
+  position:absolute; left:50%; top:13px; width:3px; height:15px; border-radius:1.5px;
+  transform-origin:50% 24px; margin-left:-1.5px;
+  background:linear-gradient(180deg,#ffe0c8,#ec4f02 60%,#a83a02);
+  box-shadow:0 0 7px rgba(236,79,2,.75), 0 -1px 0 rgba(255,255,255,.55);
+}
+.knob.off .needle{background:linear-gradient(180deg,#6a727c,#3b424a); box-shadow:none}
+.knob.off .cap{filter:brightness(.82)}
+
+/* the rocker switch */
+.rocker{width:56px; height:30px; border-radius:6px; position:relative;
+  background:linear-gradient(180deg,#0c0f13,#161a1f);
+  box-shadow:0 1px 0 rgba(255,255,255,.06), 0 -1px 3px rgba(0,0,0,.85) inset,
+             0 0 0 1px rgba(0,0,0,.8);}
+.rocker .pad{
+  position:absolute; left:3px; right:3px; top:3px; height:12px; border-radius:4px;
+  background:linear-gradient(180deg,#4d555f,#2a3038);
+  box-shadow:0 1px 0 rgba(255,255,255,.18) inset, 0 2px 4px rgba(0,0,0,.7);
+  transform:rotateX(0deg);
+}
+.rocker.on .pad{ top:15px; background:linear-gradient(180deg,#3c434c,#232830); }
+.rocker .lamp{
+  position:absolute; right:5px; top:50%; margin-top:-3px; width:6px; height:6px;
+  border-radius:50%; background:#3a2a1e;
+  box-shadow:0 0 0 1px rgba(0,0,0,.7) inset;
+}
+.rocker.on .lamp{background:#ff8a4d; box-shadow:0 0 9px #ec4f02, 0 0 0 1px rgba(0,0,0,.7) inset}
+
+.legend{display:flex; gap:18px; align-items:center; font-size:10.5px; letter-spacing:.08em;
+  color:#79808a; text-transform:uppercase; font-weight:600}
+.legend i{display:inline-block; width:16px; height:3px; border-radius:2px; margin-right:6px;
+  vertical-align:middle}
+</style>
+</head>
+<body>
+<div class="plugin">
+
+  <div class="hdr">
+    <div class="mark">
+      <div class="wordmark">GEDDO AEQ</div>
+      <div class="tagline">listens to the whole take; you stop it</div>
+    </div>
+    <div class="hdr-right">
+      <div class="pill on"><span class="dot"></span>Scanned</div>
+      <div class="pill">Reference</div>
+      <div class="pill seal">Sealed by you</div>
+    </div>
+  </div>
+
+  <div class="well">
+    <svg viewBox="0 0 1028 300" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="takeFill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#0e76eb" stop-opacity=".34"/>
+          <stop offset="1" stop-color="#0e76eb" stop-opacity=".03"/>
+        </linearGradient>
+        <linearGradient id="decay" x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0" stop-color="#ec4f02" stop-opacity=".16"/>
+          <stop offset="1" stop-color="#ec4f02" stop-opacity="0"/>
+        </linearGradient>
+        <filter id="glow"><feGaussianBlur stdDeviation="3" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+
+      <!-- grid: engraved, thin, no boxes -->
+      <g stroke="#ffffff" stroke-opacity=".055" stroke-width="1">
+        <line x1="0" y1="30"  x2="1028" y2="30"/>
+        <line x1="0" y1="90"  x2="1028" y2="90"/>
+        <line x1="0" y1="150" x2="1028" y2="150" stroke-opacity=".11"/>
+        <line x1="0" y1="210" x2="1028" y2="210"/>
+        <line x1="0" y1="270" x2="1028" y2="270"/>
+      </g>
+      <g stroke="#ffffff" stroke-opacity=".04" stroke-width="1">
+        <line x1="120" y1="0" x2="120" y2="300"/><line x1="260" y1="0" x2="260" y2="300"/>
+        <line x1="400" y1="0" x2="400" y2="300"/><line x1="540" y1="0" x2="540" y2="300"/>
+        <line x1="680" y1="0" x2="680" y2="300"/><line x1="820" y1="0" x2="820" y2="300"/>
+        <line x1="960" y1="0" x2="960" y2="300"/>
+      </g>
+
+      <!-- the take, as a filled band rather than a hairline -->
+      <path d="M40,152 L90,150 120,146 150,132 178,104 205,86 232,108 260,138
+               290,128 320,120 350,132 382,124 415,136 448,128 480,140 512,134
+               545,140 578,132 610,142 642,136 675,144 708,138 740,148 775,142
+               810,152 845,144 880,156 915,148 950,166 985,178 1015,196 L1015,150 L40,152 Z"
+            fill="url(#takeFill)"/>
+      <path d="M40,152 L90,150 120,146 150,132 178,104 205,86 232,108 260,138
+               290,128 320,120 350,132 382,124 415,136 448,128 480,140 512,134
+               545,140 578,132 610,142 642,136 675,144 708,138 740,148 775,142
+               810,152 845,144 880,156 915,148 950,166 985,178 1015,196"
+            fill="none" stroke="#62adf1" stroke-width="1.6" stroke-opacity=".92"/>
+
+      <!-- the reference, dashed -->
+      <path d="M40,146 L120,138 200,118 280,106 360,112 440,118 520,124 600,130
+               680,136 760,140 840,146 920,152 1015,158"
+            fill="none" stroke="#ffffff" stroke-opacity=".34" stroke-width="1.4"
+            stroke-dasharray="5 4"/>
+
+      <!-- the decision: this is the line the product exists for -->
+      <path d="M40,232 L100,214 150,196 205,168 260,150 320,142 380,138 440,140
+               500,144 560,146 620,148 680,150 740,152 800,154 860,156 920,160 1015,166"
+            fill="none" stroke="#ec4f02" stroke-width="2.6" filter="url(#glow)"/>
+
+      <!-- the eight bands, as machined posts on the decision line -->
+      <g>
+        <g transform="translate(260,150)"><circle r="7" fill="#12151a" stroke="#ec7a45"
+          stroke-width="2"/><circle r="2.4" fill="#ffb37a"/></g>
+        <g transform="translate(320,142)"><circle r="7" fill="#12151a" stroke="#ec7a45"
+          stroke-width="2"/><circle r="2.4" fill="#ffb37a"/></g>
+        <g transform="translate(395,139)"><circle r="7" fill="#12151a" stroke="#ec7a45"
+          stroke-width="2"/><circle r="2.4" fill="#ffb37a"/></g>
+        <g transform="translate(475,141)"><circle r="7" fill="#12151a" stroke="#ec7a45"
+          stroke-width="2"/><circle r="2.4" fill="#ffb37a"/></g>
+        <g transform="translate(570,146)"><circle r="7" fill="#12151a" stroke="#ec7a45"
+          stroke-width="2"/><circle r="2.4" fill="#ffb37a"/></g>
+        <g transform="translate(680,150)"><circle r="7" fill="#12151a" stroke="#ec7a45"
+          stroke-width="2"/><circle r="2.4" fill="#ffb37a"/></g>
+        <g transform="translate(800,154)"><circle r="7" fill="#12151a" stroke="#ec7a45"
+          stroke-width="2"/><circle r="2.4" fill="#ffb37a"/></g>
+        <g transform="translate(920,160)"><circle r="7" fill="#12151a" stroke="#ec7a45"
+          stroke-width="2"/><circle r="2.4" fill="#ffb37a"/></g>
+      </g>
+
+      <!-- moving layers: open rings, the ones that travel -->
+      <g stroke="#4ad07a" stroke-width="1.8" fill="none" opacity=".85">
+        <circle cx="352" cy="146" r="4.5"/>
+        <circle cx="735" cy="152" r="4.5"/>
+      </g>
+
+      <!-- the low cut -->
+      <line x1="205" y1="0" x2="205" y2="300" stroke="#ec4f02" stroke-opacity=".45"
+            stroke-width="1.2" stroke-dasharray="3 5"/>
+      <text x="216" y="26" fill="#ec7a45" font-family="JetBrains Mono,monospace"
+            font-size="11" letter-spacing="1.2">LOW CUT 118 Hz</text>
+    </svg>
+  </div>
+
+  <div class="strip">
+    <div class="cnt">SCANNED <b>45 S</b> · 8 BANDS · AMIR 15</div>
+    <div class="bar"><div class="fill"></div><div class="head"></div></div>
+    <div class="verdict">STATIC 8 · DYNAMIC 2 · −3.1 dB</div>
+    <div class="legend">
+      <span><i style="background:#ffffff55"></i>ref</span>
+      <span><i style="background:#62adf1"></i>take</span>
+      <span><i style="background:#ec4f02"></i>decision</span>
+    </div>
+  </div>
+
+  <div class="cards">
+    <div class="card"><div class="idx">01</div><div class="mode">CUT</div>
+      <div class="db cut">−1.4<span style="font-size:13px"> dB</span></div>
+      <div class="hz">200 Hz · Q 1.10</div><div class="qrule"></div></div>
+    <div class="card"><div class="idx">02</div><div class="mode">BOOST</div>
+      <div class="db boost">+5.9<span style="font-size:13px"> dB</span></div>
+      <div class="hz">269 Hz · Q 0.90</div><div class="qrule"></div></div>
+    <div class="card"><div class="idx">03</div><div class="mode">CUT</div>
+      <div class="db cut">−2.6<span style="font-size:13px"> dB</span></div>
+      <div class="hz">388 Hz · Q 1.00</div><div class="qrule"></div></div>
+    <div class="card"><div class="idx">04</div><div class="mode">BOOST</div>
+      <div class="db boost">+1.0<span style="font-size:13px"> dB</span></div>
+      <div class="hz">425 Hz · Q 0.80</div><div class="qrule"></div></div>
+    <div class="card"><div class="idx">05</div><div class="mode">BOOST</div>
+      <div class="db boost">+1.2<span style="font-size:13px"> dB</span></div>
+      <div class="hz">4.49 kHz · Q 1.20</div><div class="qrule"></div></div>
+    <div class="card"><div class="idx">06</div><div class="mode">CUT</div>
+      <div class="db cut">−6.0<span style="font-size:13px"> dB</span></div>
+      <div class="hz">8.48 kHz · Q 1.40</div><div class="qrule"></div></div>
+    <div class="card ghost"><div class="idx">07</div><div class="mode">LIVE</div>
+      <div class="db boost">−0.4<span style="font-size:13px"> dB</span></div>
+      <div class="hz">1.20 kHz · Q 4.50</div><div class="qrule"></div></div>
+    <div class="card ghost"><div class="idx">08</div><div class="mode">LIVE</div>
+      <div class="db cut">−2.8<span style="font-size:13px"> dB</span></div>
+      <div class="hz">2.40 kHz · Q 4.50</div><div class="qrule"></div></div>
+  </div>
+
+  <div class="foot">
+    <div class="say">Sealed at <b>8 bands</b>. The curve is frozen;<br>the dynamic layer keeps working.</div>
+
+    <div class="dial">
+      <div class="knob">
+        <div class="skirt"></div><div class="cap"></div>
+        <div class="needle" style="transform:rotate(52deg)"></div>
+      </div>
+      <div class="lbl">stabiliser</div><div class="val">100%</div>
+    </div>
+
+    <div class="dial">
+      <div class="knob">
+        <div class="skirt"></div><div class="cap"></div>
+        <div class="needle" style="transform:rotate(48deg)"></div>
+      </div>
+      <div class="lbl">strength</div><div class="val">100%</div>
+    </div>
+
+    <div class="dial">
+      <div class="knob off">
+        <div class="skirt"></div><div class="cap"></div>
+        <div class="needle" style="transform:rotate(-130deg)"></div>
+      </div>
+      <div class="lbl">auto-stop</div><div class="val">OFF</div>
+    </div>
+
+    <div class="dial">
+      <div class="rocker on"><div class="pad"></div><div class="lamp"></div></div>
+      <div class="lbl" style="margin-top:8px">match</div><div class="val">on</div>
+    </div>
+  </div>
+
+</div>
+</body></html>

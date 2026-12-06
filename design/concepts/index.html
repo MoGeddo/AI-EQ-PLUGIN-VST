@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Geddo AEQ — UI Concepts, Round 1</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0b0d11;color:#e8e6e1;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  min-height:100vh;padding:26px 22px 60px}
+.wrap{max-width:1240px;margin:0 auto}
+
+/* ---- masthead ------------------------------------------------------------ */
+.head{display:flex;align-items:flex-end;gap:22px;flex-wrap:wrap;padding-bottom:18px;
+  border-bottom:1px solid #22262e;margin-bottom:22px}
+.head h1{font-size:20px;font-weight:650;letter-spacing:-.01em}
+.head h1 em{font-style:normal;color:#EC4F02}
+.head p{font-size:13px;color:#8b8f98;max-width:560px;line-height:1.55}
+.head .round{margin-left:auto;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;
+  color:#8b8f98;border:1px solid #2a2f38;border-radius:999px;padding:6px 13px}
+
+/* ---- tabs --------------------------------------------------------------- */
+.tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.tab{appearance:none;border:1px solid #2a2f38;background:#12151b;color:#a9adb6;
+  border-radius:8px;padding:11px 16px 12px;cursor:pointer;text-align:left;
+  transition:.16s background,.16s border-color,.16s color;min-width:190px;font:inherit}
+.tab:hover{background:#171b22;border-color:#39404D;color:#d9d7d2}
+.tab b{display:block;font-size:13.5px;font-weight:600;letter-spacing:.01em;margin-bottom:3px}
+.tab s{display:block;text-decoration:none;font-size:11px;color:#7d828c;line-height:1.4}
+.tab[aria-selected="true"]{background:#1b2028;border-color:#EC4F02;color:#fff}
+.tab[aria-selected="true"] s{color:#a08d84}
+
+/* ---- stage -------------------------------------------------------------- */
+.stage{border:1px solid #22262e;border-radius:12px;overflow:hidden;background:#0b0d11;
+  box-shadow:0 26px 60px -30px #000}
+.stage iframe{display:block;width:100%;height:820px;border:0;background:#0b0d11}
+
+/* ---- notes -------------------------------------------------------------- */
+.notes{display:grid;grid-template-columns:1.15fr 1fr;gap:14px;margin-top:16px}
+.panel{border:1px solid #22262e;border-radius:10px;background:#0f1218;padding:16px 18px}
+.panel h2{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8b8f98;
+  font-weight:650;margin-bottom:11px}
+.panel ul{list-style:none;display:flex;flex-direction:column;gap:9px}
+.panel li{font-size:12.5px;line-height:1.55;color:#b8bcc4;padding-left:14px;position:relative}
+.panel li::before{content:'';position:absolute;left:0;top:8px;width:5px;height:5px;
+  border-radius:50%;background:#39404D}
+.panel li b{color:#e8e6e1;font-weight:600}
+.panel li.hot::before{background:#EC4F02}
+.panel li.warn::before{background:#FFC24A}
+.panel li.warn b{color:#FFC24A}
+
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid #1b2026;vertical-align:top}
+th{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#7d828c;font-weight:650}
+td:first-child{color:#8b8f98;white-space:nowrap}
+td b{color:#e8e6e1;font-weight:600}
+
+.foot{margin-top:20px;font-size:12px;color:#7d828c;line-height:1.6}
+.foot code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;
+  color:#a9adb6;background:#12151b;padding:1px 5px;border-radius:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <div>
+      <h1>Geddo AEQ — <em>three directions</em>, round 1</h1>
+      <p>Same plugin, same features, same information. Three genuinely different
+         answers to "what is this object?" — a machined plate, a floating instrument,
+         and a light precision faceplate. Judge them as objects first, controls second.</p>
+    </div>
+    <div class="round">Nothing implemented yet</div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" data-target="concept-a-lacquer.html" aria-selected="true">
+      <b>A — Lacquer</b><s>Graphite plate · lacquer &amp; brass · warm</s></button>
+    <button class="tab" role="tab" data-target="concept-b-instrument.html" aria-selected="false">
+      <b>B — Instrument</b><s>Floating slabs · anodised · blue-led</s></button>
+    <button class="tab" role="tab" data-target="concept-c-daylight.html" aria-selected="false">
+      <b>C — Daylight</b><s>Enamel faceplate · engraved · vermilion</s></button>
+  </div>
+
+  <div class="stage"><iframe id="frame" src="concept-a-lacquer.html" title="concept preview"></iframe></div>
+
+  <div class="notes">
+    <div class="panel">
+      <h2>What is actually different</h2>
+      <table>
+        <tr><th>Axis</th><th>A — Lacquer</th><th>B — Instrument</th><th>C — Daylight</th></tr>
+        <tr><td>Object</td><td>One continuous <b>machined plate</b></td><td>Floating <b>slabs</b> on a field</td><td>Printed <b>enamel faceplate</b></td></tr>
+        <tr><td>Light</td><td>One raking source, top-left</td><td>Horizon glow from behind</td><td>Flat, even room light</td></tr>
+        <tr><td>Knob</td><td>Lacquered dome + knurled skirt</td><td>Anodised cylinder, milled ridge</td><td>Machined aluminium, engraved groove</td></tr>
+        <tr><td>Indicator</td><td>Machined slot needle</td><td>Tick ring printed <i>on the panel</i></td><td>Shadow groove + vermilion flag</td></tr>
+        <tr><td>Switches</td><td>Rocker</td><td>Segmented pill</td><td>Toggle paddle</td></tr>
+        <tr><td>Meter</td><td>Discrete segment ladder</td><td>Twin vertical ladders (IN / GR)</td><td>Horizontal peak strip</td></tr>
+        <tr><td>Band cards</td><td>Machined inset parts</td><td>Rounded cards w/ GR thread</td><td>Inked index cards, engraved rule</td></tr>
+        <tr><td>Accent</td><td><b>#EC4F02</b></td><td>#62ADF1</td><td>#C8451A</td></tr>
+      </table>
+    </div>
+
+    <div class="panel">
+      <h2>Honest trade-offs</h2>
+      <ul>
+        <li class="hot"><b>A</b> is the closest to the existing dark identity — lowest risk to ship, but also the least separation from other EQs in an insert list.</li>
+        <li><b>A</b> needs the most expensive knob art: the knurled skirt is a real filmstrip or a shader, not a gradient.</li>
+        <li><b>B</b> has the strongest hierarchy — big graph, quiet controls. Its weakness is that the tick ring lives on the panel, so the knob cap itself has almost no texture at 100 %.</li>
+        <li class="warn"><b>C</b> is the boldest and the most likely to polarise. A light faceplate is rare in this market — it will be remembered — but some users read light panels as "not pro" and it fights dark DAWs.</li>
+        <li><b>All three</b> keep the same information and the same information <i>order</i>, so switching later is a reskin, not a redesign.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:14px">
+    <h2>What I need from you</h2>
+    <ul>
+      <li>Pick <b>one direction</b> to develop — or tell me to <b>mix</b> (e.g. A's knobs on B's layout) or to send a <b>round 2</b>.</li>
+      <li>Tell me if any of them is <b>wrong for the product</b>, not just not-your-taste.</li>
+      <li>Only after that: the component system, filmstrip generation, and the JUCE build.</li>
+    </ul>
+  </div>
+
+  <div class="foot">
+    Files: <code>design/concepts/concept-a-lacquer.html</code> ·
+    <code>design/concepts/concept-b-instrument.html</code> ·
+    <code>design/concepts/concept-c-daylight.html</code><br>
+    Type scale, spacing and the accent/ink colours are rooted in <code>plugin/Source/ui/Theme.h</code>
+    (<code>#EC4F02</code>, <code>#0E76EB</code>, <code>#FFC24A</code>, <code>#FF4D5E</code>);
+    C deliberately re-derives the accent as vermilion <code>#C8451A</code> because
+    <code>#EC4F02</code> vibrates badly on enamel. Nothing in <code>plugin/</code> was changed.
+  </div>
+
+</div>
+<script>
+const tabs = [...document.querySelectorAll('.tab')];
+const frame = document.getElementById('frame');
+tabs.forEach(t => t.addEventListener('click', () => {
+  tabs.forEach(o => o.setAttribute('aria-selected', o === t ? 'true' : 'false'));
+  frame.src = t.dataset.target;
+}));
+</script>
+</body></html>
