@@ -33,12 +33,13 @@ namespace aeq::ui::layout {
 //
 // The plot draws a curve in a fixed dB window (+/-30 dB around the take's own 1 kHz),
 // and a real take can leave it: a voice with a loud low end sits above the top, a take
-// whose top end has been eaten sits below the bottom.  The drawing clamps those points
-// to the edge, which is what every analyser does - and it is also how a *flat line at
-// the bottom of the graph* starts to read as "the measurement is -30 dB there" instead
-// of "the measurement is off this scale".  The outside review of 1.2.80 read exactly
-// that: "the measured curve looks cut - flat at -30 from 1.5 k to 9 k, the user will
-// think it is clipping".
+// whose top end has been eaten sits below the bottom.  The drawing used to clamp those
+// points to the edge, which is what every analyser does - and it is also how a *flat line
+// at the bottom of the graph* starts to read as "the measurement is -30 dB there" instead
+// of "the measurement is off this scale".  The outside review of 1.2.80 read exactly that
+// from the 1.2.71 screenshot: "the measured curve looks cut - flat at -30 from 1.5 k to
+// 9 k, the user will think it is clipping".  The 1.2.81 render on the ci/ui branch shows
+// it was the clamp and not the data.
 //
 // So "is this point inside the window" is arithmetic, and it lives here where a test can
 // walk it: the paint code uses `edgeOf` to split the curve into the part it may draw
@@ -69,6 +70,47 @@ inline CurveFit curveFit (const std::vector<double>& relDb, double minDb, double
             case Edge::Below: ++f.below; break;
         }
     return f;
+}
+
+// A curve, split where it leaves the window and where it comes back.  The paint code walks
+// the real curve, but *this* is the decision - which pixel the line stops at, and which it
+// resumes from - so the gate can assert it instead of the screenshot being the only witness.
+//
+// `at` is the fraction along the segment (0 at `fromDb`, 1 at `toDb`) where the crossing
+// happens; a segment that leaves the window and comes back in the same step reports both.
+struct Crossing
+{
+    bool   leaves  = false;   // fromDb is inside, toDb is outside
+    bool   enters  = false;   // fromDb is outside, toDb is inside
+    bool   spansBoth = false; // outside above to outside below in one segment
+    double tLeave = 1.0, tEnter = 1.0, tTop = 0.0, tBot = 1.0;
+    Edge   from = Edge::In, to = Edge::In;
+};
+
+inline double edgeFraction (double fromDb, double toDb, double boundary) noexcept
+{
+    const double span = toDb - fromDb;
+    if (std::abs (span) < 1e-12) return 1.0;
+    const double t = (boundary - fromDb) / span;
+    return t < 0.0 ? 0.0 : (t > 1.0 ? 1.0 : t);
+}
+
+inline Crossing crossOf (double fromDb, double toDb, double minDb, double maxDb) noexcept
+{
+    Crossing x;
+    x.from = edgeOf (fromDb, minDb, maxDb);
+    x.to   = edgeOf (toDb,   minDb, maxDb);
+    if (x.from == x.to) return x;
+    if (x.from != Edge::In && x.to != Edge::In) {
+        x.spansBoth = true;
+        x.tTop = edgeFraction (fromDb, toDb, maxDb);
+        x.tBot = edgeFraction (fromDb, toDb, minDb);
+        if (x.tTop > x.tBot) std::swap (x.tTop, x.tBot);   // a falling segment crosses the top last
+        return x;
+    }
+    if (x.from == Edge::In) { x.leaves = true; x.tLeave = edgeFraction (fromDb, toDb, x.to == Edge::Above ? maxDb : minDb); }
+    else                    { x.enters = true; x.tEnter = edgeFraction (fromDb, toDb, x.from == Edge::Above ? maxDb : minDb); }
+    return x;
 }
 
 // ---- the band card ---------------------------------------------------------------

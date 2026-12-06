@@ -26,6 +26,13 @@ void check (bool ok, const char* what) {
     if (ok) ++passed; else ++failed;
 }
 
+// the same, for a check whose expectation is arithmetic: print the number it got, because
+// "expected 0.5" with nothing beside it is a failing test you have to re-run to read
+void check (bool ok, const char* what, double got) {
+    std::printf ("  %s   %s   (got %.4f)\n", ok ? "ok  " : "FAIL", what, got);
+    if (ok) ++passed; else ++failed;
+}
+
 // A stand-in for aeq::ui::measure: the advance of a string at the panel's real type sizes,
 // summed from per-character widths measured on the shipped window (Cairo SemiBold 26 px for
 // the numbers, Cairo 15 px for the micro line).  It is wider than the truth on purpose - a
@@ -474,6 +481,41 @@ int main() {
                && aeq::ui::layout::edgeOf (30.1, -30.0, 30.0) == aeq::ui::layout::Edge::Above
                && aeq::ui::layout::edgeOf (-30.1, -30.0, 30.0) == aeq::ui::layout::Edge::Below,
                "the window's own edges count as inside it");
+    }
+
+    // ---- where the curve leaves the window, and where it comes back ---------------
+    // The paint code splits the solid curve from the dashed one at these fractions, so this
+    // is the difference between a curve that steps at the edge and one that meets itself.
+    {
+        using aeq::ui::layout::crossOf; using aeq::ui::layout::Edge;
+        const double lo = -30.0, hi = 30.0;
+
+        auto c = crossOf (-10.0, 10.0, lo, hi);
+        check (! c.leaves && ! c.enters && ! c.spansBoth, "a segment inside the window crosses nothing");
+
+        c = crossOf (20.0, 40.0, lo, hi);                       // leaves through the top
+        check (c.leaves && c.to == Edge::Above, "a segment rising out of the top reports that it leaves");
+        check (std::abs (c.tLeave - 0.5) < 1e-9, "and it leaves at +30, halfway from +20 to +40",
+               c.tLeave);
+
+        c = crossOf (-20.0, -60.0, lo, hi);                     // leaves through the bottom
+        check (c.leaves && c.to == Edge::Below, "...and one falling out of the bottom, likewise");
+        check (std::abs (c.tLeave - 0.25) < 1e-9, "leaving at -30, a quarter of the way down", c.tLeave);
+
+        c = crossOf (40.0, 0.0, lo, hi);                        // comes back in
+        check (c.enters && c.from == Edge::Above, "a segment returning into the window reports it enters");
+        check (std::abs (c.tEnter - 0.25) < 1e-9, "entering at +30, a quarter of the way back", c.tEnter);
+
+        c = crossOf (50.0, -50.0, lo, hi);                      // straight through both edges
+        check (c.spansBoth, "a step from above the top to below the bottom is one segment through both");
+        check (std::abs (c.tTop - 0.2) < 1e-9 && std::abs (c.tBot - 0.8) < 1e-9,
+               "with the solid span between +30 and -30, in the right order on a falling segment",
+               c.tTop * 100.0 + c.tBot);
+
+        // a flat segment exactly on an edge has no fraction to solve, and must not divide by
+        // zero or invent a crossing at some arbitrary place
+        c = crossOf (30.0, 30.0, lo, hi);
+        check (! c.leaves && ! c.enters, "a segment that never moves has no crossing to place");
     }
 
     std::printf ("layout: %d passed, %d failed\n", passed, failed);

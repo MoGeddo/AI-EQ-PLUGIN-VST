@@ -360,11 +360,20 @@ private:
         auto pathOf = [&] (const std::vector<double>& v, double ref, bool skipSilent) {
             Curves c;
             bool startedSolid = false, startedOff = false;
+            // Where the previous point was drawn (x in pixels, rel in the window's own dB)
+            // and which side of the edge it sat on, so the segment that *crosses* the edge
+            // can be split at the edge itself: the solid curve ends exactly where the dashed
+            // one starts, instead of the two runs being joined by a step one pixel apart.
+            float  prevX   = 0.0f;
+            double prevRel = 0.0;
+            auto   prevEdge = aeq::ui::layout::Edge::In;
+            bool   hasPrev = false;
             for (size_t i = 0; i < m.freqs.size() && i < v.size(); ++i) {
                 const double f = m.freqs[i];
                 if (f < kFmin || f > kFmax) continue;
                 if (skipSilent && v[i] <= -119.0) {
                     startedSolid = startedOff = false;
+                    hasPrev = false;                 // silence ends the line, not joins it
                     continue;
                 }
                 const double rel = v[i] - ref;
@@ -374,26 +383,62 @@ private:
                 const double shown = edge == aeq::ui::layout::Edge::Above ? kDbMax + 1.0
                                    : edge == aeq::ui::layout::Edge::Below ? kDbMin - 1.0 : rel;
                 const float x = xOf (f), y = yOf (shown);
+
+                // ---- the segment from the previous point to this one ----------------
+                // Where it crosses an edge is `crossOf`'s decision, in ui/Layout.h, so the
+                // gate asserts the arithmetic the panel draws with rather than a copy of it.
+                // A segment that spans the whole window (below -> above in one step, which
+                // a notch does between adjacent bins) gets a solid span across the plot,
+                // not a gap, and not a line ruled through the ruler.
+                if (hasPrev && prevEdge != edge) {
+                    const auto cx = aeq::ui::layout::crossOf (prevRel, rel, kDbMin, kDbMax);
+                    const auto px = [&] (double t) { return prevX + float (t) * (x - prevX); };
+                    const auto py = [&] (double t) { return yOf (prevRel + t * (rel - prevRel)); };
+                    if (cx.spansBoth) {
+                        c.offScale.lineTo (px (cx.tTop), py (cx.tTop));
+                        c.inWindow.startNewSubPath (px (cx.tTop), py (cx.tTop));
+                        c.inWindow.lineTo (px (cx.tBot), py (cx.tBot));
+                        c.offScale.startNewSubPath (px (cx.tBot), py (cx.tBot));
+                        startedSolid = startedOff = true;
+                    } else if (cx.leaves) {
+                        c.inWindow.lineTo (px (cx.tLeave), py (cx.tLeave));
+                        c.offScale.startNewSubPath (px (cx.tLeave), py (cx.tLeave));
+                        startedSolid = false; startedOff = true;
+                    } else if (cx.enters) {
+                        c.offScale.lineTo (px (cx.tEnter), py (cx.tEnter));
+                        c.inWindow.startNewSubPath (px (cx.tEnter), py (cx.tEnter));
+                        startedSolid = true; startedOff = false;
+                    }
+                }
+
                 if (edge == aeq::ui::layout::Edge::In) {
                     if (! startedSolid) { c.inWindow.startNewSubPath (x, y); startedSolid = true; }
-                    else                 c.inWindow.lineTo (x, y);
+                    else                  c.inWindow.lineTo (x, y);
+                    startedOff = false;
                 } else {
                     if (! startedOff) { c.offScale.startNewSubPath (x, y); startedOff = true; }
-                    else               c.offScale.lineTo (x, y);
+                    else                c.offScale.lineTo (x, y);
+                    startedSolid = false;
                 }
+                prevX = x; prevRel = rel; prevEdge = edge; hasPrev = true;
             }
             return c;
         };
+
         // one place that draws a curve, so the solid part and the off-scale part can never
         // disagree about colour, width or clip
         const auto stroke = [&] (const Curves& c, juce::Colour col, float width) {
             g.setColour (col);
             g.strokePath (c.inWindow, juce::PathStrokeType (width));
             if (! c.offScale.isEmpty()) {
+                // createDashedStroke writes into its first argument and reads its second,
+                // so it cannot be handed the same path twice - MSVC says C2664, and the
+                // local binaries never compile this file (it needs JUCE).
                 const float dashes[] = { 3.0f, 4.0f };
+                juce::Path dashed;
                 juce::PathStrokeType (width - 0.3f).createDashedStroke (
-                    c.offScale, c.offScale, dashes, 2);
-                g.strokePath (c.offScale, juce::PathStrokeType (width - 0.3f));
+                    dashed, c.offScale, dashes, 2);
+                g.strokePath (dashed, juce::PathStrokeType (width - 0.3f));
             }
         };
 
@@ -406,6 +451,9 @@ private:
                     Palette::accent2().withAlpha (0.28f), 1.0f);
         }
         // the body under the curve: the render shows the take as an area, and a bare
+        // (this fill *does* clamp to the window, deliberately and unlike the curve: it is an
+        // area, not a measurement, and an area that left the plot would paint over the
+        // ruler.  The line above it is where the honesty lives.)
         // line on a dark well reads as a wire rather than as the voice
         {
             juce::Path body;
@@ -445,7 +493,7 @@ private:
                 const juce::Rectangle<float> box (plot_.getRight() - 150.0f,
                                                    plot_.getBottom() - 18.0f, 142.0f, 14.0f);
                 label (g, text, box.toNearestInt(), Palette::muted().withAlpha (0.85f),
-                       12.0f, juce::Justification::centredRight, false);
+                       12.0f, juce::Justification::centredRight, false);   // Rectangle<int>
             }
         }
     }

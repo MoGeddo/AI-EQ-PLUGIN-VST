@@ -1760,7 +1760,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
   kit-03 cards stack a title, a value and a caption - which is also what makes it re-flow
   instead of overprint.
   CHECK: ./build/aeq_layout
-  EXPECT: layout: 24 passed, 0 failed
+  EXPECT: layout: 34 passed, 0 failed
   EVIDENCE: VERIFIED - `aeq_layout` 12/0.  It was 10/0 when this gate was written; **1.2.67
   shipped 10/0 green and failed on the runner** because nothing here measured (a) a dial
   *label* against the column it is drawn in, or (b) a *sentence* against the box it is
@@ -1855,7 +1855,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
   `aeq_layout` walks 6 states x 2 forms x 7 window sizes (including both corners of the
   resize range, 1000x660 and 1800x1160) and asserts each state is representable in one form.
   CHECK: ./build/aeq_layout
-  EXPECT: layout: 24 passed, 0 failed
+  EXPECT: layout: 34 passed, 0 failed
   EVIDENCE: VERIFIED - `aeq_layout` 15/0; the harness's own check now asks the same question
   through JUCE's real font stack ("and so do all six states the copy module can be in, in
   one of its two forms"), so the two agree by construction rather than by coincidence.
@@ -1940,7 +1940,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
   shot agrees with the font, not with the old table: the drawn ink of that card is 112 px
   wide inside 10 px of air on each side.
   CHECK: ./build/aeq_layout
-  EXPECT: layout: 24 passed, 0 failed
+  EXPECT: layout: 34 passed, 0 failed
   EVIDENCE: VERIFIED - `aeq_layout` 15/0, including "the measurement agrees with the font it
   draws with, separator and all" against Cairo's own numbers read out with fontTools
   (7.606 em = 114.09 px for the long caption, 6.907 em = 103.61 px for the short one).
@@ -2088,3 +2088,22 @@ at any vocal stem first; the other gates need nothing but the source tree.
   (32 occurrences of the spelling; the three names are uppercase and still fit the 78 px
   label budget - test_layout walks every window width).  EVIDENCE: UNAVAILABLE as a visual
   claim until the next CI screenshot; the arithmetic is in test_layout (24 passed).
+
+- [x] G125: the curve meets itself where it leaves the window.
+  G121's clip fix drew the off-scale part of the curve as a dashed line, but the two runs
+  were laid from different y values (the solid one clamped to the edge, the dashed one a
+  pixel outside it), so the curve stepped at the boundary it was trying to be honest
+  about.  The crossing is now arithmetic in ui/Layout.h - `crossOf` returns the fraction
+  along the segment where the line leaves, where it returns, or both when the segment spans
+  the whole window - and the paint code splits the paths at those fractions.
+  CHECK: ./build/aeq_layout
+  EXPECT: layout: 34 passed, 0 failed
+  EVIDENCE: VERIFIED - 34 passed, 0 failed; the layout suite went 24 -> 34.
+  FALSIFY: swap the two fractions for a segment that spans both edges (tTop/tBot) -> the
+  "solid span between +30 and -30" check FAILS (got 80.2); measure the leave fraction at the
+  wrong edge -> two checks FAIL (got 0.0000).  Both restored, 34/0.
+  NOTE: what this cannot show is the *pixels*.  The dashed path is created by
+  `PathStrokeType::createDashedStroke` into a separate Path - the first version passed the
+  source path as both arguments and MSVC rejected it (C2664), which is the third time this
+  release that a JUCE-only translation unit broke a build that 48 local binaries called
+  green.
