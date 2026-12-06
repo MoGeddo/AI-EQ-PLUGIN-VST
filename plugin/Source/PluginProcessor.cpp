@@ -2,6 +2,13 @@
 #include "PluginEditor.h"
 
 namespace {
+// The shape of the saved project.  Bump this in the same commit that adds, removes or
+// renames a key in getStateInformation/setStateInformation, and add the read-side default
+// for the new key: the loader accepts anything at or below this number, and refuses
+// anything above it rather than half-reading it.
+constexpr int kStateVersion = 3;              // 3: + takeProfile, solvedAmount (1.2.81)
+constexpr const char* kStateVersionKey = "version";
+
 constexpr const char* kAmount = "amount";
 constexpr const char* kHpf    = "hpf_hz";
 constexpr const char* kDeEss  = "deess";
@@ -323,7 +330,7 @@ void AeqAudioProcessor::reopenPass() {
 
 void AeqAudioProcessor::getStateInformation(juce::MemoryBlock& destData) {
     auto state = apvts_.copyState();
-    state.setProperty("version", 2, nullptr);
+    state.setProperty (kStateVersionKey, kStateVersion, nullptr);
     // The decision is part of the project.  A track that has learned must not have to
     // learn again because the session was reopened - the user's stop is an answer, and
     // answers are saved.
@@ -386,6 +393,24 @@ void AeqAudioProcessor::getStateInformation(juce::MemoryBlock& destData) {
         if (referenceText_.isNotEmpty())
             state.setProperty("referenceProfile", referenceText_, nullptr);
     }
+    // ... and so does the *take* the decision was solved from.
+    //
+    // The decision alone is not enough: every control that changes the rule (strength,
+    // mode, the taste axes, the low cut) re-solves from the measurement, and a reopened
+    // project has no measurement - the audio is not being learned any more.  So those
+    // controls were dead until the user reopened or relearned the take.  The profile is
+    // the same object a reference is made of, measured by the same analyser, which is
+    // what makes a re-solve after a reopen give the same answer as before it.
+    if (core_.committed()) {
+        const auto prof = core_.captureProfile ("take");
+        if (prof.valid())
+            state.setProperty ("takeProfile", juce::String (aeq::toText (prof)));
+        // the strength the saved bands were scaled by, so a later move can be scaled
+        // from the value the project actually stored rather than from 100 %
+        state.setProperty ("solvedAmount",
+                           double (apvts_.getRawParameterValue (kAmount)->load()) / 100.0,
+                           nullptr);
+    }
     if (auto xml = state.createXml()) copyXmlToBinary(*xml, destData);
 }
 
@@ -393,6 +418,30 @@ void AeqAudioProcessor::setStateInformation(const void* data, int sizeInBytes) {
     if (auto xml = getXmlFromBinary(data, sizeInBytes)) {
         auto tree = juce::ValueTree::fromXml(*xml);
         if (! tree.isValid()) return;
+
+        // The project file is a contract, so it carries the version of the contract in it
+        // and this function reads it.  It used to write `version = 2` and never look at it,
+        // which meant the first change to the shape of the state would break every project
+        // saved before it - silently, because a ValueTree answers a missing property with
+        // a default rather than with an error.
+        //
+        // The three cases, and there is no fourth:
+        //   * newer than this build - we do not know what the extra keys mean, and
+        //     guessing would apply half a decision.  Refuse the whole state (the plugin
+        //     keeps its defaults, which is a visible, honest outcome) and say so once.
+        //   * equal - read it exactly.
+        //   * older (including a file with no version at all, i.e. 1.2.x before this
+        //     line existed) - every key that was added later is optional on the read
+        //     path, so an old project loads into the defaults of the new keys.  That is
+        //     the migration, and it is why the version is checked *before* the state is
+        //     replaced.
+        const int version = int (tree.getProperty (kStateVersionKey, 1));
+        if (version > kStateVersion) {
+            DBG ("AEQ: the project was saved by a newer build (state v" + juce::String (version)
+                 + ", this build reads v" + juce::String (kStateVersion) + ") - not loading it");
+            stateRefused_ = true;
+            return;
+        }
         apvts_.replaceState(tree);
 
         const auto refText = tree.getProperty("referenceProfile").toString();
@@ -452,6 +501,19 @@ void AeqAudioProcessor::setStateInformation(const void* data, int sizeInBytes) {
             }
             core_.restoreDecision(st);
             core_.setTrackedLayers(layers_);     // same order: the decision first, then what it moves
+            // ... and the take the decision came from, so the controls that re-solve
+            // still have something to re-solve from (see getStateInformation).
+            const auto takeText = tree.getProperty ("takeProfile").toString();
+            const auto takeProf = takeText.isNotEmpty() ? aeq::fromText (takeText.toStdString())
+                                                        : aeq::Profile {};
+            if (takeProf.valid())
+                core_.restoreMeasurement (takeProf, st.analyzedSeconds,
+                                          double (tree.getProperty ("solvedAmount", 1.0)));
+            else
+                // A project saved before the take travelled with it.  The curve is
+                // still restored and still applies; what it cannot do is re-solve, and
+                // the panel is told so rather than the dial turning for nothing.
+                core_.markTakeUnavailable();
             learning_ = false;      // restored already answered
         } else {
             core_.relearn();

@@ -61,6 +61,13 @@ public:
     bool isFrozen() const { return core_.frozen(); }
     bool isCommitted() const { return core_.committed(); }
     bool isLearning() const { return learning_; }
+    // A reopened project whose take did not travel with it (saved by a build before the
+    // take was stored): the curve applies, but a rule-changing control has nothing to
+    // re-solve from, and the panel says so instead of letting a dial turn for nothing.
+    bool takeAvailable() const { return core_.takeAvailable(); }
+    // The project file was written by a newer build and was refused rather than
+    // half-read.  The panel can say why its state is not what was saved.
+    bool stateWasRefused() const { return stateRefused_; }
 
     // The whole product in one struct: is it still listening, how much has it heard,
     // what does it need, and what is it doing right now.
@@ -85,6 +92,7 @@ private:
     aeq::RestoreSettings settings_, lastPushed_;
     juce::AudioProcessorValueTreeState apvts_;
     std::atomic<bool> learning_{true}, resetRequested_{false};
+    bool stateRefused_ = false;      // set on the message thread by setStateInformation
     // The reference profile as text, so it can be written into the project state and read
     // back; the curve itself lives in the core.
     mutable std::mutex refMx_;

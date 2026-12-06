@@ -213,6 +213,77 @@ public:
         version_.fetch_add(1, std::memory_order_release);
     }
 
+    // Put back the *take* a restored decision was solved from.
+    //
+    // A saved project restores the answer (`restoreDecision`) but not the measurement
+    // it came from, and the audio of a reopened project is not being learned: the
+    // analyser is never fed again, `refreshLocked()` returns early because it has no
+    // window, and therefore `resolveNow()` - which is how every control that changes
+    // the *rule* re-solves (strength, mode, the taste axes, the low cut) - has nothing
+    // to re-solve from.  The dial turned and the audio did not change; an outside
+    // review found it on the band at 1981 Hz (test_reopen.cpp is that finding, as a
+    // gate).
+    //
+    // So the profile travels with the project, the same way a reference profile does,
+    // and it is exactly the profile the decision was solved from: `captureProfile()`
+    // at commit time returns the analyser's own band levels.  Restored, it is used as
+    // the measurement whenever the analyser has no window, which is precisely the
+    // reopened-project case - a live window always wins, because a live take is newer
+    // than the one on disk.
+    void restoreMeasurement (const Profile& p, double analyzedSeconds = 0.0,
+                             double amountAtSave = 1.0) {
+        if (! p.valid()) return;
+        std::lock_guard<std::mutex> lk (analyzeMx_);   // message thread: waiting is fine
+        // Every vector `Measurements` can hand to the detector is filled to the grid's
+        // own length here.  A partially-filled measurement is not "one field short": the
+        // detector indexes `excessMean[i - 3]` and `[i + 3]` without a bounds check, and
+        // the first version of this function left it empty - an ASan build caught the
+        // read before it shipped (test_reopen.cpp under -fsanitize=address).
+        //
+        // What is *not* in a profile is left at a value that means "not measured", so a
+        // restored take cannot invent statistics: the resonances need `excessMean >= 4.5`
+        // and the harmonic-envelope checks skip a band at -120 dB.  The sibilance, the
+        // clip rate, the noise floor and the dynamic range are all "nothing here", which
+        // is honest - those were measured with code this profile does not carry, and
+        // guessing them would put a warning on the panel that no audio produced.
+        const size_t n = p.freqs.size();
+        restored_ = Measurements{};
+        restored_.freqs = p.freqs;
+        restored_.bandDb = p.db;
+        restored_.bandSdDb.assign (n, 0.0);
+        restored_.excessMean.assign (n, 0.0);
+        restored_.excessSd.assign (n, 0.0);
+        restored_.envDb.assign (n, -120.0);
+        restored_.envSdDb.assign (n, 0.0);
+        restored_.envFrames.assign (n, 0);
+        restored_.sibMed = restored_.sibP90 = restored_.sibP99 = -120.0;
+        restored_.nActive = int (p.frames);
+        restored_.activeFraction = 1.0;
+        restored_.medianF0 = 0.0;          // not part of a profile; the saved decision
+        restoredSeconds_ = analyzedSeconds; // carries the f0 and the low cut it produced
+        // The saved curve's bands were already scaled by the strength the project was
+        // saved with.  To move them to a new strength the same way the live path does,
+        // the old strength has to travel too - it is a parameter, so the editor has it.
+        restoredAmount_ = amountAtSave;
+        // and the notches the decision already contains: a restored take has no
+        // `excessMean` for the detector to re-derive them from, so these are the ones
+        // every later re-solve scales.  `restoreDecision` has already put them in the
+        // state, which is why they are read here and not from the profile.
+        {
+            std::lock_guard<std::mutex> lk (stateMx_);
+            restoredReso_ = state_.resonance;
+            std::sort (restoredReso_.begin(), restoredReso_.end(),
+                       [] (const BandSpec& a, const BandSpec& b) { return a.f0 < b.f0; });
+        }
+        hasRestored_ = true;
+    }
+    bool hasRestoredMeasurement() const { return hasRestored_; }
+    // A reopened project whose take did not travel with it (saved before the take was
+    // stored): the curve still applies, but a re-solve has nothing to work from, and the
+    // panel must be able to say so instead of letting a dial turn for nothing.
+    void markTakeUnavailable() { takeMissing_ = true; }
+    bool takeAvailable() const { return hasRestored_ || analyzer_.ready(); }
+
     // Solve the take again, now, with the settings as they are - for a control that
     // changes the *rule* rather than the audio (mode, the strength macro, the taste
     // axes).  Without this those controls did nothing at all while the pass was sealed:
@@ -817,8 +888,15 @@ public:
     }
 
     void refreshLocked() {
-        if (!analyzer_.ready()) return;
-        publishLiveLocked();
+        // A live window wins over anything restored: if the take is being learned (or
+        // reopened) the analyser is the truth.  With no window, a project that was just
+        // reopened still has the measurement the saved decision came from, and that is
+        // what a re-solve has to use - otherwise every rule-changing control is dead
+        // until the take is learned again.
+        const bool live = analyzer_.ready();
+        if (! live && takeMissing_) return;   // nothing to re-solve from, and the panel says so
+        if (! live && ! hasRestored_) return;
+        if (live) publishLiveLocked();
         // Frozen means frozen: once committed, the measurement keeps running (the
         // editor's meter and the dynamic layers read it) but the decision is not
         // re-solved.  Re-solving after the user stopped the pass is exactly the
@@ -831,26 +909,36 @@ public:
         // as "it is still scanning", which is the exact question this had to answer.
         if (frozen()) return;
         Measurements m;
-        m.freqs = analyzer_.grid().f;
-        m.bandDb = analyzer_.bandLevelsDb();
-        m.bandSdDb = analyzer_.bandSdDb();
-        analyzer_.excessStats(m.excessMean, m.excessSd, tmpCount_);
-        m.envDb = analyzer_.envelopeLevelsDb();
-        m.envSdDb = analyzer_.envelopeSdDb();
-        m.envFrames.resize(m.freqs.size());
-        for (size_t i = 0; i < m.freqs.size(); ++i)
-            m.envFrames[i] = analyzer_.envelopeFrames(static_cast<int>(i));
-        analyzer_.sibilance(m.sibMed, m.sibP90, m.sibP99);
-        m.medianF0 = analyzer_.medianF0();
-        m.dynamicRange = analyzer_.dynamicRangeDb();
-        m.peakDbfs = analyzer_.peakDbfs();
-        m.dcOffset = analyzer_.dcOffset();
-        m.clipRate = analyzer_.clipRate();
-        m.clipSamples = static_cast<double>(analyzer_.clipSamples());
-        m.activeFraction = analyzer_.activeFraction();
-        m.noiseFloorDb = analyzer_.minActiveRmsDb();
-        m.maxRmsDb = analyzer_.maxRmsDb();
-        m.nActive = static_cast<int>(analyzer_.activeFrames());
+        if (live) {
+            m.freqs = analyzer_.grid().f;
+            m.bandDb = analyzer_.bandLevelsDb();
+            m.bandSdDb = analyzer_.bandSdDb();
+            analyzer_.excessStats(m.excessMean, m.excessSd, tmpCount_);
+            m.envDb = analyzer_.envelopeLevelsDb();
+            m.envSdDb = analyzer_.envelopeSdDb();
+            m.envFrames.resize(m.freqs.size());
+            for (size_t i = 0; i < m.freqs.size(); ++i)
+                m.envFrames[i] = analyzer_.envelopeFrames(static_cast<int>(i));
+            analyzer_.sibilance(m.sibMed, m.sibP90, m.sibP99);
+            m.medianF0 = analyzer_.medianF0();
+            m.dynamicRange = analyzer_.dynamicRangeDb();
+            m.peakDbfs = analyzer_.peakDbfs();
+            m.dcOffset = analyzer_.dcOffset();
+            m.clipRate = analyzer_.clipRate();
+            m.clipSamples = static_cast<double>(analyzer_.clipSamples());
+            m.activeFraction = analyzer_.activeFraction();
+            m.noiseFloorDb = analyzer_.minActiveRmsDb();
+            m.maxRmsDb = analyzer_.maxRmsDb();
+            m.nActive = static_cast<int>(analyzer_.activeFrames());
+            lastLiveSeconds_ = analyzer_.activeSeconds();
+        } else {
+            // the take as the project saved it.  The median f0 is not in a profile, so
+            // it comes from the decision that was saved: the low cut and the pitch
+            // layers were solved from it, and re-solving with a different f0 would move
+            // the body budget and the resonance filter for no reason at all.
+            m = restored_;
+            m.medianF0 = restoredStateF0();
+        }
 
         // trustworthy range: above 16 kHz we have no target, below 100 Hz the
         // 1/12-oct bands are narrower than the harmonics
@@ -935,8 +1023,19 @@ public:
         // what the panel shows as "you are 2.4 dB from the record you chose"
         measuredProfile_.freqs = m.freqs;
         measuredProfile_.db = m.bandDb;
-        measuredProfile_.frames = analyzer_.activeFrames();
+        measuredProfile_.frames = live ? long(analyzer_.activeFrames()) : long(m.nActive);
         measuredProfileValid_ = true;
+
+        // What the decision contained before this re-solve: a restored take keeps its
+        // notches (see below); a live take replaces them from the new measurement.
+        std::vector<BandSpec> carriedReso_;
+        if (! live) {
+            // The saved notches, as the project stored them - not `state_.resonance`,
+            // which a previous re-solve has already re-scaled.  Scaling from that would
+            // apply the strength twice (caught here: 0.8 then 0.5 gave -0.8 dB where the
+            // live session gives -1.0).
+            carriedReso_ = restoredReso_;
+        }
 
         SolverConfig sc;
         sc.mode = (settings_.mode == 1 || in.hasTarget()) ? MatchMode::Match : MatchMode::Restore;
@@ -990,8 +1089,26 @@ public:
         // in total - two bands, not five.
         std::vector<BandSpec> reso;
         double resoTotal = 0.0;
+        // A restored take carries no `excessMean`, so the detector cannot re-derive the
+        // narrow notches here - and returning without them would quietly hand back a
+        // project with two bands fewer the first time the user touches a knob.  The
+        // saved notches are part of the same decision, so they are carried, re-scaled by
+        // how far the strength has moved since (they were saved already multiplied by
+        // the old value), and they are still subject to the same total cap.
+        if (! live) {
+            const double k = restoredAmount_ > 1e-6 ? settings_.correctionAmount / restoredAmount_
+                                                    : settings_.correctionAmount;
+            for (const auto& b : carriedReso_) {
+                BandSpec c = b;
+                c.gainDb = std::clamp (b.gainDb * k, -2.0, 0.0);
+                if (std::abs (c.gainDb) < 0.05) continue;
+                reso.push_back (c);
+                resoTotal += std::abs (c.gainDb);
+            }
+        }
         const double bodyFloor = (m.medianF0 > 0.0 ? 1.15 * m.medianF0 : 150.0);
         for (const auto& p : probs) {
+            if (! live) break;                    // see above: a restored take has no statistics
             if (p.action != Action::CutNarrow) continue;
             if (resoTotal >= 4.0 || reso.size() >= 2) break;
             if (p.freq < bodyFloor) continue;                       // never the fundamental
@@ -1107,6 +1224,8 @@ public:
             std::lock_guard<std::mutex> lk(stateMx_);
             state_.corrective = corr;
             state_.resonance = reso;
+            std::sort (state_.resonance.begin(), state_.resonance.end(),
+                       [] (const BandSpec& a, const BandSpec& b) { return a.f0 < b.f0; });
             state_.hpfHz = corner;
             state_.deEssThresholdDb = deThr;
             state_.deEssMaxGrDb = deGr;
@@ -1124,7 +1243,7 @@ public:
                 state_.gapBeforeDb = EqSolver::distanceToTarget(in, {}, fs_, 200.0, 13000.0);
                 state_.gapAfterDb  = EqSolver::distanceToTarget(in, corr, fs_, 200.0, 13000.0);
             }
-            state_.analyzedSeconds = analyzer_.activeSeconds();
+            state_.analyzedSeconds = live ? analyzer_.activeSeconds() : restoredSeconds_;
             // When has the plugin heard enough to decide?
             //
             // `settleSeconds == 0` means **the end of the take**.  There is no end-of-take
@@ -1139,7 +1258,9 @@ public:
             if (settings_.settleSeconds > 0.0)
                 state_.settled = state_.analyzedSeconds >= settings_.settleSeconds;
             else
-                state_.settled = analyzer_.hasSpectrum() && takeEnded();
+                // A restored take is over by definition - it was stopped and saved.  The
+                // live path keeps the transport rule: no play head, no "the take ended".
+                state_.settled = live ? (analyzer_.hasSpectrum() && takeEnded()) : true;
             state_.valid = true;
             measurements_ = m;
             version_.fetch_add(1, std::memory_order_release);
@@ -1718,6 +1839,22 @@ private:
     std::string targetName_ = "13-TAKE CONSENSUS";
     unsigned long long referenceVersion_ = 0;
     Profile measuredProfile_;                 // analysis thread only
+    // The take as a reopened project saved it (see restoreMeasurement).  `analyzeMx_`
+    // guards it: it is written on the message thread and read inside refreshLocked().
+    Measurements restored_{};
+    double restoredSeconds_ = 0.0;
+    double restoredAmount_ = 1.0;
+    std::vector<BandSpec> restoredReso_;      // guarded by stateMx_ while being written
+    std::atomic<bool> hasRestored_{false};
+    std::atomic<bool> takeMissing_{false};
+    double lastLiveSeconds_ = 0.0;
+
+    // The pitch the saved decision was solved from.  One place, because two readers
+    // must not disagree about it.
+    double restoredStateF0() const {
+        std::lock_guard<std::mutex> lk (stateMx_);
+        return state_.measuredF0;
+    }
     bool measuredProfileValid_ = false;
     LiveSpectrum live_;
     Analyzer analyzer_;

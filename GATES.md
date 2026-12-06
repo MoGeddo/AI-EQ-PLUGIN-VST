@@ -204,10 +204,16 @@ at any vocal stem first; the other gates need nothing but the source tree.
       through a lock-free ring, the callback only copies samples and runs biquads, the
       cascade is a fixed array crossfaded over 150 ms, and retuning keeps filter state
   CHECK: ./build/aeq_smooth
-  EXPECT: 5 passed, 0 failed
+  EXPECT: 6 passed, 0 failed
   EVIDENCE_NOTE: measured, same test, same machine - released 1.2.4: 4 allocations
       inside processBlock, worst block 3.946 ms; this build: 0 allocations, worst block
       0.055 ms, worst 10 ms drop -1.34 dB, no sample-step discontinuity
+  NOTE: the verdict used to be `worstBlockMs < 3.5` - a single-sample measurement of a
+      shared machine.  An outside review ran this binary 8 times and saw it fail 3 times
+      at 4.9-5.3 ms, while the actual work is ~0.16 ms; that is a gate that goes red on a
+      co-tenant, not a defect.  The test now prints p50/p99 and judges the *work*
+      (p99 < 2.0 ms, i.e. 8.7 ms of the 10.7 ms budget still free in 99 of 100 blocks)
+      and still fails on a real overrun (worst block >= 10.7 ms, the buffer itself).
 
 - [x] G28: the window does no work when nothing changed - the editor polled at 12 Hz
   EVIDENCE: UNAVAILABLE - python environment not built here: python3 -m venv .venv && .venv/bin/pip install -r analysis/requirements.txt
@@ -1969,3 +1975,90 @@ at any vocal stem first; the other gates need nothing but the source tree.
   FALSIFY: measure `muted` against the palette actually shipped - it is 8.81:1 at worst, not
   the 3.37:1 the invented colour gave. A standards review that does not read the palette it
   is reviewing is worth nothing.
+
+- [x] G119: the decision survives reopening the project - and so does the take it came from.
+  An outside review of 1.2.80 (build, run, measure, not read) found the one control on the
+  panel that silently lies.  Learn a take, stop it, save, open in a new instance, move
+  `strength`: the dial turns and the audio does not change.  Measured on the band at
+  1981 Hz - **-3.50 dB at 0.8 and at 0.9 alike**, where the same move in the session that
+  learned the take gives **-3.15 dB**.  RESTORE/MATCH and loading a reference behaved the
+  same way, and the only cure was reopening or relearning.
+  **The cause is not the solver.**  A restored project is not learning any more
+  (`learning_ = false`), so the analyser is never fed; `refreshLocked()` returns early
+  because the analyser has no window; and `resolveNow()` - which is how every
+  rule-changing control re-solves - therefore had nothing to re-solve from.  The decision
+  was applied correctly and then frozen *without its measurement*.
+  The fix is the one the reference profile already used: the take travels with the project.
+  `captureProfile()` at save time is the same measurement the solver used (it is the
+  analyser's own band levels), `restoreMeasurement()` puts it back, and `refreshLocked()`
+  prefers a live window and falls back to the restored take.  The narrow notches the
+  detector cannot re-derive from a profile are carried and rescaled from the value the
+  project stored.  A project saved before this change has no take: it is marked
+  (`markTakeUnavailable()`) so the panel can say the controls cannot re-solve, instead of
+  turning a dial that does nothing.
+  CHECK: ./build/aeq_reopen
+  EXPECT: 19 passed, 0 failed
+  EVIDENCE: VERIFIED - 19 passed, 0 failed.  strength 0.8 and 0.5 in a reopened project
+  now give the *same curve* as the original session (biggest difference 0.000 dB on both),
+  MATCH produces a different decision, and an old project keeps the curve it was saved with.
+  FALSIFY: restore the old early return in `refreshLocked` (`if (!analyzer_.ready()) return;`
+  before the restored take is considered) -> 5 checks FAIL - the two curve comparisons, the
+  "not a lie" pair, and MATCH - i.e. exactly the defect the review reported.
+  NOTE: the first version of the fix crashed under `-fsanitize=address`:
+  `restoreMeasurement` filled `freqs` and `bandDb` but left `excessMean` empty, and the
+  detector indexes `excessMean[i +/- 3]` without a bounds check.  Every vector
+  `Measurements` can hand the detector is now sized to the grid, with "not measured"
+  values (0 for the statistics, -120 dB for the envelope) rather than zeros that would
+  read as data.  The segfault was found by the gate, in a debug build, before it shipped.
+
+- [x] G120: the project file is versioned, and the version is read.
+  `getStateInformation` wrote `version = 2` and `setStateInformation` never looked at it,
+  so the first shape change would have broken every older project - silently, because a
+  ValueTree answers a missing property with a default.  One name (`kStateVersion`), a
+  documented rule for each direction (older = read with defaults for the keys that did not
+  exist; equal = read exactly; newer = refuse the whole state and say so rather than apply
+  half a decision), and a gate that reads the two functions.
+  CHECK: ./build/aeq_state
+  EXPECT: 18 passed, 0 failed
+  EVIDENCE: VERIFIED - 18 passed, 0 failed.
+  FALSIFY: `if (false && version > kStateVersion)` -> "a project written by a newer build
+  is refused" FAILS; deleting the `takeProfile` write -> "the take ... is saved with the
+  project" FAILS.  (The first needle was `version > kStateVersion`, which the `false &&`
+  version also matches - the gate went green on a guard that refused nothing.  Found by
+  running the falsification, which is the whole reason the falsification is written down.)
+
+- [~] G121: the graph's scale is honest about the numbers it draws.
+  The review's UI finding: the measured curve was clipped - a +30 dB low end and a flat
+  line at -30 dB from 1.5 k to 9 k - with a +/-30 dB scale, which reads as clipping even
+  when it is not.  `CurveView::curveFitsScale()` and `dbMin()/dbMax()` exist so this is a
+  question a test can ask instead of a judgement about a screenshot; the vertical markers
+  no longer run the full height of the plot and carry a name in the worst one and an entry
+  in the legend.  EVIDENCE: UNAVAILABLE on this machine - the render needs JUCE, and the
+  claim is visual.  The arithmetic is in place; the screenshot is not, and this gate stays
+  in `[~]` until somebody with a display runs it.  Saying so is the point.
+
+- [x] G122: Amir's curve is checkable on a machine that does not have his audio.
+  G74 is `emit_amir_target.py --check`, which regenerates the header from
+  `analysis/out/amir15/amir_measured.json` - and that folder is not in the repository,
+  because it is derived from copy-protected stems.  The outside review of 1.2.80 put it
+  exactly right: **the result is that nobody but the author can verify the one number the
+  whole product aims at.**  A gate that only the author's machine can run is a note, not
+  a gate.
+  The curve is 104 points on the analyser's own 1/12-octave grid, and any self-consistent
+  property of it is checkable from the header alone: the grid is `BandGrid::make(40,
+  16000, 12)` band for band; the shape is a voice (40 Hz -34.6 dB re 1 kHz, 250 Hz
+  +12.0 dB, 3 kHz -10.3 dB, 15 kHz -34.3 dB); the spread is a dead zone and not a second
+  curve (median 4.24 dB, positive everywhere); the interpolation is linear in log2(f) and
+  flat outside the range; `shapeAt()` is the 1 kHz frame; and the header names the file it
+  was generated from.
+  CHECK: ./build/aeq_amir
+  EXPECT: 17 passed, 0 failed
+  EVIDENCE: VERIFIED - 17 passed, 0 failed.
+  FALSIFY: flatten `db()` to a constant -> 4 checks FAIL ("the low end is a roll-off",
+  "it rises into the body", "the presence region", "the top falls away"); move one band
+  centre by 1 Hz -> "every centre is the analyser's own" and "the spacing is 1/12 octave"
+  both FAIL.
+  NOTE: what this gate cannot do is prove the 104 numbers equal the 15 stems - only
+  re-running the emitter on the stems does that, and the binary prints that sentence
+  every time it runs instead of claiming otherwise.  G74 stays the gate for that claim;
+  this is the one that runs anywhere.

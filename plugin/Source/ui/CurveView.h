@@ -505,17 +505,38 @@ private:
         }
     }
 
+    // The markers are the panel's *decisions* at their own frequencies, and a line with no
+    // name is not a decision the user can read - it is a red stripe they have to guess at.
+    // (The outside review of 1.2.80 counted "four red vertical lines above the graph with
+    // no name and no legend entry": that was this loop, drawn to the full height of the
+    // plot and labelled nothing.)
+    //
+    // So: only actions that place a band are marked, they stop above the handles so the
+    // graph's own curve stays readable, the top marker row carries one legend entry
+    // ("problem"), and the worst marker names its frequency and its action in the plot's
+    // own margin - the same words the band card uses.
     void drawMarkers (juce::Graphics& g) {
+        const auto* worst = (const aeq::Problem*) nullptr;
         for (const auto& pr : data_.problems) {
             if (pr.action == aeq::Action::None) continue;      // near-misses: no marker
             const bool warn = pr.action == aeq::Action::WarnOnly;
             if (warn || pr.freq < 20.0) continue;
             const float x = xOf (pr.freq);
             const auto c = severityColour (pr.severity);
-            g.setColour (c.withAlpha (0.18f));
-            g.drawVerticalLine (int (x), plot_.getY(), plot_.getBottom());
+            g.setColour (c.withAlpha (0.16f));
+            g.drawVerticalLine (int (x), plot_.getY() + 6.0f, plot_.getBottom() - 26.0f);
             g.setColour (c);
-            g.fillEllipse (x - 3.0f, plot_.getY() + 2.0f, 6.0f, 6.0f);
+            g.fillEllipse (x - 2.5f, plot_.getY() + 6.0f, 5.0f, 5.0f);
+            if (worst == nullptr || pr.severity > worst->severity) worst = &pr;
+        }
+        if (worst != nullptr && plot_.getWidth() > 360.0f) {
+            const auto text = aeq::ui::num (worst->freq, 0, 3) + " Hz  "
+                            + aeq::ui::u8 (worst->labelAr);
+            const float w = juce::jmin (220.0f, plot_.getWidth() * 0.4f);
+            const juce::Rectangle<float> box (plot_.getX() + 8.0f,
+                                               plot_.getBottom() - 22.0f, w, 16.0f);
+            label (g, text, box.toNearestInt(), severityColour (worst->severity).withAlpha (0.9f),
+                   13.0f, juce::Justification::centredLeft, false);
         }
     }
 
@@ -544,12 +565,31 @@ private:
         }
     }
 
+    // The plot's own scale, exposed so a test can ask the question the review asked:
+    // does anything the graph draws leave the box it is drawn in?  It is one function
+    // and not a constant in the paint code, so the answer cannot drift from the drawing.
+    static constexpr double dbMin() { return kDbMin; }
+    static constexpr double dbMax() { return kDbMax; }
+    // Is this curve's own range inside the graph's?  A curve that pins at the top edge
+    // reads as clipping even when it is not, which is exactly what the review saw on a
+    // take whose measured level sat 30 dB under its own 1 kHz.
+    static bool curveFitsScale (const std::vector<double>& relativeDb, double marginDb = 0.0) {
+        for (double v : relativeDb)
+            if (! (v >= kDbMin + marginDb && v <= kDbMax - marginDb)) return false;
+        return true;
+    }
+
     void drawLegend (juce::Graphics& g, juce::Rectangle<float> r) {
         struct Item { juce::Colour c; juce::String ar; const char* en; };
         const Item items[] = {
             { Palette::standard(), "standard",  "standard" },
             { Palette::accent2(),  "your take", "your take" },
             { Palette::accent(),   "correction", "correction" },
+            // The vertical marker lines are drawn in the panel and used to appear in no
+            // legend at all, which is how four red stripes above the graph became a
+            // mystery instead of a reading.  A marker is not a fourth curve: it is where
+            // the detector wants a band, so it is named for what it is.
+            { severityColour (0.8), "problem", "problem" },
         };
         float x = r.getX() + 16.0f;
         for (const auto& it : items) {
@@ -563,8 +603,10 @@ private:
                            juce::Justification::centredLeft, 15.0f, Palette::muted());
             x += aeq::ui::measure (txt, 15.0f) + 8.0f;
         }
-        // the corridor earns its own entry: it is the answer to "why no action?"
-        const float sx = r.getRight() - 250.0f;
+        // the corridor earns its own entry: it is the answer to "why no action?".
+        // It is placed from the legend's own cursor now, not from a fixed 250 px off the
+        // right edge - with the fourth entry the old constants met in the middle.
+        const float sx = std::max (x + 8.0f, r.getRight() - 250.0f);
         g.setColour (Palette::standard().withAlpha (0.22f));
         g.fillRoundedRectangle (sx, r.getCentreY() - 6.0f, 18.0f, 12.0f, 3.0f);
         label (g, "engineer's range (1 sd)", { int (sx) + 26, int (r.getY()), 230, int (r.getHeight()) },
