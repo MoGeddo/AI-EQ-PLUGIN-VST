@@ -486,12 +486,23 @@ private:
             std::vector<double> rel (live.size(), 0.0);
             for (size_t i = 0; i < live.size() && i < rel.size(); ++i) rel[i] = live[i] - ref;
             const auto fit = aeq::ui::layout::curveFit (rel, kDbMin, kDbMax);
+            // The frequencies are measured because the note has to be *true*: the 1.2.84
+            // render says "below -30 dB: 13 bands" with 13 bands of 1/12-octave above 20 Hz
+            // - that is 1.5 kHz to 20 kHz, every band the take has up there, and a line that
+            // describes 13 near-identical readings as 13 separate faults reads like a bug.
+            // "1.6 k and up" is the same fact in the form the user needs.
             if (fit.clipped() && plot_.getWidth() > 300.0f) {
-                const auto text = fit.below > 0
-                    ? juce::String ("below -30 dB: ") + juce::String (fit.below) + " bands"
-                    : juce::String ("above +30 dB: ") + juce::String (fit.above) + " bands";
-                const juce::Rectangle<float> box (plot_.getRight() - 150.0f,
-                                                   plot_.getBottom() - 18.0f, 142.0f, 14.0f);
+                const bool belowMostly = fit.below >= fit.above;
+                const double from = aeq::ui::layout::firstOffScaleHz (m.freqs, rel, kDbMin, kDbMax,
+                                                                     belowMostly);
+                const auto hz = [] (double f) {
+                    return f >= 1000.0 ? juce::String (f / 1000.0, 1) + "k" : juce::String (int (std::lround (f)));
+                };
+                const auto text = belowMostly
+                    ? juce::String ("below -30 dB from ") + hz (from)
+                    : juce::String ("above +30 dB from ") + hz (from);
+                const juce::Rectangle<float> box (plot_.getRight() - 190.0f,
+                                                   plot_.getBottom() - 18.0f, 182.0f, 14.0f);
                 label (g, text, box.toNearestInt(), Palette::muted().withAlpha (0.85f),
                        12.0f, juce::Justification::centredRight, false);   // Rectangle<int>
             }
@@ -577,7 +588,10 @@ private:
                 g.setColour (Palette::standard().withAlpha (0.16f)),
                 g.drawVerticalLine (int (x), y, std::min (y + 5.0f, plot_.getBottom()));
             // the label lives in the gap it explains, not under the curve it belongs to
-            const auto gap = juce::Rectangle<float> (plot_.getX() + 6.0f, plot_.getBottom() - 44.0f,
+            // 20 px of air above the floor for the markers' note (see drawMarkers), or this
+            // sentence and that one are drawn through each other - which the 1.2.84 render
+            // shows: "REFERENCE / FROM 100 Hz" and "Boom Hz 285" in the same two lines.
+            const auto gap = juce::Rectangle<float> (plot_.getX() + 6.0f, plot_.getBottom() - 22.0f - 34.0f,
                                                      x - plot_.getX() - 12.0f, 34.0f);
             if (gap.getWidth() > 60.0f) {
                 // backed with the panel's own colour: this label sits over the fill of the
@@ -636,11 +650,19 @@ private:
             // `u8` takes a `const char*` (ArabicText.h), so the std::string the detector
             // carries is passed as its bytes and not as an object: the first version of
             // this line compiled nowhere, and CI said so in one build (C2664 at MSVC).
-            const auto text = aeq::ui::num (worst->freq, 0, 3) + " Hz  "
-                            + aeq::ui::u8 (worst->labelAr.c_str());
+            // Latin name, because this line is one number and one name: see
+            // problemLabelLatin, which exists for exactly this caption.
+            const char* latin = aeq::problemLabelLatin (worst->id);
+            const auto text = latin != nullptr
+                            ? juce::String (int (std::lround (worst->freq))) + " Hz  " + latin
+                            : aeq::ui::num (worst->freq, 0, 3) + " Hz  "
+                              + aeq::ui::u8 (worst->labelAr.c_str());
+            // The floor of the plot, below every label the graph draws for itself: the low
+            // cut's chip is at the top and the reference's note sits 44 px up, so this line
+            // has the bottom 20 px of the well to itself at every window size.
             const float w = juce::jmin (220.0f, plot_.getWidth() * 0.4f);
             const juce::Rectangle<float> box (plot_.getX() + 8.0f,
-                                               plot_.getBottom() - 22.0f, w, 16.0f);
+                                               plot_.getBottom() - 20.0f, w, 16.0f);
             label (g, text, box.toNearestInt(), severityColour (worst->severity).withAlpha (0.9f),
                    13.0f, juce::Justification::centredLeft, false);
         }

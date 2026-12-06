@@ -31,6 +31,22 @@ struct Problem {
     Action action = Action::None;
 };
 
+// A problem's name, in Latin, for the places that draw one *number* beside it.
+//
+// `labelAr` is correct in the report card, where the whole line is Arabic and the bidi
+// algorithm can order it: "تخنة (Boom)" reads properly there.  But the plot's marker note
+// is "285 Hz" + the name, and a mixed line laid out around a number puts the number in the
+// middle of the Arabic run - the 1.2.84 render reads "Boom Hz 285", which is a caption
+// nobody can parse.  So the graph gets its own accessor, and the Arabic stays in the
+// report.  Unknown ids fall back to the Arabic, which is still better than an empty line.
+inline const char* problemLabelLatin (const std::string& id)
+{
+    if (id == "boom") return "Boom";
+    if (id == "mud")  return "Mud";
+    if (id == "box")  return "Box";
+    return nullptr;
+}
+
 struct Measurements {
     std::vector<double> bandDb;    // absolute levels on the 1/12-oct grid
     std::vector<double> bandSdDb;

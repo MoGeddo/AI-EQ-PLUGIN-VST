@@ -72,6 +72,19 @@ inline CurveFit curveFit (const std::vector<double>& relDb, double minDb, double
     return f;
 }
 
+// Where the curve first leaves the window, in Hz - 0 when it never does.  The note in the
+// corner says "below -30 dB from 1.6 k" rather than "13 bands", because 13 adjacent
+// 1/12-octave bands are one fact about the top of a take, not thirteen faults, and the
+// count read like a bug in the shipped render of 1.2.84.
+inline double firstOffScaleHz (const std::vector<double>& freqs,
+                               const std::vector<double>& relDb,
+                               double minDb, double maxDb, bool below) noexcept
+{
+    for (size_t i = 0; i < freqs.size() && i < relDb.size(); ++i)
+        if (below ? relDb[i] < minDb : relDb[i] > maxDb) return freqs[i];
+    return 0.0;
+}
+
 // A curve, split where it leaves the window and where it comes back.  The paint code walks
 // the real curve, but *this* is the decision - which pixel the line stops at, and which it
 // resumes from - so the gate can assert it instead of the screenshot being the only witness.

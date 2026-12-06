@@ -518,6 +518,29 @@ int main() {
         check (! c.leaves && ! c.enters, "a segment that never moves has no crossing to place");
     }
 
+    // ---- and where it leaves, in Hz, for the note in the corner ---------------------
+    {
+        // a 1/12-octave grid from 20 Hz to 20 kHz, flat, then diced below -30 from 1.6 k -
+        // the shape the shipped render has, where the caption said "13 bands"
+        std::vector<double> freqs, rel;
+        for (double f = 20.0; f < 20000.0; f *= std::pow (2.0, 1.0 / 12.0)) {
+            freqs.push_back (f);
+            rel.push_back (f >= 1600.0 ? -34.0 : -6.0);
+        }
+        check (freqs.size() > 80, "the grid is dense enough to be a real one", double (freqs.size()));
+
+        const double from = aeq::ui::layout::firstOffScaleHz (freqs, rel, -30.0, 30.0, true);
+        check (from >= 1600.0 && from < 1600.0 * 1.06,
+               "the note names the first band under the window, not how many there are", from);
+
+        const double up = aeq::ui::layout::firstOffScaleHz (freqs, rel, -30.0, 30.0, false);
+        check (up == 0.0, "a curve that never leaves the top has no frequency to name", up);
+
+        std::vector<double> flat (freqs.size(), 0.0);
+        check (aeq::ui::layout::firstOffScaleHz (freqs, flat, -30.0, 30.0, true) == 0.0,
+               "and a curve inside the window names nothing at all");
+    }
+
     std::printf ("layout: %d passed, %d failed\n", passed, failed);
     return failed == 0 ? 0 : 1;
 }
