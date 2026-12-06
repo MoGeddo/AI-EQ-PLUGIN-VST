@@ -404,7 +404,7 @@ void AeqAudioProcessor::getStateInformation(juce::MemoryBlock& destData) {
     if (core_.committed()) {
         const auto prof = core_.captureProfile ("take");
         if (prof.valid())
-            state.setProperty ("takeProfile", juce::String (aeq::toText (prof)));
+            state.setProperty ("takeProfile", juce::String (aeq::toText (prof)), nullptr);
         // the strength the saved bands were scaled by, so a later move can be scaled
         // from the value the project actually stored rather than from 100 %
         state.setProperty ("solvedAmount",

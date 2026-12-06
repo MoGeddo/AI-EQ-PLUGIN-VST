@@ -530,8 +530,11 @@ private:
             if (worst == nullptr || pr.severity > worst->severity) worst = &pr;
         }
         if (worst != nullptr && plot_.getWidth() > 360.0f) {
+            // `u8` takes a `const char*` (ArabicText.h), so the std::string the detector
+            // carries is passed as its bytes and not as an object: the first version of
+            // this line compiled nowhere, and CI said so in one build (C2664 at MSVC).
             const auto text = aeq::ui::num (worst->freq, 0, 3) + " Hz  "
-                            + aeq::ui::u8 (worst->labelAr);
+                            + aeq::ui::u8 (worst->labelAr.c_str());
             const float w = juce::jmin (220.0f, plot_.getWidth() * 0.4f);
             const juce::Rectangle<float> box (plot_.getX() + 8.0f,
                                                plot_.getBottom() - 22.0f, w, 16.0f);
