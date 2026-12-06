@@ -127,8 +127,32 @@ void AeqAudioProcessor::releaseResources() {}
 bool AeqAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const {
     const auto& in  = layouts.getMainInputChannelSet();
     const auto& out = layouts.getMainOutputChannelSet();
+
+    // **A disabled bus is the layout a host asks about while it is *loading* the plug-in.**
+    //
+    // FL Studio creates the instance with its buses disabled, asks whether that is
+    // acceptable, and only then negotiates the real layout.  This function used to answer
+    // "no" - it required mono or stereo and therefore rejected the zero-channel set - and
+    // the instance never came up: the plug-in appeared in the scan and never loaded.  That
+    // is the whole of the reported symptom ("بتظهر في الـ Scan لكن تحميلها مش بيكتمل"), and
+    // it is not specific to FL - any host that probes with a disabled bus sees the same
+    // refusal, which is why the accepted layouts of a non-synth effect conventionally
+    // include the empty one.
+    //
+    // Accepting it costs nothing downstream: `processBlock` is never called with a
+    // disabled main bus (JUCE does not call it) and the DSP reads `getTotalNumInputChannels`
+    // per block anyway.
+    if (in.isDisabled() && out.isDisabled()) return true;
+
     if (in != out) return false;
-    return in == juce::AudioChannelSet::mono() || in == juce::AudioChannelSet::stereo();
+    if (in == juce::AudioChannelSet::mono() || in == juce::AudioChannelSet::stereo()) return true;
+
+    // A host may present n > 2 channels on a track the plug-in is inserted into (a
+    // surround bus, a stem with side channels).  Refusing those made the plug-in vanish
+    // from that track's insert list; accepting the count and mixing the first two
+    // channels is what an EQ on a vocal is expected to do, and `processBlock` already
+    // reads channel 0/1 and ignores the rest.
+    return in.size() >= 1 && in.size() <= 8;
 }
 
 void AeqAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) {
@@ -167,6 +191,13 @@ void AeqAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
     }
 
     const int n = buffer.getNumSamples();
+    // A disabled bus, or a block with no channels, reaches here as an empty buffer.
+    // `getWritePointer(0)` on an empty buffer asserts in a debug build and is undefined in
+    // a release one, and this runs on the audio thread inside the host - the worst place in
+    // the product to find out.  Accepting the disabled layout above (which is what makes
+    // FL Studio load the plug-in at all) means this path is now reachable, so it is
+    // handled rather than assumed away.
+    if (n <= 0 || buffer.getNumChannels() < 1) return;
     float* l = buffer.getWritePointer(0);
     float* r = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
     core_.processBlock(l, r, n);

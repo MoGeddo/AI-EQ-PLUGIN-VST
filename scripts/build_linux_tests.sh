@@ -42,6 +42,7 @@ build aeq_stabilizer_chain       plugin/Tests/test_integration_stabilizer.cpp
 build aeq_profile                plugin/Tests/test_profile.cpp
 build aeq_live                   plugin/Tests/test_live.cpp
 build aeq_speed                  plugin/Tests/test_speed.cpp
+build aeq_load                  plugin/Tests/test_load.cpp
 build aeq_damage                 plugin/Tests/test_damage.cpp
 build aeq_chain                  plugin/Tests/test_chain.cpp
 build aeq_dials                  plugin/Tests/test_dials.cpp

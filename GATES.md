@@ -311,6 +311,34 @@ at any vocal stem first; the other gates need nothing but the source tree.
   moving blocks drop 63 % -> 20 % on the same take.  Set the band Q back to 2.5 with the
   0.5 dB dead band -> "the band an octave away does not (-1.18 dB)" FAILS.
 
+- [x] G118: the plug-in LOADS - on a host that probes the way FL Studio does.
+  The report had happened more than once and was precise: "إضافات VST3 بتظهر في الـ Scan لكن
+  تحميلها مش بيكتمل".  A scan asks a plug-in for its metadata and is a different question
+  from a load, which creates an instance, negotiates a bus layout, prepares it and opens an
+  editor.
+  **The defect was `isBusesLayoutSupported`.**  It required the input set to equal the
+  output set and to be mono or stereo, and therefore answered *no* to the zero-channel
+  probe - which is exactly what a host sends while creating the instance, before it
+  negotiates the real layout.  A plug-in that refuses that probe never comes up: it appears
+  in the scan and the load stops.  It now accepts the disabled bus, still refuses an
+  in/out mismatch, and additionally accepts n > 2 channels (refusing those made the plug-in
+  vanish from any track with a surround or stem bus).
+  Accepting the disabled layout makes an empty block reachable, and `processBlock` called
+  `getWritePointer(0)` without checking the channel count - an assert in debug and undefined
+  behaviour in release, on the audio thread, inside the host.  It now returns early.
+  Measured: construction + prepare + a first block at 4 sample rates x 8 buffer sizes, worst
+  case 0.76 ms.  A plug-in that took 200 ms to prepare is felt as a hang, not as a load.
+  CHECK: ./build/aeq_load
+  EXPECT: 8 passed, 0 failed
+  EVIDENCE: VERIFIED - 8 passed, 0 failed; worst prepare 0.76 ms, worst first block 0.00 ms.
+  FALSIFY: delete the `isDisabled` line from `isBusesLayoutSupported` -> "the product itself
+  accepts the disabled bus, not just this test" FAILS with 7 passed / 1 failed, and that
+  check reads `PluginProcessor.cpp` itself rather than a copy of the rule, so the gate
+  cannot go green while the product refuses the probe.
+  NOTE: G85 (MSVC hygiene) failed on the first run of this gate - it called `fopen`
+  directly, which the Windows build cannot do.  Fixed by opening through `aeq::openRead`.
+  Two gates catching each other is the system working.
+
 - [x] G117: the plug-in is light enough to sit in a project - measured, not asserted.
   The report was "البلجن تقيل بيتقل البروجيكت".  Three things were measured before anything
   was changed, because the intuitive answer (the DSP) was the wrong one:
