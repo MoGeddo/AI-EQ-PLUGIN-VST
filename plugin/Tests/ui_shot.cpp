@@ -718,6 +718,22 @@ int runControls(const juce::File& dir) {
             pump();
             check(fits, "and the sentence beside it fits between the scan strip and the "
                         "legend at every window size - they are laid out from one measurement");
+
+            // ... and the legend names every kind of ink the plot draws.  The red stripes
+            // where the detector wants a band were the one mark on the panel with no word
+            // beside it - the outside review counted them ("no name, no legend entry") and
+            // was right for two releases.  Measured, not asserted: four keys must fit the
+            // box legendInk() returns, or the fourth one is drawn off the end of the row.
+            const float sy2 = float (ed->getHeight()) / 700.0f;
+            const float sx2 = float (ed->getWidth()) / 1240.0f;
+            const float scale2 = juce::jmin (sx2, sy2);
+            float needed = 0.0f;
+            for (const char* k : { "decision", "measured", "reference", "problem" })
+                needed += aeq::ui::measure (juce::String (k), 15.0f * scale2) / scale2 + 30.0f;
+            check (needed <= legend.getWidth() / sx2 + 0.5f,
+                  (juce::String ("the strip legend has room for all four keys - the stripes "
+                                 "are named too; needs ") + juce::String (needed, 1)
+                   + " px of " + juce::String (legend.getWidth() / sx2, 1)).toRawUTF8());
         }
         check(layerBox.getRight() <= ed->getWidth(),
               "and it stays inside the window");

@@ -2179,3 +2179,18 @@ at any vocal stem first; the other gates need nothing but the source tree.
   EVIDENCE: SEEN in ci/ui run 48463506573 (ui-1240x800.png).  This entry exists so the
   ledger says *where* the visual evidence is; a visual claim with no run number is an
   opinion.
+
+- [~] G130: every kind of ink in the plot has a word in the strip's legend.
+  The outside review of 1.2.80 counted "four red vertical lines above the graph with no
+  name and no legend entry".  The plot's own legend gained a "problem" key, but the strip
+  under the graph is drawn by the editor (PluginEditor.cpp::drawTake) and it had three
+  keys - so the stripes were still the one mark on the panel nobody had named.  They are
+  the fourth key now ("problem", in the stripes' own red), and legendInk() measures four.
+  CHECK: the ui_shot binary's controls block (runs on Windows CI; needs JUCE).
+  EXPECT: controls: 81 passed, 0 failed, including "the strip legend has room for all four
+  keys - the stripes are named too".
+  EVIDENCE: UNAVAILABLE until the next Windows run - this is the JUCE-only gate, and it is
+  the reason the check was written into ui_shot and not into test_layout: the legend's
+  geometry lives in the editor.
+  NOTE: if the fourth key does not fit at the narrow window, the sentence beside it has to
+  give up a fact instead - that is the order the row degrades in, and it is measured.

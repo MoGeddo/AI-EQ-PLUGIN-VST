@@ -84,6 +84,12 @@ const char* kMeasuredKey = "measured";
 // ... and the third line the graph draws, which had no name on the panel at all: the white
 // line that starts at 100 Hz is the reference curve, not the take
 const char* kReferenceKey = "reference";
+// ... and the fourth: the red vertical stripes where the detector wants a band.  The outside
+// review of 1.2.80 counted them: "four red vertical lines, no name, no legend entry".  The
+// plot's own legend (ui/CurveView.h) has had a "problem" key since, but the shipped strip is
+// drawn here, by the editor, with three keys - so the stripes were still the one kind of ink
+// on the panel with no word beside it.
+const char* kProblemKey = "problem";
 const char* kDecisionKey = "decision";
 const char* kStatic    = "STATIC";
 const char* kTracked   = "TRACKED";
@@ -468,7 +474,7 @@ Rectangle<float> AeqAudioProcessorEditor::legendInk() const {
     const auto caption = heroRow (kCaptionTop, kCaptionBottom).toFloat();
     float rx = caption.getRight() - kWellInset * sx;
     const float right = rx;
-    const char* keys[] = { kDecisionKey, kMeasuredKey, kReferenceKey };
+    const char* keys[] = { kDecisionKey, kMeasuredKey, kReferenceKey, kProblemKey };
     for (const char* k : keys) {
         const float w = aeq::ui::measure (aeq::ui::u8 (k), kCap * rowScale);
         rx -= w + 30.0f * rowScale;
@@ -1354,10 +1360,12 @@ void AeqAudioProcessorEditor::drawTake (Graphics& g, Rectangle<int>) {
     // ... and the legend, from the same box the sentence was measured against
     {
         float rx = legend.getRight();
-        const auto keys = std::array<std::pair<const char*, Colour>, 3> {
+        // Right to left, which is the order legendInk() measured them in.
+        const auto keys = std::array<std::pair<const char*, Colour>, 4> {
             std::make_pair (kDecisionKey, Palette::accent()),
             std::make_pair (kMeasuredKey, Palette::takeInk()),
-            std::make_pair (kReferenceKey, Palette::standard())
+            std::make_pair (kReferenceKey, Palette::standard()),
+            std::make_pair (kProblemKey, Palette::danger())   // the stripes' own red
         };
         for (const auto& k : keys) {
             const String s = aeq::ui::u8 (k.first);
