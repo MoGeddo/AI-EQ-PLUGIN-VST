@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(GeddoAEQ VERSION 1.2.86 LANGUAGES CXX)
+project(GeddoAEQ VERSION 1.2.87 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -253,6 +253,14 @@ add_executable(aeq_layout Tests/test_layout.cpp)
 target_include_directories(aeq_layout PRIVATE Source)
 set_target_properties(aeq_layout PROPERTIES CXX_STANDARD 17)
 add_test(NAME layout_no_overlap COMMAND aeq_layout)
+
+# G127: which base direction a string is shaped in.  The plot's caption read "Boom Hz 285"
+# in the 1.2.86 render because the Arabic funnel prefixed a Latin caption with a
+# RIGHT-TO-LEFT MARK.  Source/ui/BidiBase.h is that rule without JUCE, so it is walked here.
+add_executable(aeq_arabic Tests/test_arabic.cpp)
+target_include_directories(aeq_arabic PRIVATE Source)
+set_target_properties(aeq_arabic PROPERTIES CXX_STANDARD 17)
+add_test(NAME bidi_base_direction COMMAND aeq_arabic)
 
 # G110: who ends the pass, and the rule stated before it fires.  A behaviour gate, not a
 # sentence gate: the cap is measured on the pass clock, a sealed pass stops counting, and the

@@ -2133,3 +2133,23 @@ at any vocal stem first; the other gates need nothing but the source tree.
   ProblemDetector.h::markerCaption, one string, and test_layout reads it (43 passed).
   FALSIFY: make firstOffScaleHz return the last off-scale band -> FAILS (got 19330); put
   the column padding back into markerCaption -> 4 checks FAIL (39/43).  Both restored.
+
+- [x] G127: a Latin caption is never laid out right-to-left.
+  The marker's caption in the 1.2.86 render reads "Boom Hz 285".  I first blamed the
+  column padding in `ui::num` and "fixed" it - the caption that build actually drew was
+  already built from `num`, and the change was still right (a caption is not a column) but
+  it was not the cause.  The cause is in the Arabic funnel: `ui::draw` shapes every string
+  on the TextLayout path, that path takes its base direction from the first strong
+  character, and `withRtlBase` prefixed a RIGHT-TO-LEFT MARK whenever the first character
+  was a figure or a Latin letter.  "285 Hz  Boom" starts with a figure, so the whole line
+  was reversed.  The mark exists for an Arabic sentence that begins with a figure - a
+  Windows crash and a report that read backwards - and it is now applied only to strings
+  that contain Arabic (`wantsRtlMark`, ui/BidiBase.h).
+  CHECK: ./build/aeq_arabic
+  EXPECT: 16 passed, 0 failed
+  EVIDENCE: VERIFIED - 16 passed, 0 failed.
+  FALSIFY: make wantsRtlMark return the old rule (`givenRtlBase` alone) -> 2 checks FAIL,
+  "a Latin caption gets NO right-to-left mark" and "nor does a bare figure".  Restored.
+  NOTE: this is the second time this release that reading a string in a render found
+  something no gate was looking at.  The rule now has a binary that needs no JUCE, no
+  Windows and no DAW: it runs in a second.

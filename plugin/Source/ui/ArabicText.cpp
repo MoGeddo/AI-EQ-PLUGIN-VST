@@ -1,4 +1,5 @@
 #include "ArabicText.h"
+#include "BidiBase.h"
 
 #if JUCE_WINDOWS
  #include <windows.h>
@@ -57,9 +58,10 @@ juce::Typeface::Ptr buildTypeface(Face face) {
 // crash.
 juce::String withRtlBase(const juce::String& s) {
     if (s.isEmpty()) return s;
-    const juce::juce_wchar c = s[0];
-    const bool strongLtr = (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
-    return strongLtr ? juce::String::charToString(0x200F) + s : s;
+    // The rule is BidiBase.h's, not a copy: see test_arabic.cpp, which walks it.  Note the
+    // second condition: a Latin caption is left alone now.  "285 Hz  Boom" starts with a
+    // figure, and marking it RTL reversed it on the panel.
+    return wantsRtlMark (s.toRawUTF8()) ? juce::String::charToString(0x200F) + s : s;
 }
 
 // One TextLayout, shaped and bidi, for every string in the interface.  This is the

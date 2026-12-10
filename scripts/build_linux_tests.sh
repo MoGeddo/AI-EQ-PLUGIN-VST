@@ -53,6 +53,7 @@ build aeq_layout                 plugin/Tests/test_layout.cpp
 build aeq_when_it_stops          plugin/Tests/test_when_it_stops.cpp
 build aeq_controls               plugin/Tests/test_controls.cpp
 build aeq_cli                    plugin/cli/main.cpp
+build aeq_arabic                 plugin/Tests/test_arabic.cpp
 
 echo "built $(ls build/aeq_* 2>/dev/null | wc -l) binaries in build/"
 echo "next: python3 scripts/gate_check.py"
