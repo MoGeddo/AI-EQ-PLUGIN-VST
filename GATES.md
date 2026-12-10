@@ -2176,7 +2176,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
   render: the plot's note reads "285 Hz  Boom", left to right, against the reference's two
   lines, which read correctly in their own direction.
   CHECK: none of its own - G127 is the executable half.
-  EVIDENCE: SEEN in ci/ui run 48463506573 (ui-1240x800.png).  This entry exists so the
+  EVIDENCE: SEEN in ci/ui runs 48463506573 and 48467205039 (ui-1240x800.png).  This entry exists so the
   ledger says *where* the visual evidence is; a visual claim with no run number is an
   opinion.
 
@@ -2189,8 +2189,9 @@ at any vocal stem first; the other gates need nothing but the source tree.
   CHECK: the ui_shot binary's controls block (runs on Windows CI; needs JUCE).
   EXPECT: controls: 81 passed, 0 failed, including "the strip legend has room for all four
   keys - the stripes are named too".
-  EVIDENCE: UNAVAILABLE until the next Windows run - this is the JUCE-only gate, and it is
-  the reason the check was written into ui_shot and not into test_layout: the legend's
-  geometry lives in the editor.
+  EVIDENCE: VERIFIED on run 48467205039 - "needs 347.2 px of 396.6", and the render shows
+  "problem / reference / measured / decision" in that order, red first, with the sentence
+  still whole.  The check is in ui_shot and not in test_layout because the legend's
+  geometry lives in the editor, which needs JUCE.
   NOTE: if the fourth key does not fit at the narrow window, the sentence beside it has to
   give up a fact instead - that is the order the row degrades in, and it is measured.
