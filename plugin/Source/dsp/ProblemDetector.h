@@ -47,6 +47,21 @@ inline const char* problemLabelLatin (const std::string& id)
     return nullptr;
 }
 
+// One caption line for the graph's marker: "285 Hz  Boom".  It is a single string, not a
+// number and a name concatenated at the paint site, because the first version built it as
+// `num (freq, 0, 3) + " Hz  " + name` - and `num` left-pads to a fixed width with SPACES,
+// so the render read "Hz Boom 285": the padding sat between the number and its unit, and
+// the label's own left alignment put the rest in visual reverse.  A caption is arithmetic
+// here so a test can read it.
+inline std::string markerCaption (double freqHz, const std::string& id,
+                                  const std::string& labelAr)
+{
+    const char* latin = problemLabelLatin (id);
+    std::string s = std::to_string (int (freqHz + 0.5)) + " Hz  ";
+    s += latin != nullptr ? std::string (latin) : labelAr;
+    return s;
+}
+
 struct Measurements {
     std::vector<double> bandDb;    // absolute levels on the 1/12-oct grid
     std::vector<double> bandSdDb;

@@ -647,16 +647,16 @@ private:
             if (worst == nullptr || pr.severity > worst->severity) worst = &pr;
         }
         if (worst != nullptr && plot_.getWidth() > 360.0f) {
-            // `u8` takes a `const char*` (ArabicText.h), so the std::string the detector
-            // carries is passed as its bytes and not as an object: the first version of
-            // this line compiled nowhere, and CI said so in one build (C2664 at MSVC).
-            // Latin name, because this line is one number and one name: see
-            // problemLabelLatin, which exists for exactly this caption.
-            const char* latin = aeq::problemLabelLatin (worst->id);
-            const auto text = latin != nullptr
-                            ? juce::String (int (std::lround (worst->freq))) + " Hz  " + latin
-                            : aeq::ui::num (worst->freq, 0, 3) + " Hz  "
-                              + aeq::ui::u8 (worst->labelAr.c_str());
+            // One string from one place: ProblemDetector.h::markerCaption.  The first
+            // version built it here as `num (freq, 0, 3) + " Hz  " + name`, and `num`
+            // left-pads its number with spaces to keep a column width - so the render read
+            // "Hz Boom 285", with the number's own padding between it and its unit.
+            //
+            // And a Latin name when there is one: the note is one number and one name, and
+            // an Arabic name beside a Hz figure gets bidi-ordered around it.  The Arabic
+            // belongs in the report card, where the whole line is Arabic.
+            const auto text = aeq::ui::u8 (
+                aeq::markerCaption (worst->freq, worst->id, worst->labelAr).c_str());
             // The floor of the plot, below every label the graph draws for itself: the low
             // cut's chip is at the top and the reference's note sits 44 px up, so this line
             // has the bottom 20 px of the well to itself at every window size.

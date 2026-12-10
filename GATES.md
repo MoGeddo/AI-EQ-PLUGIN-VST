@@ -1760,7 +1760,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
   kit-03 cards stack a title, a value and a caption - which is also what makes it re-flow
   instead of overprint.
   CHECK: ./build/aeq_layout
-  EXPECT: layout: 38 passed, 0 failed
+  EXPECT: layout: 43 passed, 0 failed
   EVIDENCE: VERIFIED - `aeq_layout` 12/0.  It was 10/0 when this gate was written; **1.2.67
   shipped 10/0 green and failed on the runner** because nothing here measured (a) a dial
   *label* against the column it is drawn in, or (b) a *sentence* against the box it is
@@ -1855,7 +1855,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
   `aeq_layout` walks 6 states x 2 forms x 7 window sizes (including both corners of the
   resize range, 1000x660 and 1800x1160) and asserts each state is representable in one form.
   CHECK: ./build/aeq_layout
-  EXPECT: layout: 38 passed, 0 failed
+  EXPECT: layout: 43 passed, 0 failed
   EVIDENCE: VERIFIED - `aeq_layout` 15/0; the harness's own check now asks the same question
   through JUCE's real font stack ("and so do all six states the copy module can be in, in
   one of its two forms"), so the two agree by construction rather than by coincidence.
@@ -1940,7 +1940,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
   shot agrees with the font, not with the old table: the drawn ink of that card is 112 px
   wide inside 10 px of air on each side.
   CHECK: ./build/aeq_layout
-  EXPECT: layout: 38 passed, 0 failed
+  EXPECT: layout: 43 passed, 0 failed
   EVIDENCE: VERIFIED - `aeq_layout` 15/0, including "the measurement agrees with the font it
   draws with, separator and all" against Cairo's own numbers read out with fontTools
   (7.606 em = 114.09 px for the long caption, 6.907 em = 103.61 px for the short one).
@@ -2097,7 +2097,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
   along the segment where the line leaves, where it returns, or both when the segment spans
   the whole window - and the paint code splits the paths at those fractions.
   CHECK: ./build/aeq_layout
-  EXPECT: layout: 38 passed, 0 failed
+  EXPECT: layout: 43 passed, 0 failed
   EVIDENCE: VERIFIED - 34 passed, 0 failed; the layout suite went 24 -> 34.
   FALSIFY: swap the two fractions for a segment that spans both edges (tTop/tBot) -> the
   "solid span between +30 and -30" check FAILS (got 80.2); measure the leave fraction at the
@@ -2121,8 +2121,15 @@ at any vocal stem first; the other gates need nothing but the source tree.
   1.6 k" (ui/Layout.h::firstOffScaleHz) instead of "13 bands", which counted every
   1/12-octave band above 1.5 kHz and read like a fault count.
   CHECK: ./build/aeq_layout
-  EXPECT: layout: 38 passed, 0 failed
-  EVIDENCE: UNAVAILABLE until the next render - this is a *visual* gate and the next
-  screenshot on ci/ui is its EVIDENCE.  FALSIFY (arithmetic half): make firstOffScaleHz
-  return the last off-scale band instead of the first -> "the note names the first band
-  under the window" FAILS (got 19330).  Restored, 38/0.
+  EXPECT: layout: 43 passed, 0 failed
+  EVIDENCE: PARTIAL - the 1.2.85 render (ci/ui, run 47717676721) shows the fix and one new
+  defect.  Fixed and seen: "REFERENCE / FROM 100 Hz" now sits clear above the marker's note
+  instead of through it; the corner note reads "below -30 dB from 3.4k"; the dashed blue
+  line leaves the plot at 4.4 k and comes back at 9.6 k instead of lying flat on the floor;
+  the three dials read STABILIZER / STRENGTH / AUTO-STOP.  NOT fixed by that build: the
+  marker's note read "Hz Boom 285", because the caption was built as
+  `num(freq,0,3) + " Hz  " + name` and `num` left-pads its number to a column width - the
+  padding landed between the number and its unit.  The caption is now
+  ProblemDetector.h::markerCaption, one string, and test_layout reads it (43 passed).
+  FALSIFY: make firstOffScaleHz return the last off-scale band -> FAILS (got 19330); put
+  the column padding back into markerCaption -> 4 checks FAIL (39/43).  Both restored.

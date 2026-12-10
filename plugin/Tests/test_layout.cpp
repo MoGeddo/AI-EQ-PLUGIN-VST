@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "ui/Layout.h"
+#include "dsp/ProblemDetector.h"
 #include "ui/PanelCopy.h"
 
 namespace {
@@ -539,6 +540,28 @@ int main() {
         std::vector<double> flat (freqs.size(), 0.0);
         check (aeq::ui::layout::firstOffScaleHz (freqs, flat, -30.0, 30.0, true) == 0.0,
                "and a curve inside the window names nothing at all");
+    }
+
+    // ---- the graph's marker caption, which is a string and can simply be read ------
+    {
+        const auto cap = aeq::markerCaption (285.4, "boom", "\xd8\xaa\xd8\xae\xd9\x86\xd8\xa9 (Boom)");
+        check (cap == "285 Hz  Boom", "the marker reads as a number, its unit, then its name",
+               double (cap.size()));
+        check (cap.find ("  ") == 6, "and the number is not padded against its own unit",
+               double (cap.find ("  ")));
+
+        // an id with no Latin name falls back to the Arabic label, which is what the report
+        // card uses - better a mixed line than an empty one
+        const auto ar = aeq::markerCaption (120.0, "unknown-id", "\xd8\xb4\xd9\x8a\xd8\xa1");
+        check (ar.rfind ("120 Hz  ", 0) == 0, "an unknown problem still names its frequency",
+               double (ar.size()));
+        check (ar.size() > 8, "and still carries a name after it", double (ar.size()));
+
+        // no left padding anywhere: a caption that starts with a space is the bug that read
+        // as "Hz Boom 285" in the 1.2.84 render
+        check (cap.front() != ' ' && cap.find (" Hz") == 3,
+               "the frequency sits against its unit, with no column padding in a caption",
+               double (cap.find (" Hz")));
     }
 
     std::printf ("layout: %d passed, %d failed\n", passed, failed);
