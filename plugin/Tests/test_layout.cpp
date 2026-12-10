@@ -564,6 +564,33 @@ int main() {
                double (cap.find (" Hz")));
     }
 
+    // ---- the four notes inside the plot are disjoint bands ---------------------------
+    // Three separate renders put three of these on top of each other, each time in a way
+    // that reading the code could not show: the reference's note over the marker's note,
+    // and the off-scale note over the axis labels.
+    {
+        using namespace aeq::ui::layout;
+        const PlotBand bands[] = { kTickBand, kMarkerNoteBand, kOffScaleNoteBand, kRefNoteBand };
+        int overlaps = 0;
+        for (int i = 0; i < 4; ++i)
+            for (int j = i + 1; j < 4; ++j)
+                if (bandOverlaps (bands[i], bands[j])) ++overlaps;
+        check (overlaps == 0, "no two notes in the plot's floor share a band of pixels",
+               double (overlaps));
+
+        // and no band is empty, which is how an "overlap" gets fixed by shrinking a band to
+        // nothing instead of moving it
+        int empty = 0;
+        for (const auto& b : bands) if (b.height < 12.0f) ++empty;
+        check (empty == 0, "every note has room for its type", double (empty));
+
+        // the whole stack still fits inside a plot as short as the narrow window makes it
+        // (the plot is ~360 px at 1024x700 even with the footer at its tallest)
+        check (kRefNoteBand.top() < 120.0f,
+               "the notes' stack stays in the bottom fifth of the plot, not up into the curve",
+               double (kRefNoteBand.top()));
+    }
+
     std::printf ("layout: %d passed, %d failed\n", passed, failed);
     return failed == 0 ? 0 : 1;
 }

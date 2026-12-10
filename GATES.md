@@ -1760,7 +1760,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
   kit-03 cards stack a title, a value and a caption - which is also what makes it re-flow
   instead of overprint.
   CHECK: ./build/aeq_layout
-  EXPECT: layout: 43 passed, 0 failed
+  EXPECT: layout: 46 passed, 0 failed
   EVIDENCE: VERIFIED - `aeq_layout` 12/0.  It was 10/0 when this gate was written; **1.2.67
   shipped 10/0 green and failed on the runner** because nothing here measured (a) a dial
   *label* against the column it is drawn in, or (b) a *sentence* against the box it is
@@ -1855,7 +1855,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
   `aeq_layout` walks 6 states x 2 forms x 7 window sizes (including both corners of the
   resize range, 1000x660 and 1800x1160) and asserts each state is representable in one form.
   CHECK: ./build/aeq_layout
-  EXPECT: layout: 43 passed, 0 failed
+  EXPECT: layout: 46 passed, 0 failed
   EVIDENCE: VERIFIED - `aeq_layout` 15/0; the harness's own check now asks the same question
   through JUCE's real font stack ("and so do all six states the copy module can be in, in
   one of its two forms"), so the two agree by construction rather than by coincidence.
@@ -1940,7 +1940,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
   shot agrees with the font, not with the old table: the drawn ink of that card is 112 px
   wide inside 10 px of air on each side.
   CHECK: ./build/aeq_layout
-  EXPECT: layout: 43 passed, 0 failed
+  EXPECT: layout: 46 passed, 0 failed
   EVIDENCE: VERIFIED - `aeq_layout` 15/0, including "the measurement agrees with the font it
   draws with, separator and all" against Cairo's own numbers read out with fontTools
   (7.606 em = 114.09 px for the long caption, 6.907 em = 103.61 px for the short one).
@@ -2097,7 +2097,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
   along the segment where the line leaves, where it returns, or both when the segment spans
   the whole window - and the paint code splits the paths at those fractions.
   CHECK: ./build/aeq_layout
-  EXPECT: layout: 43 passed, 0 failed
+  EXPECT: layout: 46 passed, 0 failed
   EVIDENCE: VERIFIED - 34 passed, 0 failed; the layout suite went 24 -> 34.
   FALSIFY: swap the two fractions for a segment that spans both edges (tTop/tBot) -> the
   "solid span between +30 and -30" check FAILS (got 80.2); measure the leave fraction at the
@@ -2121,7 +2121,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
   1.6 k" (ui/Layout.h::firstOffScaleHz) instead of "13 bands", which counted every
   1/12-octave band above 1.5 kHz and read like a fault count.
   CHECK: ./build/aeq_layout
-  EXPECT: layout: 43 passed, 0 failed
+  EXPECT: layout: 46 passed, 0 failed
   EVIDENCE: PARTIAL - the 1.2.85 render (ci/ui, run 47717676721) shows the fix and one new
   defect.  Fixed and seen: "REFERENCE / FROM 100 Hz" now sits clear above the marker's note
   instead of through it; the corner note reads "below -30 dB from 3.4k"; the dashed blue
@@ -2153,3 +2153,29 @@ at any vocal stem first; the other gates need nothing but the source tree.
   NOTE: this is the second time this release that reading a string in a render found
   something no gate was looking at.  The rule now has a binary that needs no JUCE, no
   Windows and no DAW: it runs in a second.
+
+- [x] G128: the four notes inside the plot never share a band of pixels.
+  Three renders, three collisions: "REFERENCE / FROM 100 Hz" through "Boom Hz 285" (1.2.84),
+  and the off-scale note through the "5k"/"10k" tick labels (1.2.87).  Each was placed by
+  hand as `plot_.getBottom() - n` and each was correct until the type above it moved.
+  FIX: ui/Layout.h states the four bands - tick 0..20, marker note 22..38, off-scale note
+  40..55, reference note 58..92 - and the paint code measures up from the floor to them.
+  CHECK: ./build/aeq_layout
+  EXPECT: layout: 46 passed, 0 failed
+  EVIDENCE: VERIFIED - 46 passed, 0 failed, and the 1.2.87 render is what found the second
+  collision (the note lifted to 40 px and put on a plate, the same one the low cut's chip
+  uses).
+  FALSIFY: put the off-scale band back at 8 px -> "no two notes in the plot's floor share a
+  band of pixels" FAILS (2 overlaps).  Restored, 46/0.
+  NOTE: the Arabic wordmark at the top left, which I had recorded as "garbled", is not: at
+  1:1 it is dense, and at 4x it is the calligraphic "مصطفى جدو" the site serves.  That
+  finding is withdrawn.
+
+- [~] G129: the caption fix, seen.
+  G127's fix (a Latin caption never gets a RIGHT-TO-LEFT MARK) is confirmed in the 1.2.87
+  render: the plot's note reads "285 Hz  Boom", left to right, against the reference's two
+  lines, which read correctly in their own direction.
+  CHECK: none of its own - G127 is the executable half.
+  EVIDENCE: SEEN in ci/ui run 48463506573 (ui-1240x800.png).  This entry exists so the
+  ledger says *where* the visual evidence is; a visual claim with no run number is an
+  opinion.

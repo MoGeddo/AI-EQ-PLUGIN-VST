@@ -126,6 +126,31 @@ inline Crossing crossOf (double fromDb, double toDb, double minDb, double maxDb)
     return x;
 }
 
+// ---- the notes inside the plot ---------------------------------------------------
+//
+// Four bands of type share the bottom of the graph, and three of them were placed by hand
+// until they landed on top of each other: the 1.2.84 render draws "REFERENCE / FROM 100 Hz"
+// straight through "Boom Hz 285", and the 1.2.87 render runs the off-scale note through the
+// "5k"/"10k" tick labels.  A caption drawn over another caption is a defect nobody catches
+// by reading the code, so the four bands are stated here, measured up from the plot's floor,
+// and a gate asserts they are disjoint.
+struct PlotBand
+{
+    float up;      // the band's bottom edge, above the plot's floor, in px
+    float height;
+    float top() const noexcept { return up + height; }
+};
+
+constexpr PlotBand kTickBand        {  0.0f, 20.0f };   // the axis labels, inside the floor
+constexpr PlotBand kMarkerNoteBand  { 22.0f, 16.0f };   // "285 Hz  Boom"
+constexpr PlotBand kOffScaleNoteBand{ 40.0f, 15.0f };   // "below -30 dB from 3.4k"
+constexpr PlotBand kRefNoteBand     { 58.0f, 34.0f };   // "REFERENCE / FROM 100 Hz"
+
+inline bool bandOverlaps (PlotBand a, PlotBand b) noexcept
+{
+    return a.up < b.top() && b.up < a.top();
+}
+
 // ---- the band card ---------------------------------------------------------------
 // Three rows and a rule, the way the reference's kit-03 cards stack a title, a value and a
 // caption.  Everything is a function of the card's own box, so a narrow cell re-flows instead

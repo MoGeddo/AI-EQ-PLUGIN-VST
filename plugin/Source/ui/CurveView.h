@@ -501,9 +501,17 @@ private:
                 const auto text = belowMostly
                     ? juce::String ("below -30 dB from ") + hz (from)
                     : juce::String ("above +30 dB from ") + hz (from);
-                const juce::Rectangle<float> box (plot_.getRight() - 190.0f,
-                                                   plot_.getBottom() - 18.0f, 182.0f, 14.0f);
-                label (g, text, box.toNearestInt(), Palette::muted().withAlpha (0.85f),
+                // Above the tick row, on its own plate: at plot_.getBottom() - 18 it sat in
+                // the same 14 px band as the "5k" and "10k" tick labels (they are drawn just
+                // inside the floor), so the sentence ran through the ruler it describes.
+                // The plate is the same one the low cut's chip uses, for the same reason:
+                // this line crosses the curve it is talking about.
+                const juce::Rectangle<float> box (plot_.getRight() - 196.0f,
+                                                   plot_.getBottom() - (aeq::ui::layout::kOffScaleNoteBand.top()), 188.0f,
+                                                   aeq::ui::layout::kOffScaleNoteBand.height);
+                g.setColour (Palette::panel().withAlpha (0.72f));
+                g.fillRoundedRectangle (box, 4.0f);
+                label (g, text, box.toNearestInt(), Palette::muted().withAlpha (0.9f),
                        12.0f, juce::Justification::centredRight, false);   // Rectangle<int>
             }
         }
@@ -591,8 +599,9 @@ private:
             // 20 px of air above the floor for the markers' note (see drawMarkers), or this
             // sentence and that one are drawn through each other - which the 1.2.84 render
             // shows: "REFERENCE / FROM 100 Hz" and "Boom Hz 285" in the same two lines.
-            const auto gap = juce::Rectangle<float> (plot_.getX() + 6.0f, plot_.getBottom() - 22.0f - 34.0f,
-                                                     x - plot_.getX() - 12.0f, 34.0f);
+            const auto gap = juce::Rectangle<float> (plot_.getX() + 6.0f, plot_.getBottom() - (aeq::ui::layout::kRefNoteBand.top()),
+                                                     x - plot_.getX() - 12.0f,
+                                                     aeq::ui::layout::kRefNoteBand.height);
             if (gap.getWidth() > 60.0f) {
                 // backed with the panel's own colour: this label sits over the fill of the
                 // decision curve once the low cut is drawn, and grey on pink is not a
@@ -657,12 +666,14 @@ private:
             // belongs in the report card, where the whole line is Arabic.
             const auto text = aeq::ui::u8 (
                 aeq::markerCaption (worst->freq, worst->id, worst->labelAr).c_str());
-            // The floor of the plot, below every label the graph draws for itself: the low
-            // cut's chip is at the top and the reference's note sits 44 px up, so this line
-            // has the bottom 20 px of the well to itself at every window size.
+            // The floor of the plot, below every label the graph draws for itself.  The
+            // three notes share the well by height, not by luck: the low cut's chip is at the
+            // top, the reference's note starts 56 px up, the off-scale note sits 34 px up on
+            // its own plate, and this line owns the bottom 20 px.
             const float w = juce::jmin (220.0f, plot_.getWidth() * 0.4f);
             const juce::Rectangle<float> box (plot_.getX() + 8.0f,
-                                               plot_.getBottom() - 20.0f, w, 16.0f);
+                                               plot_.getBottom() - (aeq::ui::layout::kMarkerNoteBand.top()), w,
+                                               aeq::ui::layout::kMarkerNoteBand.height);
             label (g, text, box.toNearestInt(), severityColour (worst->severity).withAlpha (0.9f),
                    13.0f, juce::Justification::centredLeft, false);
         }
