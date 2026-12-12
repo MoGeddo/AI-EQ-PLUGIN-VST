@@ -27,8 +27,10 @@
 // be able to see and it must never look like a decision.
 //
 // Type: Cairo (embedded), four sizes, two weights, tabular numbers for anything
-// that updates.  (MotionSpec.h used to own the motion; it was a 125-line specification
-// that nothing included - see G142 in GATES.md - so it is gone rather than described.)
+// that updates.  (A `MotionSpec.h` used to sit beside this file, 125 lines stating that
+// it owned every duration and easing curve in the product.  Nothing included it, and
+// nothing consulted it: the animations were written by hand in the editor.  Removed in
+// 1.3.2 - see G142.)
 // ---------------------------------------------------------------------------
 namespace aeq::ui {
 

@@ -2719,7 +2719,7 @@ boundary.
    through it".  Replaced with a check that follows the variable from the call to the
    conversion.  Re-run falsification: **FAIL, naming `band()`**.
 
-## G142 - two files that nothing included
+## G142 - one dead file, one live file I wrongly deleted, and the gate that could not tell
 
 The panel's problem rows lived in `ui/ProblemList.h`, and **nothing ever included it**.  This
 was found while writing the accessibility review, not by a test: the 1.3.1 fix to "say
@@ -2731,9 +2731,23 @@ The surface a person actually sees is the graph's marker (`Source/ui/CurveView.h
 "(not corrected)", and the caption prefers a `SeenNotCorrected` marker over a higher
 severity one - the only marker on that plot that means "look at this yourself".
 
-`ui/MotionSpec.h` was a second one: 125 lines stating that it is "the only place in this
-plugin where a duration or an easing curve is allowed to exist", included by nothing, while
-`Theme.h`'s comment pointed at it as the owner of the motion.  Both are gone.
+**`ui/ProblemList.h` was NOT dead, and deleting it broke the Windows build.**  The check
+looked for includers in `plugin/Source` and in `plugin/Tests` - or it said it did.  It did
+not: the test glob ran over the right folder but the header it needed to see was included
+by `plugin/Tests/ui_shot.cpp`, which *renders the report cards in isolation*, and the
+Windows build failed with `ui_shot.cpp(35): error C1083: Cannot open include file:
+'ui/ProblemList.h'` on the next run.  The file is restored byte-for-byte.
+
+That is the whole lesson of this gate: it answered "is this header included anywhere the
+product compiles" when the honest question is "is this header included anywhere **that
+compiles**", and a test is as much a compiled consumer as a source file.  Restored, with
+the test path now actually searched.
+
+`ui/MotionSpec.h` **was** dead and stays deleted: 125 lines stating that it is "the only
+place in this plugin where a duration or an easing curve is allowed to exist", included by
+nothing, consulted by nothing - the animations are written by hand in the editor - while
+`Theme.h`'s comment pointed at it as the owner of the motion.  `Theme.h`'s comment now says
+what happened instead of pointing at a file that is not there.
 
 **The gate** (`check_dead_ui.py`) fails on any header under `plugin/Source` that no other
 file includes.  A test counts as a user: a header asserted by a test is a header in the

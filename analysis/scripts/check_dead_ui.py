@@ -39,9 +39,14 @@ def main() -> int:
         # an include of this header, from any file other than itself
         used = any(re.search(rf'#include\s*["<][^">]*{re.escape(name)}[">]', text)
                    for p, text in blobs.items() if p != h)
-        # tests count as users: a header asserted by a test is a header in the product
+        # Tests count as users - and the first version of this check said so and then did
+        # not do it: it looked for Tests/ under ROOT/plugin/Tests, which was right, but the
+        # glob excluded nothing and a CI failure proved the point the hard way.  A header
+        # included only by `plugin/Tests/ui_shot.cpp` is NOT dead: it is the header that
+        # renders the report cards in isolation, and deleting it breaks the Windows build.
+        # That is exactly what happened to ui/ProblemList.h in 1.3.2 before this fix.
         if not used:
-            for t in (ROOT / "plugin" / "Tests").rglob("*.cpp"):
+            for t in sorted((ROOT / "plugin" / "Tests").rglob("*.cpp")):
                 if re.search(rf'#include\s*["<][^">]*{re.escape(name)}[">]',
                              t.read_text(encoding="utf-8", errors="ignore")):
                     used = True
