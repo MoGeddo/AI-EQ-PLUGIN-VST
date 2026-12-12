@@ -839,18 +839,33 @@ int runControls(const juce::File& dir) {
             check (ed->sealAnywayHit().isEmpty(),
                    "with nothing refused there is no SEAL ANYWAY box to press by accident");
 
-            const auto clampPt = findControl (AeqAudioProcessorEditor::Control::Clamp);
+            auto clampPt = findControl (AeqAudioProcessorEditor::Control::Clamp);
             check (clampPt.x >= 0, "the clamp is findable before the refusal stage");
             if (clampPt.x >= 0) {
-                // the ordinary case first: a full take seals with one press and the box
-                // never appears (this is the assertion that the refusal did not become
-                // every seal's problem)
-                if (proc.isFrozen()) { press (clampPt); check (! proc.isFrozen(), "stage: the take opens"); }
+                // The ordinary case first: a take the analyser heard seals with one press,
+                // and no override is offered.  The pass may be sealed from an earlier
+                // stage, so open it first with a press - pressing the clamp on a sealed
+                // pass means OPEN, which is exactly the verb this asserts.
+                if (proc.isFrozen()) { press (clampPt); }
+                pump();
+                clampPt = findControl (AeqAudioProcessorEditor::Control::Clamp);
+                check (! proc.isFrozen(), "stage: the take is open before the seal is tested");
                 press (clampPt);
                 check (proc.isFrozen(), "a take the analyser heard seals with one press");
                 check (ed->sealAnywayHit().isEmpty(),
                        "... and no override box is offered when nothing was refused");
             }
+
+            // A refusal only means anything on a pass that is still running: once it is
+            // sealed the clamp's second press is OPEN, and the override is not offered.
+            // So the refused state is entered with the pass open - which is also the only
+            // state a host can be in when the ring drops the take it is still learning.
+            if (proc.isFrozen()) {
+                const auto again = findControl (AeqAudioProcessorEditor::Control::Clamp);
+                if (again.x >= 0) press (again);
+                pump();
+            }
+            check (! proc.isFrozen(), "stage: the take is open for the refusal test");
 
             // now the state the gate is about: the panel refuses, and the pixels say so
             const bool refused = ed->requestRefusalForTest (0.31, 288000);
