@@ -176,7 +176,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
       analysis thread running throughout, and a check that every delivered sample
       reached the analyser
   CHECK: ./build/aeq_bounds
-  EXPECT: 31 passed, 0 failed
+  EXPECT: 43 passed, 0 failed
   NOTE: this binary grew in 1.2.92 - [8] the non-finite guard, [9] bit-exactness, [10] take
   coverage, [11] the low-cut crossfade.  Those four sections are the evidence for G131, and
   they run from the same program, so there is one number to keep in step instead of two
@@ -2232,7 +2232,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
   untouched, because a guard that resets the plugin on a bad sample is a worse bug
   than the one it fixes.
   CHECK: ./build/aeq_bounds
-  EXPECT: 31 passed, 0 failed
+  EXPECT: 43 passed, 0 failed
   EVIDENCE: VERIFIED - 31 passed, 0 failed, including "8b. the channel comes back with
   audio in it, not merely finite" (out/in rms 97.3 %) and "8d. the committed decision
   is still the one that was committed".  ASan+UBSan: 22 passed on the same binary.
@@ -2320,3 +2320,60 @@ at any vocal stem first; the other gates need nothing but the source tree.
   name is not a credit line, and rewriting paths would break the emitter for a cosmetic
   reason.  It scans the shipped tree only; `docs/` and `design/` are excluded on purpose,
   and `docs/30 §7` carries the inventory of what is still named there.
+
+- [x] G134: a seal on a take the analyser did not hear is refused, not warned about.
+  G131 built the instrument that measures this (`takeCoverage()`, `fifoDroppedSamples()`,
+  `nonFiniteBlockCount()`) and **nothing read it before sealing**.  So the clamp still
+  sealed on whatever the ring happened to keep: an off-line render, or a host that stops
+  servicing the message thread, hands the audio over faster than the 30 Hz drain can take
+  it, the ring drops the rest, and the pass seals on a fraction of the take while the pill
+  reads "SEALED BY YOU".  The engine knew (the counter was incremented on the audio
+  thread) and the decision was made over its head.  A counter nobody reads is a comment.
+  The rule is a refusal, and the threshold is a named constant rather than a number inside
+  a condition: `aeq::copy::kSealCoverageMin = 0.50` (`plugin/Source/ui/PanelCopy.h`).  It
+  lives in the copy module, not the editor, because it is a *claim about the take* and a
+  claim can be asserted without a window.  Below 50 % the clamp does nothing at all; the
+  row it owns says `TOO LITTLE HEARD 31%` with the drop count, and the way through is a
+  second control, `SEAL ANYWAY`, drawn only while a refusal is on screen and hit-tested
+  before the clamp so its own pixels are reachable.  One control must not mean two verbs:
+  a second press of the clamp already means OPEN.
+  A forced seal is recorded as one: the pill reads `SEALED ANYWAY` and the sub-line says
+  `sealed on 31% of the take, by your call`, so the panel never presents an override as an
+  ordinary decision.
+  CHECK: ./build/aeq_bounds
+  (assertions 12a-12l in that binary)
+  EXPECT: 43 passed, 0 failed
+  EVIDENCE: VERIFIED on the rule and the wiring, NOT on the host.  43 passed, 0 failed;
+  the sentence the panel prints is printed by the binary, in full:
+  "Only 31% of the take reached the analysis (288000 samples dropped). Sealing needs 50%:
+  the correction would be solved from a fraction of what you played."
+  The panel is wired to the same predicate by `Tests/ui_shot.cpp` section 14, which presses
+  the real clamp and the real override on the real editor.
+  FALSIFY (the wiring, which the first version of this entry did not cover): put
+  `return false;` as the first line of `showSealRefusal()` - i.e. the clamp seals regardless
+  of coverage while every string in the file still claims a refusal - and the *first* run of
+  the gates was **green**.  `ui_shot` section 14 catches it, but `ui_shot` runs on Windows
+  and reports UNAVAILABLE on this machine, so on this machine the wiring had no gate at all.
+  `check_juce_api.py` now reads that function's body: it must reach
+  `aeq::copy::sealRefused()`, and no bare constant may be returned before that call.  The
+  same falsification now prints "showSealRefusal() returns false before it looks at the
+  coverage: the refusal is decoration" and **G55 FAILS** (run, then restored).  A gate that
+  cannot see the handler is the same bug as a handler that changes nothing, one level up.
+  FALSIFY (the rule): three directions, all run and all seen.  (1) move the threshold to 5 % ->
+  **12a, 12b, 12c, 12g FAIL** (39 passed, 4 failed).  (2) make the refusal a warning -
+  `sealRefused()` returns false and the panel only *remembers* the shortfall ->
+  **12b and 12g FAIL** (41 passed, 2 failed): the warning-dialog version of this feature is
+  caught by the same assertion that catches no feature at all.  (3) the boundary is
+  exercised both sides (12f exactly 50 % seals, 12g 49 % refuses), so a rounding change
+  cannot quietly move the line.
+  NOTE: what this cannot prove is the number a *particular* host produces - whether a given
+  DAW services the message thread during an off-line render.  If it does not, the pass is
+  now refused and the user can decide with the coverage in front of them, which is the
+  whole claim.  The 50 % is a product decision, not a measurement: it is named so that
+  changing it is one line and one version note, and so that the sentence and the assertion
+  cannot drift apart.
+  NOTE: `requestRefusalForTest()` is the only seam in this gate - it sets the two numbers
+  the rule reads, because the ring's overflow is a timing artefact of a host and not
+  something a screenshot run can provoke honestly.  `sealRefused()`, the sentence and the
+  hit box are the shipped ones, and the ordinary full-take seal is asserted unchanged
+  ("no override box is offered when nothing was refused").

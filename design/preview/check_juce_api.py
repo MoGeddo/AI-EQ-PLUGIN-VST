@@ -190,8 +190,13 @@ with tempfile.TemporaryDirectory() as td:
     if editor.exists():
         src = editor.read_text()
         handlers = {
+            # The clamp now has a third verb - refuse - and a refusal that only *looks*
+            # like a refusal is the worst of the three: the press does nothing visible and
+            # the take still seals.  So the clamp has to reach `showSealRefusal()`, and
+            # that function has to be the one that decides - which is asserted below by
+            # name, because a `return false` in its first line passes a "calls it" check.
             "the clamp": ("if (clampHit().contains (p))", "proc_.reopenPass()",
-                          "proc_.stopLearning()"),
+                          "proc_.stopLearning()", "showSealRefusal()"),
             "reset":     ("if (resetHit().contains (p))", "proc_.relearn()", None),
             "bypass":    ("if (bypassHit().contains (p))", "setValueNotifyingHost", None),
             "the mode":  ("if (modeSeg (i).contains (p))", "setValueNotifyingHost", None),
@@ -220,6 +225,30 @@ with tempfile.TemporaryDirectory() as td:
                 if need not in body:
                     problems.append(f"{name}'s handler never reaches {need} - the "
                                     "control changes nothing a person can see")
+        # A refusal must actually be able to refuse.  `showSealRefusal()` returning a
+        # constant would leave the clamp's third branch unreachable while every string in
+        # the file still claimed a refusal - which is exactly the shape of bug this gate
+        # exists for (a sentence with nothing behind it).  Read the function's own body:
+        # it must ask the rule, and the answer must not be a literal.
+        refused_fn = src.find("bool AeqAudioProcessorEditor::showSealRefusal")
+        if refused_fn < 0:
+            problems.append("there is no showSealRefusal() - the clamp has no refusal to "
+                            "reach, so a short take seals in silence")
+        else:
+            body = src[refused_fn:refused_fn + 1200]
+            if "aeq::copy::sealRefused" not in body:
+                problems.append("showSealRefusal() never asks the rule (sealRefused()): it "
+                                "cannot be refusing anything")
+            # A `return` that comes *before* the rule is asked is the decoration case; one
+            # after it is the rule's own answer (`if (! sealRefused) return false;`), which
+            # is correct.  So: a bare constant returned before the call.
+            before = body[:body.find("aeq::copy::sealRefused")] if "aeq::copy::sealRefused" in body else body
+            first_ret_check = re.search(r"^\s*return\s+(true|false)\s*;", before, re.M)
+            if first_ret_check:
+                problems.append("showSealRefusal() returns " + first_ret_check.group(1)
+                                + " before it looks at the coverage: the refusal is decoration")
+            notes.append("the clamp's refusal asks the rule and can say no")
+
         if "proc_.relearn()" not in src:
             problems.append("nothing calls relearn(): a reset cannot put the plugin back to "
                             "listening")

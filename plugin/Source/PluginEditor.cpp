@@ -734,6 +734,42 @@ Rectangle<int> AeqAudioProcessorEditor::clampHit() const {
     return { x - w, r.getY() - roundToInt (10.0f), w * 2, r.getHeight() + roundToInt (20.0f) };
 }
 
+// "Seal anyway" sits over the clamp, in the strip the plot leaves above the ribbon - the
+// one row that belongs to the stop decision.  It is drawn and hit-tested by the same
+// function, and it is empty (zero width) whenever nothing is being refused, so it cannot be
+// pressed by accident in the ordinary case.
+Rectangle<int> AeqAudioProcessorEditor::sealAnywayHit() const {
+    if (! refusalShown_) return {};
+    const auto r = ribbon();
+    const float sx = float (getWidth()) / kDesignW;
+    const float sy = float (getHeight()) / kDesignH;
+    const int w = roundToInt (aeq::ui::measure ("SEAL ANYWAY", kMicro * jmin (sx, sy))
+                              + 24.0f * sx);
+    const int h = roundToInt (22.0f * sy);
+    // right-aligned inside the plot's width, and never over the clamp's own box: the two
+    // are both answers to "stop this pass" and a thumb must be able to tell them apart.
+    const int x = jmax (clampHit().getRight() + roundToInt (8.0f * sx), r.getRight() - w);
+    return { x, r.getY() - h - roundToInt (6.0f * sy), w, h };
+}
+
+// See the header: the two numbers the refusal rule reads, set by the screenshot harness.
+bool AeqAudioProcessorEditor::requestRefusalForTest (double coverage, long dropped) {
+    forcedCoverage_ = coverage;
+    forcedDropped_ = dropped;
+    refusalShown_ = aeq::copy::sealRefused (panelFacts());
+    sealedAnyway_ = false;
+    repaint();
+    return refusalShown_;
+}
+
+void AeqAudioProcessorEditor::clearRefusalForTest() {
+    forcedCoverage_ = -1.0;
+    forcedDropped_ = 0;
+    refusalShown_ = false;
+    sealedAnyway_ = false;
+    repaint();
+}
+
 int AeqAudioProcessorEditor::chipAt (Point<int> p) const {
     const auto rects = chipRects();
     for (int i = 0; i < int (rects.size()); ++i)
@@ -747,6 +783,7 @@ Rectangle<int> AeqAudioProcessorEditor::controlBounds (Control c) const {
         case Control::Bypass:      return bypassHit();
         case Control::Reset:       return resetHit();
         case Control::Reference:   return referenceHit();
+        case Control::SealAnyway:  return sealAnywayHit();
         case Control::ModeRestore: return modeSeg (0);
         case Control::ModeMatch:   return modeSeg (1);
         case Control::Chip: {
@@ -765,6 +802,9 @@ Rectangle<int> AeqAudioProcessorEditor::controlBounds (Control c) const {
 }
 
 AeqAudioProcessorEditor::Control AeqAudioProcessorEditor::controlAt (Point<int> p) const {
+    // before the clamp on purpose: when a refusal is on screen the two boxes are adjacent,
+    // and the override must win its own pixels or it can never be pressed
+    if (sealAnywayHit().contains (p))    return Control::SealAnyway;
     if (clampHit().contains (p))         return Control::Clamp;
     if (bypassHit().contains (p))        return Control::Bypass;
     if (resetHit().contains (p))         return Control::Reset;
@@ -783,9 +823,13 @@ bool AeqAudioProcessorEditor::chipDraggable (size_t index) const {
 }
 
 String AeqAudioProcessorEditor::tooltipAt (Point<int> p) const {
+    if (sealAnywayHit().contains (p))
+        return String ("Seal this pass on what was heard. The panel will say so on the seal.");
     if (clampHit().contains (p))
         return proc_.isFrozen() ? String ("Open the take again - every sample stays")
-                                : String ("Stop the pass here and seal this decision");
+                                : (aeq::copy::sealRefused (panelFacts())
+                                       ? String (aeq::copy::sealRefusalLine (panelFacts()))
+                                       : String ("Stop the pass here and seal this decision"));
     if (bypassHit().contains (p))
         return String ("Bypass: the same take, untouched");
     if (resetHit().contains (p))
@@ -1266,6 +1310,34 @@ void AeqAudioProcessorEditor::drawTake (Graphics& g, Rectangle<int>) {
         g.drawRoundedRectangle ({ lx, stopRow.getY(), stopW, stopRow.getHeight() }, 4.0f * sy, 1.0f);
         aeq::ui::draw (g, stopLabel, { lx, stopRow.getY(), stopW, stopRow.getHeight() },
                        Justification::centred, kMicro * sy, Palette::accentHi(), Face::SemiBold);
+
+        // The refused seal.  The clamp was pressed and nothing was sealed: say so on the
+        // row the clamp owns, with the percentage that refused it, and put the way through
+        // beside it.  A refusal that only changes a tooltip is a refusal nobody reads, and
+        // the number is the point - "too little audio" over a 30 % take is a sentence the
+        // user cannot act on.
+        if (refusalShown_ && ! aeq::copy::sealed (facts)) {
+            const auto bx = sealAnywayHit();
+            if (! bx.isEmpty()) {
+                const Rectangle<float> box = bx.toFloat();
+                g.setColour (Palette::warn().withAlpha (0.16f));
+                g.fillRoundedRectangle (box, 4.0f * sy);
+                g.setColour (Palette::warn().withAlpha (0.70f));
+                g.drawRoundedRectangle (box.reduced (0.5f), 4.0f * sy, 1.0f);
+                aeq::ui::draw (g, "SEAL ANYWAY", box, Justification::centred,
+                               kMicro * sy, Palette::warn(), Face::SemiBold);
+            }
+            const String why = String (aeq::copy::sealRefusedWord (facts));
+            const float whyW = aeq::ui::measure (why, kMicro * sy, Face::SemiBold) + 18.0f * sx;
+            const float wx = jlimit (rib.getX(), jmax (rib.getX(), rib.getRight() - whyW),
+                                     clamp.getCentreX() - whyW / 2.0f);
+            g.setColour (Colours::black.withAlpha (0.82f));
+            g.fillRoundedRectangle ({ wx, stopRow.getY(), whyW, stopRow.getHeight() }, 4.0f * sy);
+            g.setColour (Palette::warn().withAlpha (0.85f));
+            g.drawRoundedRectangle ({ wx, stopRow.getY(), whyW, stopRow.getHeight() }, 4.0f * sy, 1.0f);
+            aeq::ui::draw (g, why, { wx, stopRow.getY(), whyW, stopRow.getHeight() },
+                           Justification::centred, kMicro * sy, Palette::warn(), Face::SemiBold);
+        }
 
         // What is frozen and what moves, with the dB the moving layers are taking right
         // now.  One line, on the same row as the stop mark, because the two facts belong
@@ -1782,8 +1854,14 @@ aeq::copy::Facts AeqAudioProcessorEditor::panelFacts() const {
     // the 5-minute cap); if it did not and the pass is frozen, the person did.
     f.autoStopped = proc_.core().stoppedAutomatically();
     f.stoppedByUser = ! f.autoStopped;
+    f.sealedAnyway = sealedAnyway_;
     f.settleSeconds = st.needSeconds;
     f.autoStopSeconds = double (settleKnob_.getValue());
+    // How much of the take the analyser actually got.  The clamp decides whether to seal
+    // on this number, so it is read here and not in the paint routine: a control that
+    // draws a refusal has to be refusing.
+    f.coverage = forcedCoverage_ >= 0.0 ? forcedCoverage_ : proc_.core().takeCoverage();
+    f.dropped  = forcedCoverage_ >= 0.0 ? forcedDropped_  : proc_.core().fifoDroppedSamples();
     return f;
 }
 
@@ -2081,6 +2159,30 @@ void AeqAudioProcessorEditor::mouseExit (const MouseEvent&) {
     repaint();
 }
 
+// The refusal, as one named question so the clamp's handler stays a handler: does this
+// pass have enough of the take to be sealed on, and if not, say so.
+//
+// The clamp used to seal unconditionally, which is right for the case it was written for -
+// a person stopping a pass they just listened to - and wrong for the case the diagnosis
+// found: an off-line render, or a host that stops servicing the message thread, hands the
+// audio over faster than the 30 Hz drain can take it, the ring drops the rest, and the pass
+// seals on a fraction of the take while the pill reads "SEALED BY YOU".  The engine knew
+// (`fifoDropped_` was incremented on the audio thread) and told nobody.
+//
+// Returns true when it refused, in which case the caller must not seal.  The sentence and
+// the threshold are `aeq::copy`'s (a claim about the take, asserted without a window); this
+// only puts it on screen.  A refusal drawn over a button that still works is a dialog box,
+// so the "do nothing" happens here, in the handler - not in paint().
+bool AeqAudioProcessorEditor::showSealRefusal() {
+    const auto f = panelFacts();
+    if (! aeq::copy::sealRefused (f)) return false;
+    refusalShown_ = true;
+    refNote_ = String (aeq::copy::sealRefusalLine (f));
+    lastVersion_ = -1;
+    repaint();
+    return true;
+}
+
 void AeqAudioProcessorEditor::mouseDown (const MouseEvent& e) {
     const auto p = e.getPosition();
     grabKeyboardFocus();          // space and escape only work once the window has focus
@@ -2096,10 +2198,27 @@ void AeqAudioProcessorEditor::mouseDown (const MouseEvent& e) {
             // panel said "open" over a pass that had stopped counting)
             proc_.reopenPass();
             stoppedByUser_ = false;
+        } else if (showSealRefusal()) {
+            return;                       // refused: the clamp does nothing, the row says why
         } else {
             proc_.stopLearning();
             stoppedByUser_ = true;
+            refusalShown_ = false;
         }
+        lastVersion_ = -1;
+        repaint();
+        return;
+    }
+    if (sealAnywayHit().contains (p)) {
+        // The way through, and it has to be aimed at.  It seals the same pass the clamp
+        // just refused, and it is only live while a refusal is on screen - a control that
+        // is always there is the warning dialog this design is avoiding.
+        if (aeq::copy::sealRefused (panelFacts())) {
+            proc_.stopLearning();
+            stoppedByUser_ = true;
+            sealedAnyway_ = true;
+        }
+        refusalShown_ = false;
         lastVersion_ = -1;
         repaint();
         return;

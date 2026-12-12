@@ -53,11 +53,25 @@ public:
     // plugin changed.  That needs the hit rectangles to be answerable from outside
     // paint(), which is all this is.
     enum class Control { None, Clamp, Bypass, Reset, ModeRestore, ModeMatch, Reference,
-                         Chip, StrengthKnob, AutoStopKnob, StabilizerKnob };
+                         SealAnyway, Chip, StrengthKnob, AutoStopKnob, StabilizerKnob };
     Control controlAt (juce::Point<int>) const;
     // The one place that answers "where is this control" - for the hit test above, and for
     // the tests that click the real panel instead of trusting a number they were told.
     juce::Rectangle<int> controlBounds (Control c) const;
+    // "Seal anyway": the way through a refused seal.  A box of its own, above the ribbon
+    // and clear of the clamp's thumb - a person overriding a refusal has to aim at
+    // something, and aiming at the thing that just said no is how a refusal becomes a
+    // warning.  Empty whenever nothing is being refused, so it cannot be pressed by
+    // accident in the ordinary case.
+    juce::Rectangle<int> sealAnywayHit() const;
+    // The refusal rule reads the engine, and the engine cannot be made to drop two thirds
+    // of a take on demand inside a screenshot run - the ring's overflow is a timing
+    // artefact of a host, not something a test can provoke honestly.  So the harness sets
+    // the two numbers the rule reads; `sealRefused()`, the sentence and the hit box are
+    // still the shipped ones.
+    // returns whether the panel is now refusing - the caller asserts on it
+    bool requestRefusalForTest (double coverage, long dropped);
+    void clearRefusalForTest();
 
     // The footer's sentence and the box it has to live in: asserted by the screenshot test,
     // because "the claim does not fit the panel" is a defect no screenshot reviewer sees and
@@ -141,6 +155,16 @@ private:
     juce::Rectangle<int> well() const;       // the plot area inside the ribbon
     juce::Rectangle<int> ribbon() const;
     juce::Rectangle<int> clampHit() const;
+    // The refusal: does this pass have enough of the take to be sealed on?  Returns true
+    // when it refused (and has put the sentence on screen), false when the seal may go
+    // ahead.  In the header so the handler that decides is not a lambda inside mouseDown -
+    // G55 reads the handler body, and a rule hidden in a 900-character window is a rule the
+    // gate cannot see.
+    bool showSealRefusal();
+    // "Seal anyway": the way through a refused seal.  A box of its own, above the ribbon
+    // and to the right of the clamp, so it is never under the clamp's thumb - a person
+    // overriding a refusal has to aim at something, and aiming at the thing that just
+    // said no is how a refusal becomes a warning.
     // the clamp's centre on the ribbon; one function for the drawing and the hit box
     int clampCentreX() const;
     // Move the clamp without waiting for a pass to run to that point.  The screenshot
@@ -212,6 +236,14 @@ private:
     double sealedAt_ = 0.0;        // 0..1 of the ribbon
     bool   committedSeen_ = false;
     bool   stoppedByUser_ = true;  // who ended the pass - the label has to know
+    // The refused seal.  `refusalShown_` drives the sentence and the "Seal anyway" box;
+    // `sealedAnyway_` records that a person overrode it, so the sealed panel can say so
+    // instead of calling a 30 % take an ordinary stop.
+    bool   refusalShown_ = false;
+    bool   sealedAnyway_ = false;
+    // the harness's stand-in for a host that dropped the ring; -1 = read the engine
+    double forcedCoverage_ = -1.0;
+    long   forcedDropped_ = 0;
     int    hoverChip_ = -1;
     bool   hoverClamp_ = false;
     int    draggedChip_ = -1;

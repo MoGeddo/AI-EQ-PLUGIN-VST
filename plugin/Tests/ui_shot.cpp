@@ -809,6 +809,72 @@ int runControls(const juce::File& dir) {
             pump();
         }
 
+        // ---- 14. the clamp refuses a take the analyser did not hear --------------
+        {
+            // Build the exact state 1.2.92 could not name and 1.2.93 answers: a pass that
+            // has been running, on a take most of which never reached the analyser.  The
+            // processor is stopped here so a real click on the real panel is the only
+            // thing that can change it - the rule is asserted in aeq_bounds [12]; what
+            // this asserts is that the *panel* is wired to it.
+            ed->setSize (1240, 800);
+            pump();
+
+            auto findControl = [&] (AeqAudioProcessorEditor::Control want) {
+                juce::Point<int> p { -1, -1 };
+                for (int y = 2; y < ed->getHeight() && p.x < 0; y += 2)
+                    for (int x = 2; x < ed->getWidth(); x += 2)
+                        if (ed->controlAt ({ x, y }) == want) { p = { x, y }; break; }
+                return p;
+            };
+            auto press = [&] (juce::Point<int> p) {
+                juce::MouseEvent m (juce::Desktop::getInstance().getMainMouseSource(), p.toFloat(),
+                                    juce::ModifierKeys(), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, ed, ed,
+                                    juce::Time::getCurrentTime(), p.toFloat(),
+                                    juce::Time::getCurrentTime(), 1, false);
+                ed->mouseDown (m); ed->mouseUp (m); pump();
+            };
+
+            // the clamp alone, with no refusal on screen, must not be pressable through
+            // the refusal box's pixels - the override only exists while it is live
+            check (ed->sealAnywayHit().isEmpty(),
+                   "with nothing refused there is no SEAL ANYWAY box to press by accident");
+
+            const auto clampPt = findControl (AeqAudioProcessorEditor::Control::Clamp);
+            check (clampPt.x >= 0, "the clamp is findable before the refusal stage");
+            if (clampPt.x >= 0) {
+                // the ordinary case first: a full take seals with one press and the box
+                // never appears (this is the assertion that the refusal did not become
+                // every seal's problem)
+                if (proc.isFrozen()) { press (clampPt); check (! proc.isFrozen(), "stage: the take opens"); }
+                press (clampPt);
+                check (proc.isFrozen(), "a take the analyser heard seals with one press");
+                check (ed->sealAnywayHit().isEmpty(),
+                       "... and no override box is offered when nothing was refused");
+            }
+
+            // now the state the gate is about: the panel refuses, and the pixels say so
+            check (ed->requestRefusalForTest (0.31, 288000),
+                   "the harness can put the panel in the refused state it must draw");
+            ed->repaint();
+            pump();
+            const auto box = ed->sealAnywayHit();
+            check (! box.isEmpty(), "a refused seal draws a SEAL ANYWAY box");
+            const auto clampAgain = findControl (AeqAudioProcessorEditor::Control::Clamp);
+            const auto boxPt = findControl (AeqAudioProcessorEditor::Control::SealAnyway);
+            check (boxPt.x >= 0, "the override is reachable by the editor's own hit test");
+            check (boxPt.x < 0 || ! box.contains (clampAgain),
+                   "the override does not sit on the clamp - one thumb, two verbs");
+            if (boxPt.x >= 0) {
+                check (proc.isFrozen() == false, "stage: the pass is open while refused");
+                // the override actually seals, and the panel stops offering itself
+                press (boxPt);
+                check (proc.isFrozen(), "SEAL ANYWAY seals the pass it was offered on");
+                check (ed->sealAnywayHit().isEmpty(),
+                       "... and the box goes away once there is nothing left to override");
+            }
+            ed->clearRefusalForTest();
+        }
+
         // ---- and the mode words fit inside their keys --------------------------
         // RESTORE crossed the border of its own key twice (1.2.53 with a lamp in the key,
         // 1.2.54 with the lamp's gutter) and both times every assertion on this panel

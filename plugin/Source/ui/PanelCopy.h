@@ -49,6 +49,15 @@ struct Facts
     // The dials that decide it, so the panel can print the RULE and not only the outcome.
     double settleSeconds = 0.0;   // how much audio it wants before it trusts the numbers
     double autoStopSeconds = 0.0; // 0 = it never stops itself
+    // How much of the audio the host handed over actually reached the analyser, 0..1, and
+    // how many samples the ring had to throw away.  `heardSeconds` cannot answer this:
+    // it is *sung* time, and it subtracts the gaps between phrases by design.  A pass can
+    // read "SEALED at 84 s" over a take the analyser only heard a fifth of.
+    double coverage = 1.0;
+    long   dropped = 0;
+    // The pass was sealed through the refusal - "Seal anyway" - so the seal has to say
+    // that it was, and how much of the take it was sealed on.
+    bool   sealedAnyway = false;
 };
 
 inline bool sealed (const Facts& f) { return f.frozen; }
@@ -157,6 +166,11 @@ inline std::string stateWord (const Facts& f)
     if (! f.haveData) return "READY";
     if (sealed (f))
     {
+        // A seal a person had to override is not the same decision as one they made on a
+        // take the analyser heard, and the pill is where the difference has to be: the
+        // pass that read "TOO LITTLE HEARD 31 %" must not become "SEALED BY YOU" with no
+        // trace of why it had to be insisted on.
+        if (f.sealedAnyway) return "SEALED ANYWAY";
         if (f.stoppedByUser) return "SEALED BY YOU";
         if (f.autoStopped)   return "SEALED (AUTO-STOP)";
         // There used to be a "SEALED (5 MIN CAP)" branch here.  It became unreachable when
@@ -174,6 +188,9 @@ inline std::string stateWord (const Facts& f)
 // And the sentence under the seal keeps saying what runs without a hand.
 inline std::string sealedSub (const Facts& f)
 {
+    if (f.sealedAnyway)
+        return "sealed on " + std::to_string ((long long) std::llround (std::clamp (f.coverage, 0.0, 1.0) * 100.0))
+               + "% of the take, by your call";
     if (f.stoppedByUser) return "frozen where you stopped it";
     if (f.autoStopped)   return "frozen at " + std::to_string ((long long) std::llround (f.heardSeconds))
                                 + " s by the auto-stop";
@@ -184,6 +201,57 @@ inline std::string sealedSub (const Facts& f)
 // saying "SCANNING" over a decision that is frozen.  The meter is stopped by the core, so
 // this is only the wording.
 inline bool stillScanning (const Facts& f) { return ! sealed (f) && f.haveData; }
+
+// ---------------------------------------------------------------------------------------
+// How much of the take is enough to seal on.
+//
+// The clamp used to seal unconditionally.  That is correct for the case it was written for
+// - a person stopping a pass they just listened to - and wrong for the case the diagnosis
+// found: an off-line render, or a host that stops servicing the message thread, delivers
+// the audio and the ring drops it because the drain never ran.  The pass then seals on a
+// fraction of the take and says "SEALED BY YOU" over a decision solved from a fifth of it.
+// The engine knew (`fifoDropped_` was incremented on the audio thread) and told nobody.
+//
+// The number is 50 %, and it is named here rather than written into a condition, so the
+// sentence the panel prints and the test that asserts the behaviour are the same number.
+// It is deliberately a refusal and not a warning: a warning next to a button that still
+// works is a dialog box, and the decision it produces is the one that gets shipped.
+//
+// "Seal anyway" is the way through, and it is a separate, named control - not a second
+// press of the clamp, because a second press of the clamp is how a person opens a pass
+// again, and one control must not mean two things.
+inline constexpr double kSealCoverageMin = 0.50;
+
+// The fraction that has to reach the analyser.  A take with no host audio yet (coverage
+// reports 1.0 for "nothing handed over") is not refused: there is nothing to be short of.
+inline bool sealRefused (const Facts& f)
+{
+    return f.haveData && ! sealed (f) && f.coverage < kSealCoverageMin;
+}
+
+// The refusal, in the words the person needs: what is missing, how much, and the one
+// control that overrides it.  Both numbers are printed - a refund of "too little audio"
+// with no number is the kind of message users learn to click through.
+inline std::string sealRefusalLine (const Facts& f)
+{
+    const long pct = (long) std::llround (std::clamp (f.coverage, 0.0, 1.0) * 100.0);
+    const long need = (long) std::llround (kSealCoverageMin * 100.0);
+    std::string s = "Only " + std::to_string (pct) + "% of the take reached the analysis";
+    if (f.dropped > 0)
+        s += " (" + std::to_string (f.dropped) + " samples dropped)";
+    s += ". Sealing needs " + std::to_string (need) + "%: the correction would be solved "
+         "from a fraction of what you played.";
+    return s;
+}
+
+// SHORT ENOUGH FOR THE PILL ROW.  The long sentence above is the tooltip; this is what
+// fits beside the clamp at 1024 px, and it is the same number.
+inline std::string sealRefusedWord (const Facts& f)
+{
+    const long pct = (long) std::llround (std::clamp (f.coverage, 0.0, 1.0) * 100.0);
+    return "TOO LITTLE HEARD " + std::to_string (pct) + "%";
+}
+
 
 // The invitation before there is a take, and the state sentence while one is open.  These
 // were in this file before the seal learned to name who ended it; they are kept because the

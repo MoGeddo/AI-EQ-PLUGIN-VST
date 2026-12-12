@@ -40,6 +40,7 @@
 #include <chrono>
 
 #include "../Source/dsp/RestoreCore.h"
+#include "../Source/ui/PanelCopy.h"
 #include "../Source/dsp/Biquad.h"
 
 namespace {
@@ -538,6 +539,62 @@ int main() {
         // filter that silently keeps the old one
         checkTrue(std::abs(hp.f0() - to) < 0.5, "11c. the filter ends on the corner it was asked for");
         checkTrue(!hp.isFading(), "11d. ... and the fade finishes");
+    }
+
+    // ---- 12. a seal is refused on a take the analyser did not hear ----------
+    //
+    // The clamp sealed unconditionally, which is right for the case it was written for - a
+    // person stopping a pass they just listened to - and wrong for the case the diagnosis
+    // found: a render, or a host that stops servicing the message thread, hands over the
+    // audio and the ring drops it because the drain never ran.  `takeCoverage()` existed
+    // since 1.2.92 and nothing read it before sealing.  These assertions are about the
+    // rule (`aeq::copy::sealRefused`), which is plain C++ exactly so it can be tested
+    // without a window - the hit box on the panel is the same predicate.
+    {
+        const double kMin = aeq::copy::kSealCoverageMin;
+        checkTrue(std::abs(kMin - 0.50) < 1e-9,
+                  "12a. the threshold is a named 50 %, not a number inside a condition");
+
+        aeq::copy::Facts f;
+        f.haveData = true;
+        f.coverage = 0.31; f.dropped = 288000;
+        const bool refused = aeq::copy::sealRefused(f);
+        checkTrue(refused, "12b. 31 % of the take is refused");
+        const auto line = aeq::copy::sealRefusalLine(f);
+        const auto word = aeq::copy::sealRefusedWord(f);
+        std::printf("       refusal: \"%s\"\n       word:    \"%s\"\n", line.c_str(), word.c_str());
+        checkTrue(line.find("31%") != std::string::npos && line.find("50%") != std::string::npos,
+                  "12c. the sentence carries both numbers - what it heard and what it needs");
+        checkTrue(line.find("288000") != std::string::npos,
+                  "12d. ... and the drops, because that is the number that explains it");
+        checkTrue(word == "TOO LITTLE HEARD 31%",
+                  "12e. the short form says the same thing, in the row it has to fit");
+
+        // the boundary, both sides: exactly 50 % is enough (the rule is "<", and a take
+        // measured at exactly the threshold must not be refused by a rounding error)
+        f.coverage = 0.50;  checkTrue(! aeq::copy::sealRefused(f), "12f. exactly 50 % seals");
+        f.coverage = 0.49;  checkTrue(  aeq::copy::sealRefused(f), "12g. 49 % is refused");
+
+        // and the states that must never raise a refusal: nothing heard yet, and a pass
+        // that is already sealed (the clamp's second press means OPEN, a different verb)
+        aeq::copy::Facts empty;
+        checkTrue(! aeq::copy::sealRefused(empty),
+                  "12h. an empty pass is not refused - there is nothing to be short of");
+        f.coverage = 0.10; f.frozen = true;
+        checkTrue(! aeq::copy::sealRefused(f),
+                  "12i. a sealed pass is not refused again: the clamp means OPEN there");
+
+        // the override: the seal happens, and the panel has to admit how it happened
+        aeq::copy::Facts forced;
+        forced.haveData = true; forced.frozen = true; forced.stoppedByUser = true;
+        forced.coverage = 0.31; forced.sealedAnyway = true;
+        checkTrue(aeq::copy::stateWord(forced) == "SEALED ANYWAY",
+                  "12j. a forced seal says so, instead of wearing an ordinary SEALED BY YOU");
+        checkTrue(aeq::copy::sealedSub(forced).find("31%") != std::string::npos,
+                  "12k. ... and the sub-line carries the coverage it was sealed on");
+        forced.sealedAnyway = false;
+        checkTrue(aeq::copy::stateWord(forced) == "SEALED BY YOU",
+                  "12l. the ordinary seal is unchanged - the override is not every seal");
     }
 
     finished.store(true);
