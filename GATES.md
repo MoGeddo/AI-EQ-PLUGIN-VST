@@ -176,7 +176,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
       analysis thread running throughout, and a check that every delivered sample
       reached the analyser
   CHECK: ./build/aeq_bounds
-  EXPECT: 43 passed, 0 failed
+  EXPECT: 45 passed, 0 failed
   NOTE: this binary grew in 1.2.92 - [8] the non-finite guard, [9] bit-exactness, [10] take
   coverage, [11] the low-cut crossfade.  Those four sections are the evidence for G131, and
   they run from the same program, so there is one number to keep in step instead of two
@@ -2232,7 +2232,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
   untouched, because a guard that resets the plugin on a bad sample is a worse bug
   than the one it fixes.
   CHECK: ./build/aeq_bounds
-  EXPECT: 43 passed, 0 failed
+  EXPECT: 45 passed, 0 failed
   EVIDENCE: VERIFIED - 31 passed, 0 failed, including "8b. the channel comes back with
   audio in it, not merely finite" (out/in rms 97.3 %) and "8d. the committed decision
   is still the one that was committed".  ASan+UBSan: 22 passed on the same binary.
@@ -2342,8 +2342,8 @@ at any vocal stem first; the other gates need nothing but the source tree.
   ordinary decision.
   CHECK: ./build/aeq_bounds
   (assertions 12a-12l in that binary)
-  EXPECT: 43 passed, 0 failed
-  EVIDENCE: VERIFIED on the rule and the wiring, NOT on the host.  43 passed, 0 failed;
+  EXPECT: 45 passed, 0 failed
+  EVIDENCE: VERIFIED on the rule and the wiring, NOT on the host.  45 passed, 0 failed;
   the sentence the panel prints is printed by the binary, in full:
   "Only 31% of the take reached the analysis (288000 samples dropped). Sealing needs 50%:
   the correction would be solved from a fraction of what you played."
@@ -2359,6 +2359,16 @@ at any vocal stem first; the other gates need nothing but the source tree.
   same falsification now prints "showSealRefusal() returns false before it looks at the
   coverage: the refusal is decoration" and **G55 FAILS** (run, then restored).  A gate that
   cannot see the handler is the same bug as a handler that changes nothing, one level up.
+  FALSIFY (a false refusal, found by CI and only by CI): `resetAnalysisNow()` cleared the
+  analyser's counter and left `samplesIn_` alone, so a relearn mid-take divided a fresh
+  numerator by a stale denominator.  Measured on a take that reached the analyser in full:
+  **100.0 %** without a relearn, **58.9 %** with one at block 1000 - a false shortfall, which
+  is the failure mode that matters, because a plugin that says "I only heard 59 % of your
+  take" when it heard all of it teaches people to press SEAL ANYWAY without reading the
+  number.  Clearing both counters together fixed it (58.9 % -> 100.0 %), and 12m/12n assert
+  it: remove the `samplesIn_.store(0)` -> "58.9 %" and **12m FAILS** (44 passed, 1 failed).
+  The first version of this gate passed over it because every assertion drove the core
+  directly and none of them reset mid-take.
   FALSIFY (the rule): three directions, all run and all seen.  (1) move the threshold to 5 % ->
   **12a, 12b, 12c, 12g FAIL** (39 passed, 4 failed).  (2) make the refusal a warning -
   `sealRefused()` returns false and the panel only *remembers* the shortfall ->

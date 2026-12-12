@@ -518,6 +518,13 @@ private:
     void resetAnalysisNow() {
         fifoRead_.store(fifoWrite_.load(std::memory_order_acquire), std::memory_order_release);
         fifoDropped_.store(0);
+        // The delivery counter belongs to the *pair* of numbers `takeCoverage()` divides,
+        // and the analyser's counter is reset one line down.  Clearing one and not the
+        // other made coverage read 58.9 % on a take that reached the analyser in full, as
+        // soon as a relearn happened mid-take - a false refusal, which is the failure mode
+        // that matters here: a plugin that says "I only heard 59 % of your take" when it
+        // heard all of it teaches people to press SEAL ANYWAY without reading it.
+        samplesIn_.store(0, std::memory_order_relaxed);
         analyzer_.reset();
         // The pass clock belongs to the take, not to the decision: relearn means the whole
         // measurement starts over, so the automatic stop must start over with it.

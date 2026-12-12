@@ -595,6 +595,41 @@ int main() {
         forced.sealedAnyway = false;
         checkTrue(aeq::copy::stateWord(forced) == "SEALED BY YOU",
                   "12l. the ordinary seal is unchanged - the override is not every seal");
+
+        // A relearn mid-take must not make the instrument lie.  `resetAnalysisNow()` cleared
+        // the analyser's counter and left `samplesIn_` alone, so coverage divided a fresh
+        // numerator by a stale denominator: 58.9 % on a take the analyser heard in full.
+        // That is a *false* refusal, and it is the failure mode that matters - a plugin
+        // that says "I only heard 59 % of your take" when it heard all of it teaches people
+        // to press SEAL ANYWAY without reading the number.
+        {
+            aeq::RestoreCore core;
+            core.prepare(48000.0, 512);
+            aeq::RestoreSettings s2;
+            s2.learn = true; s2.settleSeconds = 3600.0;
+            core.setSettings(s2);
+            std::vector<float> l(512), r(512);
+            const int blocks = int(8.0 * 48000.0) / 512;
+            for (int b = 0; b < blocks; ++b) {
+                for (int i = 0; i < 512; ++i) {
+                    const double t = double(b * 512 + i) / 48000.0;
+                    l[size_t(i)] = float(0.12 * std::sin(2.0 * kPi * 196.0 * t));
+                    r[size_t(i)] = l[size_t(i)] * 0.97f;
+                }
+                core.processBlock(l.data(), r.data(), 512);
+                if (b % 3 == 0) core.pump();
+                if (b % 40 == 0) core.refresh();
+                if (b == 300) { core.relearn(); core.refresh(); }   // the reset the panel does
+            }
+            core.refresh();
+            std::printf("       after a mid-take relearn: delivered %ld, seen %ld, coverage %.1f%%\n",
+                        core.samplesDelivered(), core.samplesAnalysed(),
+                        100.0 * core.takeCoverage());
+            checkTrue(core.takeCoverage() > 0.99,
+                      "12m. a relearn mid-take does not make the coverage report a shortfall");
+            checkTrue(core.samplesDelivered() > 0 && core.fifoDroppedSamples() == 0,
+                      "12n. ... and nothing was dropped: the two numbers still describe one take");
+        }
     }
 
     finished.store(true);
