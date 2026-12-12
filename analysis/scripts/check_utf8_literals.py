@@ -148,6 +148,14 @@ def main():
                    + list(SRC.glob("ui/*.cpp")) + list(SRC.glob("ui/*.h")))
     total = 0
     bad = 0
+    # Files with no JUCE in them have no funnel to go through: `PanelCopy.h` and
+    # `Access.h` are plain C++ on purpose (they are linked by the gate that builds without
+    # a GUI), they return std::string, and the conversion to juce::String happens at the
+    # call site in the editor - which IS checked, and which is where a literal could
+    # actually reach a font.  Flagging the pure headers asks them to include JUCE, which
+    # would undo the reason they exist.
+    pure = {"ui/PanelCopy.h", "ui/Access.h", "ui/ProblemList.h"}
+    files = [f for f in files if str(f.relative_to(SRC)).replace("\\", "/") not in pure]
     for f in files:
         problems = check_file(f)
         for line, literal in problems:

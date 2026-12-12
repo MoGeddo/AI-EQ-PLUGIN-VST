@@ -125,6 +125,14 @@ private:
             case aeq::Action::AddAir:
                 actionText = u8 ("رفع خفيف فوق 8 kHz  ") + juce::String (p.gainDb, 1) + " dB";
                 break;
+            case aeq::Action::SeenNotCorrected:
+                // The most important row on the panel when it appears: the plugin heard
+                // something and the committed curve does not fix it.  Say that, and say
+                // why in one clause, instead of printing a number that reads like success.
+                actionText = u8 ("اتشاف ومش متصلّح عند ") + juce::String (int (p.freq))
+                           + u8 (" هرتز · صافي المنحنى ")
+                           + juce::String (p.gainDb, 1) + u8 (" dB — باندات تانية بترجّحه");
+                break;
             case aeq::Action::WarnOnly:
                 actionText = u8 ("تحذير فقط — الـEQ مش هيحلها");
                 break;

@@ -1309,6 +1309,54 @@ public:
         }
         if (settings_.deEssAmount > 0.0) deGr = 8.0 * settings_.deEssAmount;
 
+        // ---- a notch that does not notch is not a notch ---------------------------
+        //
+        // The resonance pass builds each band in isolation: "at 1208 Hz the excess is
+        // 2.5 dB, so place -2 dB".  Then the correction bands are summed on top, and two
+        // wide boosts whose tails cross 1208 Hz can add more than 2 dB there.  The result
+        // is a Q1.5 notch that is inside a net lift of +0.16 dB - it costs two filter
+        // sections and takes a harmonic out of the voice without cutting anything.
+        //
+        // The question "does this band still cut?" can only be asked after every band is
+        // placed, so it is asked here.  A band that lands inside the engine's own 0.5 dB
+        // floor is dropped, because that is already the engine's own definition of "too
+        // small to apply" (`if (abs(gainDb) < 0.5) continue` in the resonance builder).
+        //
+        // The measured band is NOT deleted silently from the story: the problem that
+        // produced it keeps its frequency and gets the SeenNotCorrected action below, so
+        // the panel still says "seen at 1208 Hz, not corrected" instead of going quiet.
+        {
+            // NOTE on how "without this band" is computed.  The first version of this
+            // block passed the band to skip by value in a vector and compared addresses
+            // (`&s == &b`), so it never matched anything: `own` came out 0.000 for every
+            // band and the filter did nothing at all while reading as if it worked.  The
+            // FALSIFY caught it - removing the filter changed nothing - which is the
+            // whole reason a falsification step exists.
+            //
+            // It is arithmetic instead of identity now: the curve at the band's own
+            // frequency is the other bands plus this one, and `bandMagDb(b, b.f0)` is what
+            // this band contributes there.
+            std::vector<BandSpec> kept;
+            for (const auto& b : reso) {
+                const double others = [&] {
+                    double db = 0.0;
+                    for (const auto& c : corr) db += bandMagDb (c, b.f0, fs_);
+                    for (const auto& r : reso) {
+                        if (&r == &b) continue;               // same vector: identity holds here
+                        db += bandMagDb (r, b.f0, fs_);
+                    }
+                    return db;
+                }();
+                const double own = bandMagDb (b, b.f0, fs_);   // this band, at its own corner
+                const double net = others + own;
+                // The band must actually cut in the finished curve, and the net must not
+                // be a lift: a notch inside a lift is the 1208 Hz case exactly.
+                if (own > -0.5 || net > -0.5) continue;
+                kept.push_back (b);
+            }
+            reso.swap (kept);
+        }
+
         // ---- make every number the card prints the number the curve plays --------
         //
         // A card that says "-2.0 dB at 1208 Hz" is a claim about the output, and the
@@ -1345,7 +1393,19 @@ public:
                 // 9 kHz is a +3.24 dB claim at 9 kHz, and the neighbouring boost that
                 // takes the net to +1.58 is part of the answer.  The user is being told
                 // what they will hear, so the number has to be what they will hear.
-                p.gainDb = committedDbAt (p.freq);
+                const double applied = committedDbAt (p.freq);
+                p.gainDb = applied;
+
+                // And if the action was a cut and the curve does not actually cut there,
+                // say so.  This is the 1208 Hz case: a -2.00 dB notch whose neighbours'
+                // tails total +2.16, so the net is +0.16.  Printing "+0.2 dB" beside a
+                // notch reads as "it worked"; the truth is that the plugin saw a problem
+                // and the committed curve does not fix it.  A band that nets out inside
+                // the 0.5 dB floor is treated the same way: below the floor is below what
+                // the engine itself is willing to apply (`if (abs(gainDb) < 0.5) continue`),
+                // so it is not a correction by the engine's own standard.
+                const bool wantedCut = (p.action == Action::CutNarrow || p.action == Action::CutBroad);
+                if (wantedCut && applied > -0.5) p.action = Action::SeenNotCorrected;
             }
         }
 

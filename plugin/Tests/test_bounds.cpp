@@ -40,6 +40,7 @@
 #include <chrono>
 
 #include "../Source/dsp/RestoreCore.h"
+#include "../Source/ui/Access.h"
 #include "../Source/ui/PanelCopy.h"
 #include "../Source/dsp/Biquad.h"
 
@@ -830,7 +831,8 @@ int main() {
                         p.action == aeq::Action::CutBroad  ? "CutBroad"  :
                         p.action == aeq::Action::DeEss     ? "DeEss"     :
                         p.action == aeq::Action::AddAir    ? "AddAir"    :
-                        p.action == aeq::Action::WarnOnly  ? "WarnOnly"  : "other",
+                        p.action == aeq::Action::WarnOnly  ? "WarnOnly"  :
+                        p.action == aeq::Action::SeenNotCorrected ? "SeenNotCorrected" : "None",
                         p.q, applied, err);
         }
         std::printf("       %d claim(s) checked, %d wrong by more than 1 dB (measured f0 %.1f Hz)\n",
@@ -838,6 +840,179 @@ int main() {
         checkTrue(checked > 0, "11r. the card makes at least one claim this can check");
         checkTrue(wrong == 0,
                   "11s. every number the card prints is within 1 dB of what the curve applies");
+
+        // ---- 11t-11v. a notch that does not notch ---------------------------
+        //
+        // The failure this guards: the resonance pass places a band in isolation, the
+        // correction bands' tails then outweigh it, and the committed curve ends up
+        // *lifting* the frequency the card is describing as a cut.  The shipped take is
+        // exactly that case - a -2.00 dB Q1.5 band at 1208 Hz inside a +2.16 dB net.
+        //
+        // Three separate claims, so three assertions:
+        //   a notch whose own contribution in the finished curve is under 0.5 dB must not
+        //   be in the committed band list (it would cost a section and cut nothing);
+        //   the problem that produced it must survive as "seen, not corrected";
+        //   and no row may describe a cut with a positive number.
+        int notchedAndLifted = 0;    // a row that says "cut" while the curve lifts
+        int seenNotCorrected = 0;
+        for (const auto& p : st.problems) {
+            if (p.action == aeq::Action::SeenNotCorrected) ++seenNotCorrected;
+            // Only a row that still claims to be an action can be lying about the
+            // direction.  "Seen, not corrected" carrying a positive number is the
+            // truthful case - it is telling the user the curve lifts there - so it is
+            // counted, not failed.
+            if ((p.action == aeq::Action::CutNarrow || p.action == aeq::Action::CutBroad)
+                && responseAt(p.freq) >= 0.0) ++notchedAndLifted;
+        }
+        std::printf("       %d row(s) say 'seen, not corrected';  %d cut(s) whose net is a lift\n",
+                    seenNotCorrected, notchedAndLifted);
+
+        // The band list itself: every committed resonance band must still *cut* where it
+        // sits.  The first version of this assertion compared the band's contribution to
+        // its own contribution and therefore could not fail (|withBand - own| IS the
+        // band's gain; it was never under 0.5 by construction).  The question is not "is
+        // this band non-trivial" - it is "does the finished curve cut at this frequency",
+        // and the answer lives in the sum, not in the band.
+        int deadBands = 0;
+        for (const auto& b : st.resonance) {
+            const double net = responseAt(b.f0);          // every band, including this one
+            if (net > -0.5) ++deadBands;                  // a notch inside a lift, or a no-op
+        }
+        checkTrue(deadBands == 0,
+                  "11t. no committed notch is inside the 0.5 dB floor of the curve it lives in");
+        checkTrue(seenNotCorrected > 0,
+                  "11u. a resonance the finished curve does not cut is reported as seen, not corrected");
+        checkTrue(notchedAndLifted == 0,
+                  "11v. no row describes a cut with a curve that lifts at that frequency");
+    }
+
+    // ---- 11w-11z. "is the audio dry right now?", said out loud ----------------
+    //
+    // Two questions, and the panel answered neither: what is happening to the signal while
+    // the plugin is learning, and what an export taken then contains.  The first is a
+    // sentence the user reads; the second is a promise about a render.
+    //
+    // Measured, not assumed: a tone fed for two seconds with no commit comes back
+    // bit-identical (max |diff| = 0.000e+00).  A render taken during a learn pass is the
+    // dry take, which is correct - the plugin has not decided anything - and is exactly
+    // the kind of thing a person should not have to discover by listening back.
+    {
+        std::vector<float> in(size_t(48000 * 2));
+        for (size_t i = 0; i < in.size(); ++i)
+            in[i] = float(0.2 * std::sin(2.0 * kPi * 220.0 * double(i) / kSr));
+
+        auto core = std::make_unique<aeq::RestoreCore>();
+        aeq::RestoreSettings rs;
+        rs.learn = true;
+        rs.applyImmediately = false;
+        rs.settleSeconds = 0.0;
+        core->prepare(kSr, 512);
+        core->setSettings(rs);
+
+        std::vector<float> l(512), r(512);
+        size_t pos = 0; long blocks = 0;
+        double maxDiff = 0.0;
+        while (pos + 512 <= in.size()) {
+            for (int i = 0; i < 512; ++i) l[size_t(i)] = r[size_t(i)] = in[pos + size_t(i)];
+            core->processBlock(l.data(), r.data(), 512);
+            if (blocks > 8)                       // skip the first blocks' filter warm-up
+                for (int i = 0; i < 512; ++i)
+                    maxDiff = std::max(maxDiff, std::abs(double(l[size_t(i)]) - double(in[pos + size_t(i)])));
+            pos += 512; ++blocks;
+        }
+        const auto st = core->state();
+        std::printf("       uncommitted pass: max |out - in| = %.3e over %.1f s\n",
+                    maxDiff, double(in.size()) / kSr);
+        checkTrue(! st.valid, "11w. a pass that was never committed holds no decision");
+        checkTrue(maxDiff < 1e-6,
+                  "11x. and the audio is bit-identical: an export taken now is the dry take");
+
+        // And the panel must say so.  Facts here are the real ones from that run.
+        aeq::copy::Facts f{};
+        f.haveData = true;      // it heard the tone
+        f.committed = false;     // nothing committed
+        f.frozen = false;        // still learning
+        checkTrue(aeq::copy::processingIsBypassed(f),
+                  "11y. the panel knows the signal path is bypassed while learning");
+        const auto sentence = aeq::copy::bypassSentence(f);
+        checkTrue(! sentence.empty(),
+                  "11z. and it says so, in words, rather than only in the pill's word LEARNING");
+
+        // A committed decision is never bypassed, including while OPEN: the decision plays
+        // and the pass keeps counting, so calling that "dry" would be a different lie.
+        aeq::copy::Facts c{};
+        c.haveData = true; c.committed = true; c.frozen = false;
+        checkTrue(! aeq::copy::processingIsBypassed(c),
+                  "11z2. OPEN is not bypassed: the committed decision is still in the path");
+        checkTrue(aeq::copy::bypassSentence(c).empty(),
+                  "11z3. and the panel says nothing about a dry signal, because there is none");
+    }
+
+    // ---- 11aa-11ah. the panel as a control surface, not a picture ------------
+    //
+    // Measured before this existed: zero AccessibilityHandlers in plugin/Source, and the
+    // band trims were reachable by `mouseDrag` and by nothing else - `setBandTrim` had one
+    // caller in the whole product.  A screen-reader user could hear the bands described and
+    // could not move one.
+    //
+    // The rules are plain C++ in ui/Access.h so they can be asserted here; the editor only
+    // applies the answers.  These assertions are about the rules, not about the wiring: the
+    // wiring is checked by the plugin build compiling and by a human with a reader, and it
+    // is listed under "still unverified" rather than claimed.
+    {
+        using namespace aeq::a11y;
+
+        // the keyboard reaches exactly one command per key, and the keys that must not
+        // steal a keystroke from the host do not
+        auto key = [] (int code, bool shift = false) { KeyEvent k; k.code = code; k.shift = shift; return k; };
+        checkTrue (commandFor (key (kKeyUp))   == Command::TrimUp,   "11aa. Up moves the selected trim up");
+        checkTrue (commandFor (key (kKeyUp, true)) == Command::TrimUpCoarse,
+                   "11ab. Shift+Up moves it 5 dB, so crossing the range does not take 24 presses");
+        checkTrue (commandFor (key (kKeyDown)) == Command::TrimDown, "11ac. Down moves it down");
+        checkTrue (commandFor (key (kKeyLeft)) == Command::PreviousBand
+                   && commandFor (key (kKeyRight)) == Command::NextBand,
+                   "11ad. Left and Right choose the band");
+        checkTrue (commandFor (key (kKeyDelete)) == Command::TrimZero,
+                   "11ae. Delete puts the trim back to zero");
+        checkTrue (commandFor (key ('x')) == Command::None,
+                   "11af. a key with no meaning is not swallowed - the host still gets it");
+
+        // the limit is the mouse's limit.  A keyboard path that can push a band further
+        // than a drag can is a second, looser implementation of the product's own rule.
+        double t = 0.0;
+        for (int i = 0; i < 40; ++i) t = applyToTrim (t, Command::TrimUpCoarse, true);
+        checkTrue (std::abs (t - 12.0) < 1e-9, "11ag. 40 coarse presses stop at +12 dB, the drag's own limit");
+        for (int i = 0; i < 40; ++i) t = applyToTrim (t, Command::TrimDownCoarse, true);
+        checkTrue (std::abs (t + 12.0) < 1e-9, "11ag2. ... and at -12 dB going down");
+        checkTrue (applyToTrim (-3.5, Command::TrimZero, false) == 0.0,
+                   "11ah. Delete is exact, not a small step toward zero");
+
+        // selection wraps, because "nothing happened" is the report that made the keys look
+        // broken in the first place
+        checkTrue (nextIndex (2, 3, true) == 0 && nextIndex (0, 3, false) == 2,
+                   "11ah2. the band selection wraps at both ends");
+        checkTrue (nextIndex (-1, 0, true) == -1,
+                   "11ah3. and with no bands there is nothing to select");
+
+        // every key that changes something says what it changed
+        checkTrue (! announce (Command::TrimUp, 0, -2.0, 3).empty(),
+                   "11ah4. a trim change has a sentence to show");
+        checkTrue (! announce (Command::NextBand, 0, 0.0, 3).empty(),
+                   "11ah5. so does a selection change");
+
+        // what a reader is told about a band is what the panel shows, in the panel's units
+        const auto b = band (1, 1208.2, -2.0, -1.5);
+        checkTrue (b.actionable && b.role == Role::Band && ! b.name.empty() && ! b.value.empty(),
+                   "11ah6. a band describes itself as actionable, with its frequency and trim");
+
+        // the focus order covers the controls the panel has, once each
+        const auto order = focusOrder();
+        checkTrue (order.size() >= 7, "11ah7. Tab has somewhere to go: the focus order is not empty");
+        for (const char* c : { "clamp", "bypass", "amount", "reference" }) {
+            const std::string want (c);
+            checkTrue (std::find (order.begin(), order.end(), want) != order.end(),
+                       (std::string ("11ah8. focus order reaches the ") + c).c_str());
+        }
     }
 
     // ---- 12. a seal is refused on a take the analyser did not hear ----------

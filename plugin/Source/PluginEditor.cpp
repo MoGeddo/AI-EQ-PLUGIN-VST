@@ -871,6 +871,49 @@ bool AeqAudioProcessorEditor::keyPressed (const KeyPress& key) {
         repaint();
         return true;
     }
+    // ---- keyboard access to the band trims ------------------------------------
+    //
+    // The trims were mouse-only: `setBandTrim` is the only way a value changes, and the
+    // only thing that called it was `mouseDrag`.  A screen-reader user could hear the
+    // bands described and could not move one.  The rules live in ui/Access.h (plain C++,
+    // asserted by test_bounds); this is the wiring, and it uses the same `setBandTrim`
+    // call and the same +/-12 dB clamp the drag does, so the two paths cannot drift.
+    {
+        aeq::a11y::KeyEvent ke;
+        ke.shift = key.getModifiers().isShiftDown();
+        ke.ctrl  = key.getModifiers().isCtrlDown();
+        const int code = key.getKeyCode();
+        if      (key == KeyPress::leftKey)  ke.code = aeq::a11y::kKeyLeft;
+        else if (key == KeyPress::rightKey) ke.code = aeq::a11y::kKeyRight;
+        else if (key == KeyPress::upKey)    ke.code = aeq::a11y::kKeyUp;
+        else if (key == KeyPress::downKey)  ke.code = aeq::a11y::kKeyDown;
+        else if (key == KeyPress::deleteKey || key == KeyPress::backspaceKey) ke.code = aeq::a11y::kKeyDelete;
+        else                                 ke.code = code == '0' ? aeq::a11y::kKeyZero : 0;
+
+        const auto cmd = aeq::a11y::commandFor (ke);
+        const int bandCount = int (trims_.size());
+        if (cmd == aeq::a11y::Command::NextBand || cmd == aeq::a11y::Command::PreviousBand) {
+            if (bandCount > 0) {
+                bandSel_ = aeq::a11y::nextIndex (bandSel_, bandCount, cmd == aeq::a11y::Command::NextBand);
+                tooltip_ = aeq::ui::u8 (aeq::a11y::announce (cmd, bandSel_, 0.0, bandCount).c_str());
+                repaint();
+            }
+            return true;                       // consumed even with no bands: a key that
+        }                                      // falls through to the host is a bug report
+        if (bandSel_ >= 0 && bandSel_ < bandCount
+            && (cmd == aeq::a11y::Command::TrimUp || cmd == aeq::a11y::Command::TrimDown
+                || cmd == aeq::a11y::Command::TrimUpCoarse || cmd == aeq::a11y::Command::TrimDownCoarse
+                || cmd == aeq::a11y::Command::TrimZero)) {
+            const double now = trims_[size_t (bandSel_)];
+            const double want = aeq::a11y::applyToTrim (now, cmd, ke.shift);
+            proc_.core().setBandTrim (bandSel_, want);
+            trims_[size_t (bandSel_)] = want;   // the readout is redrawn from this
+            tooltip_ = aeq::ui::u8 (aeq::a11y::announce (cmd, bandSel_, want, bandCount).c_str());
+            repaint();
+            return true;
+        }
+    }
+
     if (key == KeyPress::escapeKey) {
         proc_.reopenPass();
         stoppedByUser_ = false;
@@ -1124,6 +1167,23 @@ void AeqAudioProcessorEditor::drawHeader (Graphics& g, Rectangle<int> hd) {
     g.fillEllipse (pill.getX() + 12.0f * sy, pill.getCentreY() - 3.0f * sy, 6.0f * sy, 6.0f * sy);
     aeq::ui::draw (g, sealText, pill.translated (10.0f * sy, 0.0f).withTrimmedRight (12.0f * sy),
                    Justification::centred, kCap * sy, Palette::accentHi());
+
+    // Under the pill, and only while it is true: "the signal is dry right now".  The pill
+    // says what the analyser is doing (LEARNING); this says what is happening to the audio,
+    // and those are different questions.  A render taken during a learn pass comes out dry,
+    // which is correct - and a person is entitled to know that before they export, not
+    // after they hear it back.
+    {
+        const auto facts = panelFacts();
+        const String dryText = aeq::ui::u8 (aeq::copy::bypassSentence (facts).c_str());
+        if (dryText.isNotEmpty()) {
+            const auto ink = aeq::ui::measure (dryText, kCap * 0.82f * sy);
+            Rectangle<float> row (pill.getX(), pill.getBottom() + 3.0f * sy,
+                                  jmin (ink, sealPill().toFloat().getWidth()), kCap * sy);
+            aeq::ui::draw (g, dryText, row, Justification::centredLeft,
+                           kCap * 0.82f * sy, Palette::muted().withAlpha (0.85f));
+        }
+    }
 
     // The reference pill: the record Match aims at, named, and the way to change it.  A
     // Match EQ whose target cannot be seen or chosen is a black box with a slope.
@@ -2414,4 +2474,34 @@ void AeqAudioProcessorEditor::timerCallback() {
 
     // only the parts of the window that show live state are repainted by this timer
     repaint();
+}
+
+// ---- the handler the window never had ----------------------------------------
+//
+// Returning a handler is what makes a Component participate: without one, VoiceOver and
+// Narrator treat the panel as an image and read nothing.  A JUCE handler takes the title
+// and the description from the *Component* (`getTitle()` / `getDescription()`), not from
+// virtuals on the handler - so the panel's own two accessors are what a reader hears, and
+// they are built from aeq::a11y so the words are the same words the panel prints.
+namespace
+{
+class PanelAccessibility final : public juce::AccessibilityHandler
+{
+public:
+    explicit PanelAccessibility (AeqAudioProcessorEditor& ed)
+        : juce::AccessibilityHandler (ed, juce::AccessibilityRole::group) {}
+
+};
+} // namespace
+
+std::unique_ptr<juce::AccessibilityHandler> AeqAudioProcessorEditor::createAccessibilityHandler()
+{
+    // The words a reader will hear, set once, where a person can read them too.
+    const auto f = factsForAccessibility();
+    const auto dry = aeq::copy::bypassSentence (f);
+    setTitle (aeq::ui::u8 (aeq::a11y::status ("GEDDO AEQ", "").name.c_str()));
+    setDescription (aeq::ui::u8 (aeq::copy::stateWord (f).c_str())
+                    + (dry.empty() ? juce::String()
+                                   : juce::String (" \xe2\x80\x94 ") + aeq::ui::u8 (dry.c_str())));
+    return std::make_unique<PanelAccessibility> (*this);
 }

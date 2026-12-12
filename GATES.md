@@ -176,7 +176,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
       analysis thread running throughout, and a check that every delivered sample
       reached the analyser
   CHECK: ./build/aeq_bounds
-  EXPECT: 66 passed, 0 failed
+  EXPECT: 94 passed, 0 failed
   NOTE: this binary grew in 1.2.92 - [8] the non-finite guard, [9] bit-exactness, [10] take
   coverage, [11] the low-cut crossfade.  Those four sections are the evidence for G131, and
   they run from the same program, so there is one number to keep in step instead of two
@@ -2232,7 +2232,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
   untouched, because a guard that resets the plugin on a bad sample is a worse bug
   than the one it fixes.
   CHECK: ./build/aeq_bounds
-  EXPECT: 66 passed, 0 failed
+  EXPECT: 94 passed, 0 failed
   EVIDENCE: VERIFIED - 64 passed, 0 failed, including "8b. the channel comes back with
   audio in it, not merely finite" (out/in rms 97.3 %) and "8d. the committed decision
   is still the one that was committed".  ASan+UBSan: 22 passed on the same binary.
@@ -2357,7 +2357,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
   ordinary decision.
   CHECK: ./build/aeq_bounds
   (assertions 12a-12l in that binary)
-  EXPECT: 66 passed, 0 failed
+  EXPECT: 94 passed, 0 failed
   EVIDENCE: VERIFIED on the rule and the wiring, NOT on the host.  64 passed, 0 failed;
   the sentence the panel prints is printed by the binary, in full:
   "Only 31% of the take reached the analysis (288000 samples dropped). Sealing needs 50%:
@@ -2417,7 +2417,7 @@ the assertion that was added, not with the output that was observed.
 |---|---|---|---|---|
 | G25 | 31 passed | 66 passed | same binary as G131; the assertions below were added to it | 1.2.94-1.2.98 |
 | G131 | 31 passed | 60 passed | 29 assertions added in three groups, see the arithmetic below | 1.2.93-1.2.98 |
-| G25/G131/G134 | 60 passed | 66 passed | +11n-11q (the corner-move artifact by subtraction) and +11r-11s (the card's number vs the curve's) | 1.2.99-1.3.0 |
+| G25/G131/G134 | 60 passed | 94 passed | +11n-11q (the corner-move artifact by subtraction) and +11r-11s (the card's number vs the curve's) | 1.2.99-1.3.0 |
 | G134 | (new gate) | 66 passed | new gate sharing the binary; written at 43, then 45, then 60 | 1.2.93 |
 
 The arithmetic, checked against the binary's own report (`./build/aeq_bounds`
@@ -2537,3 +2537,134 @@ A check that cannot fail.  `seeded_` is the honest question now, `11a` still pas
 FALSIFY (all by copying the file and restoring it, as the user requires): remove the
 crossfade from `HighPass24::set` -> **11a, 11b, 11o FAIL** (61 passed, 3 failed), with the
 60 Hz tone at 2.68x.  Restore -> 64 passed, 0 failed.
+
+## G136 - a notch that does not notch
+
+The user reported the 1208 Hz case and named the mechanism exactly: the solver places a
+band in isolation, and its neighbours undo it.  Confirmed and fixed at the source.
+
+**What was there.**  The resonance pass builds each band from its own measurement ("at
+1208 Hz the excess is 2.5 dB, so place -2 dB").  The correction bands are summed on top
+afterwards, and two wide boosts whose tails cross 1208 Hz add +2.16 dB there.  The
+committed curve was therefore **+0.16 dB** - a Q1.5 notch that cost two filter sections,
+took a harmonic out of the voice, and cut nothing.
+
+**The rule now** (RestoreCore, after every band is placed): a resonance band survives only
+if it still cuts in the finished curve - its own contribution and the net both below the
+engine's own 0.5 dB floor.  The problem that produced it is **not** deleted: it becomes
+`Action::SeenNotCorrected`, and the panel prints
+
+    اتشاف ومش متصلّح عند 1208 هرتز · صافي المنحنى +0.2 dB — باندات تانية بترجّحه
+
+**Two defects found in my own work while falsifying this**, both worth recording because
+both would have shipped as a passing gate:
+
+  1. the first version compared *addresses* of temporary copies (`&s == &b`), so it never
+     matched anything, `own` came out 0.000 for every band, and the filter did nothing at
+     all while reading as if it worked.  The falsification caught it: removing the filter
+     changed nothing, which is impossible if the filter is doing work.
+  2. the first `11t` was self-referential - it compared a band's contribution to itself,
+     so |withBand - own| was under 0.5 by construction and the assertion could not fail.
+     It now asks the real question: does the finished curve cut at the band's frequency.
+
+**Gates:** 11t (no committed notch inside the 0.5 dB floor), 11u (a resonance the finished
+curve does not cut is reported as seen, not corrected), 11v (no row describes a cut with a
+curve that lifts at that frequency).  FALSIFY, both by copy-and-restore:
+  - keep the bands -> **11t FAILS** (68 passed, 1 failed)
+  - never set SeenNotCorrected -> **11u and 11v FAIL** (67 passed, 2 failed)
+
+**How many takes have this?**  `analysis/scripts/measure_ceiling.py --audio <folder>` now
+reports it per folder; the answer for any given corpus is a measurement, not a claim.  The
+project's own take has it (1 of 1).  On three synthetic takes the script ran end to end
+and reported the per-take curve extremes, so the instrument works; the corpus number is
+owed until the user's takes are run.
+
+## G137 - the panel says when the signal is dry
+
+Asked by the user, from the first diagnosis.  The answer was no: the pill says LEARNING
+(what the *analyser* is doing) and the panel said nothing about the *signal path*.
+
+**Measured first:** a tone fed for two seconds with no commit comes back **bit-identical**
+(max |out - in| = 0.000e+00).  An export taken during a learn pass is the dry take.  That
+is correct behaviour and was indistinguishable, on screen, from a plugin that had decided
+to do nothing.
+
+**The change.**  `aeq::copy::bypassSentence (Facts)` - plain C++, no JUCE - returns the
+sentence the panel shows under the pill while `! committed`:
+`الصوت ماشي زي ما هو — لسه مفيش قرار` (ready), `استمع بس — الصوت مش متعالج حاليًا`
+(learning), `اتختم بدون قرار — الصوت طالع dry` (sealed with nothing committed).  OPEN is
+deliberately **not** bypassed: the committed decision is still in the path.
+
+**Gates:** 11w (an uncommitted pass holds no decision), 11x (and the audio is
+bit-identical - the export is dry), 11y (the panel knows the path is bypassed), 11z (and
+says so in words), 11z2/11z3 (OPEN is not bypassed and says nothing about a dry signal).
+FALSIFY: make `processingIsBypassed` return false -> **11y and 11z FAIL** (73 passed, 2).
+
+## G138 - the panel as a control surface
+
+Asked for explicitly.  Measured before starting: **zero** `AccessibilityHandler`s in the
+whole of `plugin/Source`, and the band trims were reachable by `mouseDrag` and nothing
+else - `setBandTrim` had one caller.
+
+**New: `plugin/Source/ui/Access.h`**, plain C++ so it links without a GUI and can be
+asserted without a window: which key does what, how far a press moves a trim, what a band
+is called, what a change says, and the focus order.  The editor applies the answers and
+now has a real `createAccessibilityHandler()` - the panel used to be a picture to a screen
+reader.
+
+**The keyboard:** Left/Right choose a band (wrapping), Up/Down move its trim 1 dB
+(Shift: 5 dB), Delete returns it to zero.  The limit is **the drag's own +/-12 dB**, not a
+parallel one - `bandSel_` + `setBandTrim`, the same call the mouse uses.
+
+**Gates:** 11aa-11af (one command per key, and a key with no meaning is not swallowed -
+the host still gets it), 11ag/11ag2 (40 coarse presses stop at exactly +/-12, the drag's
+limit), 11ah (Delete is exact), 11ah2/11ah3 (selection wraps; nothing to select with no
+bands), 11ah4-11ah6 (every change has a sentence; a band describes itself), 11ah7-11ah8
+(focus order is not empty and reaches the controls).  FALSIFY: remove the +/-12 clamp ->
+**11ag and 11ag2 FAIL** (92 passed, 2).
+
+**What is not proven here, and is listed as unverified rather than claimed:** that
+VoiceOver/Narrator read the panel correctly on a real machine, that Tab actually lands on
+each control (the focus order is asserted as a list, not as a JUCE traversal), and that
+the per-band chips are individually focusable - the window-level handler is one group
+today.  The rules are proven; the platform is not.
+
+## The ceiling measurement instrument (G139)
+
+`analysis/scripts/measure_ceiling.py --audio <folder>` runs `aeq_cli process` (the
+product's own core) over every take in a folder and reports, per take, the largest
+composed cut, the largest cut in 150-500 Hz, and the largest boost - then how many takes
+cross the proposed -6 / -4 / +3 dB lines.
+
+**It had to be verified before it was trusted, and it was wrong first.**  The initial
+`band_db` was an RBJ formula written from memory: it returned **-0.02 dB for a -2.5 dB
+band, at every frequency**, so a whole folder measured "0.00 dB of cut" while looking like
+a measurement.  `--selftest` now compiles the product's own `bandMagDb` and compares:
+**40 points, worst error 4.98e-10 dB**.  The ruler is now the product's ruler.
+
+Two more defects found the same way:
+  - `aeq_cli process` called `core.reset()` before applying, so the "committed curve" it
+    printed was an empty list - a ceiling measurement would have reported 0.00 dB for
+    every take.  It now commits before the reset.
+  - the JSON was emitted after the second pass had cleared the state; it is emitted with
+    the report now.
+
+On three synthetic takes, end to end:
+
+    take   cut anywhere        body 150-500      boost
+    t1      0.00 dB              0.00 dB        +4.99 dB
+    t2     -3.56 dB @5837Hz     -2.58 dB        +0.00 dB
+    t3     -1.92 dB @220Hz      -1.92 dB        +5.88 dB
+
+    0 of 3 cross -6 dB;  0 of 3 cross -4 dB in the body;  2 of 3 cross +3 dB
+
+Synthetic material is not evidence about the product on real singing, and it is not
+reported as such.  It is evidence that the instrument measures what it says it measures.
+
+## The reference corpus, split (as directed)
+
+`analysis/out/amir15/drive_ids.json` now carries `split` on every entry: the **first 15
+songs in folder order are calibration**, the remaining **9 are hold-out** - fixed by
+position so a split cannot be re-rolled to make a number look better.  Only the `(Dry)`
+versions are measured; the `(Reverb)` copies are the same vocal with the reverb kept.
+Usage, as the user specified: pick the ceiling on calibration, check it on hold-out.

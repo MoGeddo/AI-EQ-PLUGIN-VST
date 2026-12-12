@@ -3,6 +3,7 @@
 
 #include "PluginProcessor.h"
 #include "ui/CurveView.h"
+#include "ui/Access.h"
 #include "ui/PanelCopy.h"
 #include "ui/Theme.h"
 
@@ -32,6 +33,16 @@ class AeqAudioProcessorEditor : public juce::AudioProcessorEditor,
 public:
     explicit AeqAudioProcessorEditor (AeqAudioProcessor&);
     ~AeqAudioProcessorEditor() override;
+
+    // ---- screen readers -------------------------------------------------------
+    //
+    // The three knobs are JUCE sliders and JUCE describes them for free.  Everything else
+    // on this panel is a painted Component - the clamp, the bypass key, the reference pill,
+    // the band chips, the curve, the problem list - and without a handler a reader says
+    // nothing about any of them: the window is a picture, not a control surface.  The class
+    // is defined in the .cpp; what it announces is built in ui/Access.h so the words can be
+    // asserted without turning VoiceOver on.
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -217,6 +228,13 @@ private:
 
     // what the panel knows about the pass; the sentences themselves are in ui/PanelCopy.h
     aeq::copy::Facts panelFacts() const;
+
+public:
+    // The accessibility handler reports the same facts the panel paints from, so it needs
+    // the same accessor.  Public and const: a reader is not a mutation.
+    aeq::copy::Facts factsForAccessibility() const { return panelFacts(); }
+
+private:
     juce::String verdictLine() const;
     juce::String chipMode (size_t index) const;
     bool  hasTrackedLayer() const;
@@ -255,6 +273,10 @@ private:
     std::vector<aeq::BandSpec> bands_;
     std::vector<Chip> chips_;
     std::vector<double> trims_;
+    // Which band the keyboard is editing, -1 = none.  Arrow keys move it, Up/Down change
+    // that band's trim, Delete puts it back to zero.  The rules are in ui/Access.h so they
+    // can be asserted without a window; this is only the index.
+    int bandSel_ = -1;
     // what is under the mouse, for the tooltip: the panel names its own controls
     juce::String tooltip_;
     bool haveData_ = false;

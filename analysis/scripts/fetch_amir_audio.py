@@ -119,7 +119,12 @@ def main() -> int:
     print(f"  {len(files) - len(missing)}/{len(files)} stems present in {out.relative_to(ROOT)}")
     if args.check or (not args.src and not missing):
         for f in missing:
-            print(f"   missing: {f['name'][:60]}...  ({f['bytes'] / 1e6:.1f} MB)")
+            # `bytes` is optional: the manifest is written by hand from a folder listing,
+            # and a size that is not known should print as unknown rather than crash a
+            # check that otherwise worked.  (It crashed exactly here on the first run.)
+            size = f.get("bytes")
+            where = f"{size / 1e6:.1f} MB" if isinstance(size, (int, float)) and size > 0 else "size not recorded"
+            print(f"   missing: {f['name'][:60]}...  ({where})")
         return 0
 
     if args.src:

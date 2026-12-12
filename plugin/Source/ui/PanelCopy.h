@@ -161,6 +161,38 @@ inline std::string verdictCompact (const Facts& f)
 // pass the person ended read the same.  So the word carries who ended it: SEALED BY YOU,
 // SEALED (AUTO-STOP), SEALED (5 MIN CAP).  It is one word either way, and the difference is
 // exactly the thing that was being asked about.
+// ---- is anything happening to the audio right now? --------------------------
+//
+// The header comment on this file has always said LISTENING means "the audio is
+// untouched", and the panel never said it.  A person watching the meter move during a
+// learn pass has no way to tell whether they are hearing the plugin or their own voice:
+// the pill says LEARNING, which describes the analyser, not the signal path.  Worse, the
+// case that matters is the render - a host that exports while the plugin is still
+// listening exports the dry take, which is correct behaviour and is indistinguishable,
+// on screen, from a plugin that decided to do nothing.
+//
+// So the fact is written down separately from the pill, in the words it needs, and it is
+// a plain function so a gate can assert it without a window.
+inline bool processingIsBypassed (const Facts& f)
+{
+    // Nothing to process until a decision exists, and a decision that exists is always in
+    // the path - OPEN keeps playing it while the pass keeps counting.
+    return ! f.committed;
+}
+
+inline std::string bypassSentence (const Facts& f)
+{
+    if (! processingIsBypassed (f)) return {};
+    // One sentence, two jobs: say that the signal is dry, and say why that is not a fault.
+    if (! f.haveData)
+        return "الصوت ماشي زي ما هو — لسه مفيش قرار";
+    if (! f.frozen)
+        return "استمع بس — الصوت مش متعالج حاليًا";
+    // A sealed pass with no decision is the one case where the panel must be loud: the
+    // user stopped it, and nothing was committed.
+    return "اتختم بدون قرار — الصوت طالع dry";
+}
+
 inline std::string stateWord (const Facts& f)
 {
     if (! f.haveData) return "READY";

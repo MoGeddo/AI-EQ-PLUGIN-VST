@@ -17,7 +17,13 @@
 namespace aeq {
 
 enum class Action {
-    None, RaiseHpf, CutBroad, CutNarrow, DeEss, AddAir, WarnOnly
+    None, RaiseHpf, CutBroad, CutNarrow, DeEss, AddAir, WarnOnly,
+    // Detected, and deliberately not acted on: the chain looked at this frequency and the
+    // committed curve does not cut it.  Distinct from WarnOnly ("there is nothing an EQ
+    // can do") and from a number the user reads as a promise.  On a 196 Hz voice a Q1.5
+    // notch at 1208 Hz is real, and two wide boosts whose tails add +2.16 there mean the
+    // notch nets out at +0.16 - the honest label is "seen, not corrected", not "cut 2 dB".
+    SeenNotCorrected
 };
 
 struct Problem {

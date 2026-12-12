@@ -431,8 +431,46 @@ int main(int argc, char** argv) {
     core.refresh();
     printReport(core);
 
+        // ---- the committed curve, as JSON, on one line ----------------------
+        //
+        // Added for analysis/scripts/measure_ceiling.py, which has to know exactly what
+        // the product decided - and has to get it from the product, not from a second
+        // solver written in Python.  One line, machine-readable, after the human output:
+        // anything that parses this is reading the same decision the audio path ran.
+        {
+            const auto st = core.state();
+            auto bandsJson = [] (const std::vector<aeq::BandSpec>& v) {
+                std::string out = "[";
+                bool first = true;
+                for (const auto& b : v) {
+                    char buf[160];
+                    std::snprintf(buf, sizeof buf,
+                                  "%s{\"type\":%d,\"f0\":%.4f,\"q\":%.4f,\"gainDb\":%.4f}",
+                                  first ? "" : ",", int(b.type), b.f0, b.q, b.gainDb);
+                    out += buf;
+                    first = false;
+                }
+                return out + "]";
+            };
+            std::printf("{\"hpfHz\":%.4f,\"deEssMaxGrDb\":%.3f,\"corrective\":%s,\"resonance\":%s,"
+                        "\"bands\":%s}\n",
+                        st.hpfHz, st.deEssMaxGrDb,
+                        bandsJson(st.corrective).c_str(),
+                        bandsJson(st.resonance).c_str(),
+                        bandsJson([&]{
+                            auto all = st.corrective;
+                            all.insert(all.end(), st.resonance.begin(), st.resonance.end());
+                            return all;
+                        }()).c_str());
+        }
+
     if (mode == "process") {
         if (argc < 4) { std::printf("need an output path\n"); return 1; }
+        // Freeze the decision BEFORE the reset, or the analysis pass is thrown away and
+        // the "committed curve" printed below is an empty list - which is exactly what the
+        // first version of this did, and what a ceiling measurement would have silently
+        // reported as "0.00 dB of cut, this folder is fine".
+        core.commit();
         core.reset();
         core.setSettings(s);
         // pass 2: apply (learn disabled so the analysis is frozen)
