@@ -2905,6 +2905,94 @@ what will be compiled.
   compiles and satisfies this gate.  That hole is closed from the other side by the
   `report` stage of G144, which asserts the compiled strings reach the panel.
 
+## G146 - listen mode cannot reach a render, a project, or an automation lane
+
+The feature is small: hear the correction instead of the voice.  What earns a gate is
+everything around it.  A listen mode is the one control in a mastering tool that can ruin a
+session silently: it is audible, it is *supposed* to sound wrong, and every mistake with it
+ends with a take rendered through a monitoring aid.
+
+The user stated four rules.  Each is asserted separately, and each falsification fires.
+
+  CHECK: g++ -std=c++17 -O2 -Iplugin/Source plugin/Tests/test_listen.cpp -o build/aeq_listen && build/aeq_listen
+  EXPECT: ===== 24 passed, 0 failed =====
+  EVIDENCE: VERIFIED - 24/0 on this machine; aeq_tests 37/0, aeq_bounds 94/0, aeq_live 7/0
+  in the same run.
+
+  - **R1, off is bit-identical**: two cores, one never touched by the listen API, compared
+    sample for sample -> `0.0000`.  And on/off on one core, compared over the last second
+    -> `0.0000`.  (The whole-take form is reported, not asserted: an open core re-solves as
+    new audio arrives, so the two passes see slightly different takes - correct behaviour
+    that would make a whole-take `==` fail on a correct program.)
+  - **R2, delta == wet - dry**: `delta + dry - processed` worst case **6.3e-5** on a take
+    peaking at 0.406.  The tolerance is 1e-4 and it is *measured* (float32 output of double
+    maths), not chosen for comfort: a broken delta is off by whole dB.  The first version of
+    this check asserted "delta is much quieter than the voice" and **failed on a correct
+    implementation** - this take's decision contains +3.5 dB lifts, so the delta is louder.
+    The assertion was wrong, not the code; it was replaced with correlation (|cos| < 0.95
+    against both dry and processed, measured -0.65 and +0.66).
+  - **R3, solo is one band**: `solo(0) == dry + band 0's own biquad` to **1e-5**, and solo
+    differs from the full chain.  A band index past the end keeps its number visible rather
+    than silently soloing band 0, and Band mode with no band is Off - a solo with nothing in
+    it is silence pretending to be a feature.
+  - **R4, not saved**: `setStateInformation` resets it **and** `getStateInformation`'s body
+    is asserted to contain no listen field at all.  FALSIFY: remove the reset -> **FAIL**.
+  - **R5, not in a render**: `prepareToPlay` resets it.  That is both the project-open path
+    and the offline-render path, so there is no route into a render that skips it.  FALSIFY:
+    remove it -> **FAIL**.
+  - **R6, no decision changes**: after a delta pass and a solo pass, every band is identical
+    to **6e-11 dB** on the gain.  An exact `==` was tried first and failed at 1.2e-13 - a
+    check that fails on a correct program is worse than one that is slightly loose.
+  - **R7, no automation**: the mode is an enum and two atomics, not an `AudioParameter`, so
+    there is no lane that can reach it.  The solo cascade is a fixed array
+    (`BiquadCascade::kMaxSections`), not a vector.
+
+  FALSIFY (all run, all restored by copy): delta returns the processed signal -> **FAIL**,
+  `0.4059 (want 0.0000 +-0.0001)`.  Solo returns the whole chain -> **FAIL**, `0.8044 (want
+  0.0000 +-0.0000)`.  Reset removed from `setStateInformation` -> **FAIL R4**.  Reset removed
+  from `prepareToPlay` -> **FAIL R5**.
+
+  Two defects this gate found, both in its own fixture and both reported rather than quietly
+  corrected:
+  - the take generator used `sin(k*phase)` with absolute time; over 16 s the argument reaches
+    1.5e6 radians and the 24th harmonic turned a 0.18 take into a **57-peak** one, which made
+    a correct solo path look like an unstable filter.  The take's peak is now asserted
+    (0.05..1.0) before anything measures it.
+  - the "230 Hz bell" fixture in `test_core.cpp`, written as a hand-rolled resonator, is
+    itself unstable: **55.5 peak over 22 s** on a take starting at 0.2.  Not fixed there -
+    that is a gate change and the gates are green - but recorded, because a fixture that
+    diverges makes everything downstream a measurement of the divergence.
+
+  The panel's half is gated in `aeq_shot report`: listen off -> no banner and OFF lit;
+  delta -> banner appears, says "NOT THE TAKE", fits its box, DELTA lit; band 1 -> the
+  banner names `01`; back off -> the banner is gone; the three keys do not overlap each other
+  or the clamp, and each key's centre hit-tests to itself.
+
+## G147 - two lines on one row, measured against each other
+
+The 1.3.3 CI render (`ui-product.png`) shows the Arabic dry-signal sentence printed through
+"SCANS UNTIL YOU STOP IT" under the pill.  Both strings were real, both fitted their own
+boxes, and both were placed from the same x: the sentence was clamped with `jmin (ink, pill
+width)`, and the pill is at its **narrowest** exactly when the sentence is on screen and at
+its longest (the pill is sized by the state word, and on a learning pass that word is
+"LEARNING", not "SEALED BY YOU").
+
+Found by looking at a render.  That is the only way this class of defect is ever found, which
+is why the fix is a measurement rather than a wider box:
+
+  CHECK: aeq_shot <dir> report   (part of the Windows build)
+  EXPECT: "the dry-signal sentence does not overlap the line readout beside it"
+  EVIDENCE: the gate prints both rectangles and their intersection.
+
+  - `drySentenceRow()` is the sentence's own measured ink, not the pill's width.
+  - `autoReadout()` is placed from the sentence's right edge plus 14 px, not from the pill's.
+  - The gate asserts the two boxes do not intersect, that the sentence ends inside the
+    window, and that it sits below the header rather than inside it.
+
+  FALSIFY: revert `drySentenceRow()` to `jmin (ink, pill width)` -> the row narrows, the
+  sentence is clipped, and the readout is placed into it -> **FAIL** on the intersection
+  assertion.
+
 ## G23 and G88, asked about directly: what changed, and was it a real green
 
 The user's question: "gates were changed to go green (G23, G88) - write the exact list of
