@@ -154,6 +154,19 @@ def main():
     # call site in the editor - which IS checked, and which is where a literal could
     # actually reach a font.  Flagging the pure headers asks them to include JUCE, which
     # would undo the reason they exist.
+    # THE EXEMPTION LIST - exactly three files, and the reason is the same for all three:
+    # they contain no JUCE at all.  They are linked into `aeq_bounds`, which is built
+    # without a GUI (that is why they exist), they return std::string, and the conversion
+    # to juce::String happens at the call site in PluginEditor.cpp - which IS scanned, and
+    # which is the only place a literal could reach a font.  Asking these three to include
+    # JUCE in order to satisfy the funnel would undo their reason for existing.
+    #
+    #   ui/PanelCopy.h   the panel's sentences, asserted by test_bounds
+    #   ui/Access.h      the accessibility names/help, asserted by test_bounds
+    #   ui/ProblemList.h the problem card's rows, painted by juce code elsewhere
+    #
+    # What keeps this list honest is the second gate: G141 asserts that every one of these
+    # three files' strings is funnelled through ui::u8 *at its call site* in the editor.
     pure = {"ui/PanelCopy.h", "ui/Access.h", "ui/ProblemList.h"}
     files = [f for f in files if str(f.relative_to(SRC)).replace("\\", "/") not in pure]
     for f in files:

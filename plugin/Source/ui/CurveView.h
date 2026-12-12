@@ -647,13 +647,22 @@ private:
             if (pr.action == aeq::Action::None) continue;      // near-misses: no marker
             const bool warn = pr.action == aeq::Action::WarnOnly;
             if (warn || pr.freq < 20.0) continue;
+            // "seen, not corrected" gets its own marker: it is a frequency the plugin
+            // heard and the committed curve does not fix, and drawing it as an ordinary
+            // problem would say the opposite of what is true.
             const float x = xOf (pr.freq);
             const auto c = severityColour (pr.severity);
             g.setColour (c.withAlpha (0.16f));
             g.drawVerticalLine (int (x), plot_.getY() + 6.0f, plot_.getBottom() - 26.0f);
             g.setColour (c);
             g.fillEllipse (x - 2.5f, plot_.getY() + 6.0f, 5.0f, 5.0f);
-            if (worst == nullptr || pr.severity > worst->severity) worst = &pr;
+            // A problem that was seen and NOT corrected outranks one that was: it is the
+            // only marker on this plot that means "look at this yourself".
+            const bool prUnfixed = pr.action == aeq::Action::SeenNotCorrected;
+            const bool worstUnfixed = worst != nullptr && worst->action == aeq::Action::SeenNotCorrected;
+            if (worst == nullptr || (prUnfixed && ! worstUnfixed)
+                || (prUnfixed == worstUnfixed && pr.severity > worst->severity))
+                worst = &pr;
         }
         if (worst != nullptr && plot_.getWidth() > 360.0f) {
             // One string from one place: ProblemDetector.h::markerCaption.  The first
@@ -665,7 +674,7 @@ private:
             // an Arabic name beside a Hz figure gets bidi-ordered around it.  The Arabic
             // belongs in the report card, where the whole line is Arabic.
             const auto text = aeq::ui::u8 (
-                aeq::markerCaption (worst->freq, worst->id, worst->labelAr).c_str());
+                aeq::markerCaption (worst->freq, worst->id, worst->labelAr, worst->action).c_str());
             // The floor of the plot, below every label the graph draws for itself.  The
             // three notes share the well by height, not by luck: the low cut's chip is at the
             // top, the reference's note starts 56 px up, the off-scale note sits 34 px up on

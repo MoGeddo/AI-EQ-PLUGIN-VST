@@ -34,6 +34,7 @@ build aeq_commit                 plugin/Tests/test_commit.cpp
 build aeq_tracked                plugin/Tests/test_tracked.cpp
 build aeq_layers                 plugin/Tests/test_layers.cpp
 build aeq_auto                   plugin/Tests/test_auto.cpp
+build aeq_sizes                  plugin/Tests/sizes.cpp
 build aeq_bounds                 plugin/Tests/test_bounds.cpp
 build aeq_smooth                 plugin/Tests/test_smooth.cpp
 build aeq_threads                plugin/Tests/test_threads.cpp

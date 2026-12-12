@@ -148,5 +148,7 @@
    "split": "holdout"
   }
  ],
- "split_rule": "first 15 songs in folder order = calibration, the rest = hold-out. Fixed by position so it cannot be re-rolled; every reported number says which split it is from."
+ "split_rule": "first 15 songs in folder order = calibration, the rest = hold-out. Fixed by position so it cannot be re-rolled; every reported number says which split it is from.",
+ "song_count": 24,
+ "_why_not_25": "The Drive folder lists 68 files but only **24 songs**: each song appears as up to three files - (Dry), (Reverb) and unmarked - and the 25th 'song' counted from the file list was 'اتأخر عتابنا (Reverb)', which is the same vocal as song 01 with its reverb kept. Counting files would have made the corpus look one song bigger than it is and would have counted song 01 twice in any statistic.  Only (Dry) is measured."
 }

@@ -60,11 +60,17 @@ inline const char* problemLabelLatin (const std::string& id)
 // the label's own left alignment put the rest in visual reverse.  A caption is arithmetic
 // here so a test can read it.
 inline std::string markerCaption (double freqHz, const std::string& id,
-                                  const std::string& labelAr)
+                                  const std::string& labelAr,
+                                  Action action = Action::None)
 {
     const char* latin = problemLabelLatin (id);
     std::string s = std::to_string (int (freqHz + 0.5)) + " Hz  ";
     s += latin != nullptr ? std::string (latin) : labelAr;
+    // The graph is the place a person looks to see whether a problem was fixed, so the one
+    // state that says "it was not" has to appear there.  Without this the marker at
+    // 1208 Hz looked exactly like a corrected notch, on top of a curve that lifts.
+    if (action == Action::SeenNotCorrected)
+        s += "  (not corrected)";
     return s;
 }
 

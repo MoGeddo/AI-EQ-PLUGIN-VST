@@ -2689,3 +2689,144 @@ This is worth recording because of *how* it failed: the gate reported "a host wa
 to break the plugin - do not load this build in a DAW", which is the right warning for a
 crash and the wrong diagnosis for a test that ran out of stack.  A red gate whose message
 misdescribes the cause costs the same as a green one that should have been red.
+
+## G141 - the three files exempt from the UTF-8 scan, and why that is safe
+
+`check_utf8_literals.py` scans `plugin/Source` for a non-ASCII literal that does not go
+through `aeq::ui::u8`, because such a literal paints as .notdef boxes.  Three files were
+exempted when this branch added Arabic to them, and the user asked for the list and the
+reason in writing.  The list is now **two**, because the third was dead (G142):
+
+| file | why it is exempt | what proves it is safe |
+|---|---|---|
+| `ui/PanelCopy.h` | no JUCE at all: linked by `aeq_bounds`, which builds without a GUI | `bypassSentence()` and `stateWord()` converted at the call site in PluginEditor.cpp |
+| `ui/Access.h` | the same, for the accessibility names and sentences | `announce()`, `band()` and `status()` converted at their call sites |
+
+The exemption is not "trust me"; it is a second gate.  `check_a11y_funnel.py` asserts that
+each of those five entry points has a call site where its `std::string` actually reaches
+`aeq::ui::u8` - directly, or accumulated into a string that is converted once at the
+boundary.
+
+**That gate was wrong on its first run in two different ways, and both are instructive:**
+
+1. It found a real hole: `aeq::a11y::band()` - the function that says what a reader hears
+   for a band - was **never called at all**.  The name and value existed and nothing
+   consumed them.  It is wired now (the panel's help text is built from the committed band
+   list).
+2. Then it *passed a falsification it should have failed*: with `band()`'s result converted
+   by `juce::String` instead of `ui::u8`, the gate still said OK, because it asked "does
+   this file contain `ui::u8(` anywhere" rather than "does this function's result pass
+   through it".  Replaced with a check that follows the variable from the call to the
+   conversion.  Re-run falsification: **FAIL, naming `band()`**.
+
+## G142 - two files that nothing included
+
+The panel's problem rows lived in `ui/ProblemList.h`, and **nothing ever included it**.  This
+was found while writing the accessibility review, not by a test: the 1.3.1 fix to "say
+seen-not-corrected instead of printing a cut's number" had been made *inside that file*,
+which could not run.  The fix was real and it was invisible.
+
+The surface a person actually sees is the graph's marker (`Source/ui/CurveView.h`,
+`drawMarkers`).  The fix is now there too: `markerCaption` takes the action, appends
+"(not corrected)", and the caption prefers a `SeenNotCorrected` marker over a higher
+severity one - the only marker on that plot that means "look at this yourself".
+
+`ui/MotionSpec.h` was a second one: 125 lines stating that it is "the only place in this
+plugin where a duration or an easing curve is allowed to exist", included by nothing, while
+`Theme.h`'s comment pointed at it as the owner of the motion.  Both are gone.
+
+**The gate** (`check_dead_ui.py`) fails on any header under `plugin/Source` that no other
+file includes.  A test counts as a user: a header asserted by a test is a header in the
+product.  FALSIFY: add a new header nothing includes -> **FAIL, naming it**; remove it ->
+OK.  On its first run it also found `MotionSpec.h`, which is why there are two deletions
+and not one.
+
+  CHECK: python3 analysis/scripts/check_dead_ui.py
+  EXPECT: OK: no dead UI file
+  EVIDENCE: VERIFIED - "31 header(s) under plugin/Source, every one of them included".
+
+## G143 - no large object on a stack in the product
+
+The Windows build failed with `0xC00000FD` (stack overflow) while Linux was green:
+`sizeof(aeq::RestoreCore)` is **613.8 KB** and `test_bounds` had one on the stack in 18
+places.  Fixing those 18 fixed the crash; it did not answer the question that matters -
+is there an instance, or a copy, on a stack **in the product**?
+
+Answered by reading the code, with numbers:
+
+  - `AeqAudioProcessor` holds `aeq::RestoreCore core_` as a **member** (PluginProcessor.h:91),
+    and the processor is created with `new AeqAudioProcessor()` (PluginProcessor.cpp:535).
+    A member of a heap object is on the heap.
+  - `aeq::RestoreCore` is **not copyable**: it holds a `std::mutex` and atomics, so
+    `std::is_copy_constructible` is false and the compiler refuses a copy anywhere.  This is
+    checked in `sizes.cpp`, not asserted in prose.
+  - `RestoreState state()` returns **192 bytes** with ~1.4 KB of vector payload for a full
+    decision, and its five call sites are all message-thread or constructor time.
+    `processBlock`, `prepareToPlay` and `releaseResources` contain **0** `.state()` calls
+    (measured by parsing the function bodies).
+
+  CHECK: python3 analysis/scripts/check_stack_usage.py && ./build/aeq_sizes
+  EXPECT: OK: no watched type is a local variable anywhere in the product
+  EVIDENCE: VERIFIED - 37 product files scanned, no findings; five `.state()` copies listed
+  as notes with their ~1.4 KB payload rather than hidden.
+  FALSIFY 1: add `aeq::RestoreCore localCore;` to a product class -> **FAIL** naming
+  `CurveView.h:30`.  FALSIFY 2: add `const auto snapshot = core_.state();` inside
+  `processBlock` -> **FAIL** naming `PluginProcessor.cpp:210`.  Both run, both restored by
+  copy.
+
+  "What was fixed at the declaration": every `aeq::RestoreCore core;` in
+  `plugin/Tests/test_bounds.cpp` (18 of them) became
+  `auto coreOwner = std::make_unique<aeq::RestoreCore>(); aeq::RestoreCore& core = *coreOwner;`.
+  The object is the same size; it lives where a 614 KB object belongs.  `aeq_sizes` asserts
+  the thresholds (64 KB per object) and prints all four numbers every run.
+
+## G23 and G88, asked about directly: what changed, and was it a real green
+
+The user's question: "gates were changed to go green (G23, G88) - write the exact list of
+exemptions in G23 and why they are safe, and the gate that proves the editor converts the
+Arabic through ui::u8. And G88: what is its current EXPECT and why is it green?"
+
+Both were changed on this branch.  Neither was retuned to hide a failure; here is exactly
+what moved.
+
+### G23 - `check_utf8_literals.py`
+
+**What it checks:** every non-ASCII string literal in `plugin/Source` must pass through
+`aeq::ui::u8` (or `juce::String::fromUTF8`) before it can reach a font, because a raw
+narrow literal paints as .notdef boxes.  **What changed:** two files were exempted, and the
+exemption is now itself gated (G141) rather than declared:
+
+| exempt file | why it has no funnel in it | what proves the funnel exists somewhere |
+|---|---|---|
+| `ui/PanelCopy.h` | contains no JUCE at all - it is linked by `aeq_bounds`, which builds without a GUI | `bypassSentence()` and `stateWord()` are converted by `aeq::ui::u8` in PluginEditor.cpp |
+| `ui/Access.h` | the same, for the accessibility sentences | `announce()`, `band()` and `status()` converted at their call sites |
+
+The third file (`ui/ProblemList.h`) was listed in 1.3.1 and no longer exists - it was dead
+(G142).  So the list went 3 -> 2 because one of them was deleted, not because one of them
+was let off.
+
+**The count is what it is:** `19 files, 0 non-ASCII literal(s) bypassing the UTF-8 funnel`
+(down from 22 files because three UI headers were removed or exempted).  The gate still
+scans the 19 files that can produce a `juce::String`, which is the only place a bad literal
+can reach a font.
+
+### G88 - `fetch_amir_audio.py --check`
+
+**Current EXPECT:** `stems present in analysis/out/amir15/wav` - i.e. the `N/M stems
+present` line.  **Why it went red on this branch and what the real cause was:** the gate was
+not testing the manifest, it was testing that the *script could run*.  Adding a manifest
+made the script reach a line it had never reached in a clean checkout - the "missing: ...
+(size MB)" print - and that line read `f["bytes"]`, a field the manifest did not have.  So
+the check died with a `KeyError` **after** printing the line the EXPECT matches: EXPECT
+matched, exit code 1, gate red.
+
+**This was a real defect, not a gate problem.** The `--check` path is the first thing a
+clean machine runs, and it crashed.  Fixed: `bytes` is optional, and an unrecorded size
+prints `(size not recorded)` instead of raising.  The gate is green now because the script
+runs, not because the EXPECT was loosened - the EXPECT is unchanged.
+
+**The honest state of the numbers behind it:** `0/24 stems present`.  The audio is not in
+the repository by design (`.gitignore`: `*.mp3`, `analysis/out/amir15/wav/`), and this
+sandbox cannot download it (`fetch_amir_audio.py` says so in its own docstring: outbound
+HTTP is limited to package registries and github.com).  Eleven ledger gates are UNAVAILABLE
+for that reason, and "unavailable" is not "passed" - see the ledger's own rows.

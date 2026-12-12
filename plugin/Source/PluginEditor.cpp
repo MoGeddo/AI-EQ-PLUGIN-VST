@@ -2500,6 +2500,20 @@ std::unique_ptr<juce::AccessibilityHandler> AeqAudioProcessorEditor::createAcces
     const auto f = factsForAccessibility();
     const auto dry = aeq::copy::bypassSentence (f);
     setTitle (aeq::ui::u8 (aeq::a11y::status ("GEDDO AEQ", "").name.c_str()));
+
+    // The bands a reader is told about: each chip's name and value, funnelled through the
+    // same conversion as everything else.  Built from the committed band list so the words
+    // and the picture cannot disagree about which band is which.
+    {
+        std::string spoken;
+        const auto bands = proc_.core().state().corrective;
+        for (size_t i = 0; i < bands.size() && i < 12; ++i) {
+            if (! spoken.empty()) spoken += " · ";
+            spoken += aeq::a11y::band (int (i), bands[i].f0, bands[i].gainDb,
+                                       i < trims_.size() ? trims_[i] : 0.0).value;
+        }
+        if (! spoken.empty()) setHelpText (aeq::ui::u8 (spoken.c_str()));
+    }
     setDescription (aeq::ui::u8 (aeq::copy::stateWord (f).c_str())
                     + (dry.empty() ? juce::String()
                                    : juce::String (" \xe2\x80\x94 ") + aeq::ui::u8 (dry.c_str())));

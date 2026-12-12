@@ -27,7 +27,8 @@
 // be able to see and it must never look like a decision.
 //
 // Type: Cairo (embedded), four sizes, two weights, tabular numbers for anything
-// that updates (MotionSpec.h owns the motion; this file owns the colour).
+// that updates.  (MotionSpec.h used to own the motion; it was a 125-line specification
+// that nothing included - see G142 in GATES.md - so it is gone rather than described.)
 // ---------------------------------------------------------------------------
 namespace aeq::ui {
 
