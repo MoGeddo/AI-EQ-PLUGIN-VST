@@ -37,7 +37,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "analysis" / "out" / "amir15"
 MEASURED = OUT / "amir_measured.json"
 PIPELINE = OUT / "amir15.json"
-HEADER = ROOT / "plugin" / "Source" / "model" / "AmirTarget.h"
+HEADER = ROOT / "plugin" / "Source" / "model" / "StudioReference.h"
 
 
 def source_for(which: str) -> tuple[str, list[float], list[float], list[float], float]:
@@ -50,7 +50,16 @@ def source_for(which: str) -> tuple[str, list[float], list[float], list[float], 
         c = json.loads(PIPELINE.read_text(encoding="utf-8"))["amir_consensus"]
         return ("pipeline", [float(v) for v in c["bands_hz"]], [float(v) for v in c["mean_db"]],
                 [float(v) for v in c["sd_db"]], float(c["loo_max_shift_db"]))
-    raise SystemExit(f"no data for source {which!r}")
+    # Reachable on any clean clone: both inputs live in analysis/out/, which is gitignored
+    # because it is derived from copyrighted stems.  The old line was
+    # `raise SystemExit(f"no data for source {which!r}")`, which is a sentence only if you
+    # already know what `which` refers to - and it led the ledger to carry
+    # "EVIDENCE: VERIFIED" for a gate no clean checkout can run.
+    raise SystemExit(
+        f"data not present: source {which!r} is not in this checkout.\n"
+        f"  looked for {MEASURED.relative_to(ROOT) if which == 'measured' else PIPELINE.relative_to(ROOT)}\n"
+        f"  analysis/out/ is gitignored: it is derived from copyrighted stems and is never committed.\n"
+        f"  this is not a failure of the plugin - it is a checkout without the measurement.")
 
 
 def default_source() -> str:
@@ -96,12 +105,12 @@ def build(which: str) -> str:
 
 namespace aeq {{
 
-struct AmirTarget {{
+struct StudioReference {{
     static constexpr int kPoints = {n};
     // Are these numbers and the engine's own measurement the same instrument?  When they
     // are, the solver must not smooth the take to match a table that was never smoothed.
     static constexpr bool sameInstrument = {str(instrument == "measured").lower()};
-    static constexpr const char* name = "{'AMIR 15' if instrument == 'measured' else 'AMIR 15 (pipeline)'}";
+    static constexpr const char* name = "{'STUDIO REFERENCE' if instrument == 'measured' else 'STUDIO REFERENCE (pipeline)'}";
 
     static const std::array<float, kPoints>& hz() {{
         static const std::array<float, kPoints> v {{
@@ -176,7 +185,7 @@ def main() -> int:
         return 0
 
     if have != want:
-        print("AmirTarget.h does not match the analysis it claims to come from")
+        print("StudioReference.h does not match the analysis it claims to come from")
         print("  the table was hand-edited, or the analysis changed and the DSP did not")
         print("  run: .venv/bin/python analysis/scripts/emit_amir_target.py --write")
         return 1
@@ -184,7 +193,7 @@ def main() -> int:
     instrument, hz, db, sd, loo = source_for(which)
     i1k = min(range(len(hz)), key=lambda i: abs(hz[i] - 1000.0))
     i250 = min(range(len(hz)), key=lambda i: abs(hz[i] - 250.0))
-    print(f"amir target in sync: {len(hz)} bands from {instrument}, LOO {loo:.2f} dB, "
+    print(f"reference target in sync: {len(hz)} bands from {instrument}, LOO {loo:.2f} dB, "
           f"1 kHz re 250 Hz {db[i1k] - db[i250]:+.2f} dB")
     return 0
 

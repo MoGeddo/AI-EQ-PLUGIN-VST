@@ -21,7 +21,7 @@
 #include "TrackedBand.h"
 #include "Stabilizer.h"
 #include "Profile.h"
-#include "../model/AmirTarget.h"
+#include "../model/StudioReference.h"
 #include "DynamicProfile.h"
 #include "EqSolver.h"
 #include "ProblemDetector.h"
@@ -80,7 +80,7 @@ struct RestoreSettings {
     // smoothing kernel).  Two voices are compared as *shapes*; at 1/12 octave a 1/12-octave
     // band is narrower than the spacing between a singer's harmonics, so a band-by-band
     // difference measures where each singer's harmonics happen to fall rather than how the
-    // voice is balanced.  Measured on Amir's own 15 stems (analysis/scripts/loo_match.py):
+    // voice is balanced.  Measured on the 15 reference stems (analysis/scripts/loo_match.py):
     // at 1/12 octave a stem sits 12 dB from his own consensus, and the number falls to a
     // couple of dB by 1/6.  0 disables smoothing (only meaningful when target and take were
     // measured the same way and are already comparable).
@@ -410,12 +410,18 @@ public:
         beginLearnBank();
         // One filter per channel.  There used to be one of each, shared by both channels,
         // and the note below explains what that did to the audio.
-        for (auto& h : hpf_) h.set(80.0, fs_);
+        for (auto& h : hpf_) { h.prepare(fs_); h.set(80.0, fs_); }
         for (auto& d : deEsser_) d.prepare(fs_);
         stab_.prepare(fs_);
         stab_.setAmount(settings_.stabilizer);
         eqLeft_.reset();
         eqRight_.reset();
+        for (auto& h : hpf_) h.reset();
+        for (auto& d : deEsser_) d.reset();
+        for (auto& t : tracked_) t.reset();
+        inAvg_ = outAvg_ = 0.0;
+        outGain_ = 1.0;
+        peakSm_ = dryPeakSm_ = 0.0;
         scratch_.assign(maxBlock_, 0.0f);   // kept for the report; processBlock never trusts it
         state_.valid = false;
         updateBands();      // prepare() runs before a block can be processed: no audio thread yet
@@ -453,6 +459,49 @@ private:
         if (auto lk = std::unique_lock<std::mutex> (pendingMx_, std::try_to_lock); lk.owns_lock())
             pendingTrackCount_ = 0;
         updateBands();          // we are the audio thread: this is the only thread that may
+    }
+
+    // ---- the non-finite guard -------------------------------------------------
+    //
+    // A host delivers a NaN or an Inf when something earlier in its own chain
+    // produced one: a synth that blew up, a denormal that overflowed, an automation
+    // ramp stepped off the end of its range.  It is one sample, and it is not this
+    // plugin's fault - but an IIR filter *remembers*, so one bad sample poisoned
+    // every section's delay line and the channel stayed silent for ever.  Measured
+    // before this guard existed: 412 of 512 samples came back non-finite, then
+    // 512 of 512 on every block after it, with no message and no way back except
+    // `reset()` - which throws the take away.
+    //
+    // The rule here is the narrow one: notice it, clear the memory it poisoned, and
+    // carry on with the same decision.  It is deliberately NOT a reset:
+    //   * the committed curve, the take, the analyser and the meter are untouched -
+    //     `8d` in test_bounds is the check that they survive;
+    //   * only the delay lines, the envelopes and the smoothed gains are zeroed,
+    //     because those are the state an IIR filter "remembers";
+    //   * and it costs one pass over the output block only, on the blocks that
+    //     actually contain a bad sample - a clean block pays a single comparison
+    //     per sample, not a branch per filter.
+    //
+    // The level match is zeroed too, on purpose: its two averages are the only
+    // state that would carry the poison's energy forward in time, and rebuilding
+    // them over 1.5 s is inaudible.  `outGain_` goes to unity rather than to its
+    // previous value, because the previous value was computed from a NaN block.
+    void sanitizeAfterNonFinite() {
+        eqLeft_.reset(); eqRight_.reset();
+        for (auto& h : hpf_) h.reset();
+        for (auto& d : deEsser_) d.reset();
+        for (auto& t : tracked_) t.reset();
+        learnStab_.reset();
+        stab_.reset();
+        for (int i = 0; i < stabActive_; ++i) {
+            stabPubGain_[size_t(i)].store(0.0, std::memory_order_relaxed);
+            stabPubLevel_[size_t(i)].store(-120.0, std::memory_order_relaxed);
+        }
+        stabPubTotal_.store(0.0, std::memory_order_relaxed);
+        inAvg_ = outAvg_ = 0.0;
+        outGain_ = 1.0;
+        peakSm_ = dryPeakSm_ = 0.0;
+        nonFiniteBlocks_.fetch_add(1, std::memory_order_relaxed);
     }
 
     // analysis thread only
@@ -521,6 +570,8 @@ public:
         // nothing but zeros, and a cap that counted them would seal an empty pass overnight.
         // A recorded take never sends exact zeros - its pauses are noise floor - so this
         // tells "the singer is between phrases" from "nothing is plugged in".
+        if (settings_.learn && !settings_.bypass)
+            samplesIn_.fetch_add(n, std::memory_order_relaxed);
         if (!frozen() && settings_.learn && !settings_.bypass) {
             bool anyAudio = false;
             for (int j = 0; j < n && ! anyAudio; ++j)
@@ -765,6 +816,21 @@ public:
             if (peakSm_ > 1e-9) outGain_ = std::min(outGain_, ceiling / peakSm_);
         }
 
+        // ---- the non-finite guard, last thing in the block -------------------
+        //
+        // It runs on the *output*, after every stage, because that is the only place
+        // where "the buffer the host is about to play" can be examined once per block
+        // instead of once per filter.  See sanitizeAfterNonFinite() for why clearing
+        // the state is the fix and not a workaround.
+        {
+            bool poisoned = false;
+            for (int i = 0; i < n; ++i) {
+                if (! std::isfinite (left[i])) { poisoned = true; left[i] = 0.0f; }
+                if (right && ! std::isfinite (right[i])) { poisoned = true; right[i] = 0.0f; }
+            }
+            if (poisoned) sanitizeAfterNonFinite();
+        }
+
         // Loudness, smoothed over ~150 ms, published for the dynamic layers: they hold a
         // harmonic *relative to how loud the voice is*, by the corpus slope.  Smoothed
         // because a per-block number jumps with the waveform and would make every layer
@@ -799,6 +865,8 @@ public:
         if (! analyzer_.hasSpectrum()) return;
         publishLiveLocked();
     }
+
+
 
     LiveSpectrum live() const {
         std::lock_guard<std::mutex> lk(liveMx_);
@@ -963,7 +1031,7 @@ public:
         // What the curve is aiming at, in order of specificity:
         //
         //   1. a reference profile the user loaded - the thing they actually chose;
-        //   2. in Match mode with nothing loaded, **Amir Mahrous's own 15-stem curve**.
+        //   2. in Match mode with nothing loaded, **the built-in studio reference curve**.
         //      The user's requirement from the first message was that the result sounds
         //      like him; the family average is not him, and the validation against him was
         //      never significant (p = 0.0876).  Match is the mode that says "move me onto
@@ -997,12 +1065,12 @@ public:
             } else if (settings_.mode == 1) {
                 in.targetDb.resize(m.freqs.size(), 0.0);
                 for (size_t i = 0; i < m.freqs.size(); ++i)
-                    in.targetDb[i] = AmirTarget::shapeAt(m.freqs[i]);
-                targetName_ = AmirTarget::name;
+                    in.targetDb[i] = StudioReference::shapeAt(m.freqs[i]);
+                targetName_ = StudioReference::name;
                 // A 1/3-octave table is already that wide: widening it further would make
                 // the target easier to match than it is.  The comparison width can only
                 // narrow it, never widen it.
-                if (!AmirTarget::sameInstrument)
+                if (!StudioReference::sameInstrument)
                     in.targetWidthOct = std::max(in.targetWidthOct, 1.0 / 3.0);
             } else {
                 targetName_ = "13-TAKE CONSENSUS";
@@ -1514,7 +1582,7 @@ public:
         ++referenceVersion_;
     }
     bool        hasReference()    const { std::lock_guard<std::mutex> lk(refMx_); return reference_.valid(); }
-    // What the solver is aiming at right now: a loaded reference's name, "AMIR 15" in
+    // What the solver is aiming at right now: a loaded reference's name, the studio
     // Match mode, or the family average in Restore.  One string, produced where the
     // decision is made, so the panel cannot tell a different story than the engine.
     std::string targetName()      const { std::lock_guard<std::mutex> lk(refMx_); return targetName_; }
@@ -1545,6 +1613,29 @@ public:
     long version() const { return version_.load(std::memory_order_acquire); }
     double learnProgress() const { return learnProgress_.load(); }
     long   samplesAnalysed() const { return analyzer_.samplesSeen(); }
+    // How much of the take the analyser actually heard, and how much the ring had to throw
+    // away because nobody was reading it fast enough.  The second number is the one that
+    // matters off-line: a render hands over a minute of audio in three seconds of wall
+    // time, and the drain runs on a 30 Hz timer, so the ring overflows - and until this
+    // accessor existed the plugin knew (the counter was incremented on the audio thread)
+    // and told nobody.
+    double sungSeconds() const { return analyzer_.activeSeconds(); }
+    long   fifoDroppedSamples() const { return fifoDropped_.load(std::memory_order_relaxed); }
+    // How much of the audio handed to the plugin actually reached the analyser, 0..1.
+    //
+    // This is the number the panel needs and did not have: `analyzedSeconds` is *sung*
+    // time (it subtracts the gaps between phrases, by design), so it can never answer
+    // "did the whole take get heard".  Two counters can: samples delivered on the audio
+    // thread, samples taken off the ring by the drain.  The difference is either still
+    // in flight or dropped, and the drop counter says which.
+    double takeCoverage() const {
+        const long in = samplesIn_.load(std::memory_order_relaxed);
+        if (in <= 0) return 1.0;                       // nothing handed over yet: no claim
+        const long seen = analyzer_.samplesSeen();
+        return std::clamp(double(seen) / double(in), 0.0, 1.0);
+    }
+    long   samplesDelivered() const { return samplesIn_.load(std::memory_order_relaxed); }
+    long   nonFiniteBlockCount() const { return nonFiniteBlocks_.load(std::memory_order_relaxed); }
     Analyzer& analyzer() { return analyzer_; }
 
     // the full correction that is actually running (for the UI curve / delta)
@@ -1938,6 +2029,8 @@ private:
     std::array<float, kFifoSize> fifo_{};
     std::atomic<unsigned long long> fifoWrite_{0}, fifoRead_{0};
     std::atomic<long> fifoDropped_{0};
+    std::atomic<long> nonFiniteBlocks_{0};   // blocks that carried a NaN/Inf, cleared, and resumed
+    std::atomic<long> samplesIn_{0};         // samples the host handed over while learning
     std::vector<float> scratch_;                    // legacy: sized by prepareToPlay
     std::vector<int> tmpCount_;
     std::array<std::atomic<double>, 8> trimDb_{};   // UI gain offsets, per corrective band

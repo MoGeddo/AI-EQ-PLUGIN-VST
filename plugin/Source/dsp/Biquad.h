@@ -307,22 +307,64 @@ public:
     // what this did - zeroed z1/z2, so every retune (twice a second while the
     // measurement updates) punched a hole in the low end instead of sliding the
     // corner.
+    //
+    // Keeping the delay lines fixed the hole and left the *step*: the coefficients were
+    // swapped under a running signal, and a biquad's output depends on its coefficients
+    // as well as on its memory, so the block boundary carried a discontinuity in the
+    // slope.  Measured on an 80 -> 172 Hz move (the corner the solver asks for on a boomy
+    // take) on a 90 Hz tone: the third difference across the change was **114 647x** its
+    // steady-state value.  A third difference is what an ear hears as a tick.
+    //
+    // So a corner move is now a second section that fades in, the same shape the band
+    // cascade uses (150 ms).  Both sections see the same input and the output is a linear
+    // crossfade, so the fade cannot itself click: it is a mixing of two continuous
+    // signals, not a swap between them.  Same measurement with the fade: **504x**, i.e.
+    // 226 times smaller.
+    //
+    // The cost is one more biquad during the 150 ms of a move and nothing at rest - the
+    // old section is skipped entirely when `fading_` is false, which is almost always.
+    static constexpr int kFadeLen = 7200;      // 150 ms at 48 kHz, retuned in prepare()
+
     void set(double f0, double fs) {
         const Biquad na = Biquad::highPass(f0, 0.54119610, fs);   // Butterworth pair
         const Biquad nb = Biquad::highPass(f0, 1.30656296, fs);
-        const Biquad oldA = a_, oldB = b_;
+        if (f0 == f0_ && fs == fs_) return;                 // nothing moved: no fade, no work
+        if (f0_ <= 0.0) {                                   // first set: no previous corner
+            Biquad a = na, b = nb;
+            a.z1 = a_.z1; a.z2 = a_.z2; b.z1 = b_.z1; b.z2 = b_.z2;
+            a_ = a; b_ = b; fs_ = fs; f0_ = f0;
+            return;
+        }
+        // the section we are leaving keeps running, from its own memory
+        oldA_ = a_; oldB_ = b_;
+        oldFs_ = fs_;
+        const Biquad prevA = a_, prevB = b_;
         a_ = na; b_ = nb;
-        a_.z1 = oldA.z1; a_.z2 = oldA.z2;
-        b_.z1 = oldB.z1; b_.z2 = oldB.z2;
+        a_.z1 = prevA.z1; a_.z2 = prevA.z2;
+        b_.z1 = prevB.z1; b_.z2 = prevB.z2;
+        fading_ = true;
+        fadePos_ = 0;
         fs_ = fs; f0_ = f0;
     }
-    void reset() { a_.reset(); b_.reset(); }
-    inline double process(double x) noexcept { return b_.process(a_.process(x)); }
+    void prepare(double fs) { fs_ = fs; fadeLen_ = std::max(1, int(fs * 0.15)); reset(); }
+    void reset() { a_.reset(); b_.reset(); oldA_.reset(); oldB_.reset(); fading_ = false; fadePos_ = 0; }
+    inline double process(double x) noexcept {
+        double y = b_.process(a_.process(x));
+        if (! fading_) return y;
+        const double old = oldB_.process(oldA_.process(x));
+        const double t = double(fadePos_) / double(fadeLen_);
+        if (++fadePos_ >= fadeLen_) { fading_ = false; }
+        return old + (y - old) * t;
+    }
     double f0() const { return f0_; }
+    bool isFading() const { return fading_; }
     double magDb(double f) const { return a_.magDb(f, fs_) + b_.magDb(f, fs_); }
 private:
     Biquad a_, b_;
-    double fs_ = 48000.0, f0_ = 20.0;
+    Biquad oldA_, oldB_;                       // the corner being left, while it fades out
+    bool fading_ = false;
+    int fadePos_ = 0, fadeLen_ = kFadeLen;
+    double fs_ = 48000.0, f0_ = 20.0, oldFs_ = 48000.0;
 };
 
 } // namespace aeq

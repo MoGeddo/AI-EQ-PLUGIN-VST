@@ -7,7 +7,7 @@ report success even if it were wrong in the same way twice.  This script closes 
 the only way it can be closed offline - it renders a take through the plugin, then measures
 the *output file* with a different instrument (a plain radix-2 FFT, 1/3-octave sums, its own
 gate, written here) and compares that to the curve the plugin was aiming at, parsed out of
-`plugin/Source/model/AmirTarget.h`.
+`plugin/Source/model/StudioReference.h`.
 
     python3 analysis/scripts/verify_match_render.py          # prints RENDER MATCH OK
 
@@ -31,7 +31,7 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CLI = os.path.join(ROOT, "build", "aeq_cli")
-HEADER = os.path.join(ROOT, "plugin", "Source", "model", "AmirTarget.h")
+HEADER = os.path.join(ROOT, "plugin", "Source", "model", "StudioReference.h")
 SR = 48000
 NFFT = 4096
 
@@ -212,7 +212,7 @@ def amir_shape(freqs: list[float]) -> list[float]:
     block = re.search(r"db\(\) \{.*?\{\s*(.*?)\s*\};", text, re.S).group(1)
     db = [float(v) for v in re.findall(r"(-?[\d.]+)f", block)]
     if len(hz) != len(db) or len(hz) < 8:
-        raise SystemExit("AmirTarget.h did not parse into two equal tables")
+        raise SystemExit("StudioReference.h did not parse into two equal tables")
 
     def interp(f: float) -> float:
         if f <= hz[0]:
@@ -289,7 +289,7 @@ def main() -> int:
     d_in = distance_db(c_in, in_shape, target, occupied)
     d_out = distance_db(c_out, out_shape, target, occupied)
 
-    print(f"  target            : {name} (from AmirTarget.h)")
+    print(f"  target            : {name} (from StudioReference.h)")
     print(f"  plugin's own meter: {own_before:.2f} -> {own_after:.2f} dB ({own_closer}% closer)")
     print(f"  rendered file     : {d_in:.2f} -> {d_out:.2f} dB from the target, "
           f"measured by a different analyser")

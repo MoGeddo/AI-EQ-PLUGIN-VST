@@ -328,7 +328,7 @@ public:
         // and flagged the target material itself 6 times out of 15.
         // Only the regions whose bar is *measured* live here.  `harsh` (2-4.2 kHz) and
         // `nasal` (850-1300 Hz) used to sit in this table with a typed 2.2 / 2.5 dB, and
-        // on his 15 dry stems the harsh one fired on a released Samira Said mix: the 2-4k
+        // on the 15 dry stems the harsh one fired on a released commercial mix: the 2-4k
         // balance of his own material spans 8 dB, and a +8 dB bell - an obviously harsh
         // voice - only reaches the same place from the other end.  The two are still
         // measured and printed (the report's `EXCESS` lines and `STAT harshslope` /

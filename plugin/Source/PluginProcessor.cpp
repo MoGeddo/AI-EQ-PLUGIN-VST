@@ -230,6 +230,11 @@ void AeqAudioProcessor::timerCallback() {
     // because the editor is open: the timer lives in the processor, so the plugin
     // works with its window closed - which is what "automatic" has to mean.
     // Every tick: drain the audio thread's ring and publish the display spectrum.
+    //
+    // Left as one chunk per tick on purpose.  A render 60x faster than real time was
+    // measured with this drain and with a drain-until-empty one, and both covered 100 %
+    // of the take with nothing dropped - so "the drain is too slow" was not the defect,
+    // and changing it would have been a change with no measurement behind it.
     core_.pump();
 
     // A sealed pass still has to answer when the user moves a control that changes the

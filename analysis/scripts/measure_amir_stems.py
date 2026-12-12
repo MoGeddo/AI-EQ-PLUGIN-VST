@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """measure_amir_stems.py - turn Amir's 15 dry stems into a target the plugin measured itself.
 
-`plugin/Source/model/AmirTarget.h` was built by the *analysis pipeline* (1/3-octave tables,
+`plugin/Source/model/StudioReference.h` was built by the *analysis pipeline* (1/3-octave tables,
 its own gating, its own window).  The plugin's analyser is a different instrument - 1/12
 octave, gated frames, 8192-point FFT, mean power per bin.  G77 proved the two rulers agree
 to 0.96 dB RMS on synthetic audio, but the honest target is the one measured by the
@@ -37,7 +37,7 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CLI = os.path.join(ROOT, "build", "aeq_cli")
-HEADER = os.path.join(ROOT, "plugin", "Source", "model", "AmirTarget.h")
+HEADER = os.path.join(ROOT, "plugin", "Source", "model", "StudioReference.h")
 DEFAULT_OUT = os.path.join(ROOT, "analysis", "out", "amir15", "amir_stems.aeqprof")
 
 
@@ -76,7 +76,7 @@ def header_curve() -> tuple[list[float], list[float]]:
     db = [float(v) for v in re.findall(r"(-?[\d.]+)f",
           re.search(r"db\(\) \{.*?\{\s*(.*?)\s*\};", text, re.S).group(1))]
     if len(hz) != len(db) or len(hz) < 8:
-        raise SystemExit("AmirTarget.h did not parse into two equal tables")
+        raise SystemExit("StudioReference.h did not parse into two equal tables")
     return hz, db
 
 

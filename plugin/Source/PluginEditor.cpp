@@ -1098,7 +1098,7 @@ void AeqAudioProcessorEditor::drawHeader (Graphics& g, Rectangle<int> hd) {
         g.fillEllipse (pillR.getX() + 11.0f * sy, pillR.getCentreY() - 2.5f * sy,
                        5.0f * sy, 5.0f * sy);
         // The name, or the invitation.  Truncated with the file's own tail, never a
-        // shortened word - "AMIR 15 STA..." says which file, "AMIR..." does not.
+        // shortened word - "STUDIO REFERENCE STA..." says which file, "STUDIO..." does not.
         String label = have ? name.toUpperCase() : String ("REFERENCE");
         const float fit = pillR.getWidth() - 30.0f * sy;
         while (label.length() > 4 && aeq::ui::measure (label, kMicro * sy) > fit)
@@ -1281,10 +1281,10 @@ void AeqAudioProcessorEditor::drawTake (Graphics& g, Rectangle<int>) {
     const auto st = proc_.core().state();
     // The separators are UTF-8 bytes spelled out (kMidDot), not a character in the
     // source file: a literal "·" is at the mercy of the build's source encoding, and the
-    // shipped 1.2.26 window reads "AMIR 15 + 13-TAKE CONSENSUS Â· AUTO GAIN" because of it.
+    // shipped 1.2.26 window read the target name followed by "13-TAKE CONSENSUS" because of it.
     const String dot = String::fromUTF8 (kMidDot);
     // What the curve is aiming at, named by the thing that decided it - not formatted
-    // here from three guesses.  Match aims at Amir's own curve unless a reference is
+    // here from three guesses.  Match aims at the built-in studio reference unless one is
     // loaded; Restore keeps the family average.  A panel that claims "13-take consensus"
     // while the engine chases a record is lying about its target, and this line is the
     // one place the user can catch it doing that.

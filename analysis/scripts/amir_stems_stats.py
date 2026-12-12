@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """amir_stems_stats.py - measure each of Amir's 15 dry stems with the plugin's own analyser.
 
-`AmirTarget.h` was generated from the analysis pipeline (1/3-octave tables).  Once the stems
+`StudioReference.h` was generated from the analysis pipeline (1/3-octave tables).  Once the stems
 are on the machine, the honest thing is to measure them with the *same instrument* that will
 later run inside the plugin, so the target and the take are compared on one ruler (G72's
 rule, applied to the target itself).
@@ -12,7 +12,7 @@ This script produces, from a folder of stems:
     analysis/out/amir15/amir_stems.aeqprof       their power-domain blend (this is the target)
     analysis/out/amir15/amir_measured.json       mean, per-band spread, leave-one-out shift
 
-The spread is what the plugin uses as its natural dead zone (`AmirTarget::sd`): the amount
+The spread is what the plugin uses as its natural dead zone (`StudioReference::sd`): the amount
 by which *his own* mixes differ from each other in each band.  Anything inside it is his
 range, not a fault.
 

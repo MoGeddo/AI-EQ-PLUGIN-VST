@@ -57,7 +57,7 @@ A measurement-driven study of a 13-song vocal corpus, and the VST3 built on it.
 | `docs/27_SCAN_AR.md` | **الإسكان المرئي**: أربع جُمل على اللوحة بتجاوب «عملت إسكان؟» و«أوتوماتيك ودايناميك ولا ستاتيك؟» — والكيرف المجمَّد مقابل الطبقة المتحركة بالأرقام |
 | `docs/20_CORPUS_STRUCTURE_AR.md` | **بنية الكوربس**: إيه اللي بيتكرر فعلًا في الـ15 أصل، وليه المتوسط مش هو الإجابة |
 | `docs/14_HARMONIC_ENVELOPE_AR.md` | **المظروف الهرموني**: الشرح + القياس على الـ15 + **القرار بقى بيستخدمه** (هدف وسماحية في نفس الإحداثيات، صفر إنذار كاذب، وحدود الطريقة) |
-| `GATES.md` | بوابات القبول المكتوبة قبل الكود (**113 بوابة**، لكل واحدة `CHECK`/`EXPECT`/`EVIDENCE`) — طريقة العمل: تعريف النجاح الأول. العدد بيتحسب من الملف، مش من الذاكرة: `python3 scripts/gate_check.py` |
+| `GATES.md` | بوابات القبول المكتوبة قبل الكود (**114 بوابة معدودة + 5 مفتوحة `[~]` = 119 إجمالي**، لكل واحدة `CHECK`/`EXPECT`/`EVIDENCE`) — طريقة العمل: تعريف النجاح الأول. العدد بيتحسب من الملف، مش من الذاكرة: `python3 scripts/gate_check.py` |
 | `plugin/` | كود البلجِن: نواة DSP + VST3 (JUCE) + CLI + **37 تأكيد قبول** في `test_core` و**48** في `test_commit` — الأرقام من تشغيلهم: `./build/aeq_tests` و`./build/aeq_commit` |
 | `analysis/aeq/` | محرك القياس (Python): STFT، LTAS، VAD، YIN، لاودنس، ريفيرب، حل EQ |
 | `analysis/scripts/` | `env_target.py` (هدف المظروف من البرنامج نفسه)، `calibrate_env.py` (الحدود)، `audit_decisions.py` (صفر إنذار كاذب)، `bench_faults.py` (حقن عطل والتأكد إنه بيتكشف) |
@@ -155,8 +155,8 @@ sh scripts/build_linux_tests.sh
 
 # 1) مجلد ستيمات -> بروفايل واحد بمحلل البلجن نفسه (wav مباشرة، mp3/flac بفك ترميز داخلي)
 .venv/bin/pip install miniaudio          # مرة واحدة
-python3 analysis/scripts/measure_amir_stems.py "<مجلد الستيمات>" --name "AMIR 15"
-#    -> analysis/out/amir15/amir_stems.aeqprof  + فرق المنحنى عن جدول AmirTarget.h
+python3 analysis/scripts/measure_amir_stems.py "<مجلد الستيمات>" --name "STUDIO REFERENCE"
+#    -> analysis/out/amir15/amir_stems.aeqprof  + فرق المنحنى عن جدول StudioReference.h
 
 # 2) إثبات إن التصحيح بيعيش بعد مسار الصوت، بمحلل مستقل
 python3 analysis/scripts/verify_match_render.py     # 6.20 -> 1.83 dB (70% أقرب)
@@ -167,7 +167,7 @@ python3 analysis/scripts/gate_reference_roundtrip.py # نفس المرجع = ن�
 في البلجن: بيل `REFERENCE` في الهيدر بيفتح `.aeqprof`، والاسم بيظهر عليه، وكليك
 يمين بيرجّع الهدف الافتراضي. المرجع بيتحفظ مع المشروع ويرجع معاه.
 
-بوابات القبول. الرقم واحد ومكتوب مرة واحدة: `GATES.md` فيه **113 بوابة**،
+بوابات القبول. الرقم واحد ومكتوب مرة واحدة: `GATES.md` فيه **114 بوابة معدودة + 5 مفتوحة `[~]` = 119 إجمالي**،
 و`python3 scripts/gate_check.py` بيقول كام منها بيشتغل على الجهاز ده وكام محتاج
 بيئة مش موجودة — بدل ما كل ملف يقول رقم مختلف:
 

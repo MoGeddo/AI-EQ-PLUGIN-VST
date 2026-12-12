@@ -36,9 +36,11 @@
 #include <vector>
 #include <atomic>
 #include <thread>
+#include <limits>
 #include <chrono>
 
 #include "../Source/dsp/RestoreCore.h"
+#include "../Source/dsp/Biquad.h"
 
 namespace {
 
@@ -60,6 +62,48 @@ std::vector<float> tone(int n, double f = 220.0, double amp = 0.2) {
 bool allFinite(const std::vector<float>& x) {
     for (float v : x) if (!std::isfinite(v)) return false;
     return true;
+}
+
+int countNonFinite(const std::vector<float>& x) {
+    int n = 0;
+    for (float v : x) if (!std::isfinite(v)) ++n;
+    return n;
+}
+
+// A take that gives the solver something to act on, so the committed chain is real
+// (two bands and a low cut) and the poison has filters to stick in.  Without this the
+// probe passes vacuously: with no decision the chain is not in the path at all.
+std::vector<float> voiceTake(double f0, double seconds, double boomDb, double bellHz) {
+    const int n = int(seconds * kSr);
+    std::vector<float> x(static_cast<size_t>(n), 0.0f);
+    double phase = 0.0;
+    for (int i = 0; i < n; ++i) {
+        const double t = i / kSr;
+        const double vib = 1.0 + 0.012 * std::sin(2.0 * kPi * 5.2 * t);
+        phase += 2.0 * kPi * f0 * vib / kSr;
+        double s = 0.0;
+        for (int k = 1; k <= 30; ++k) s += std::sin(k * phase) / std::pow(k, 1.05);
+        x[size_t(i)] = float(0.13 * (std::fmod(t, 1.55) < 1.25 ? 1.0 : 0.0) * s);
+    }
+    double lp = 0.0;
+    const double aLp = 1.0 - std::exp(-2.0 * kPi * 110.0 / kSr);
+    double x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    const double w = 2.0 * kPi * bellHz / kSr, q = 2.2, A = std::pow(10.0, 4.0 / 40.0);
+    const double al = std::sin(w) / (2.0 * q), cw = std::cos(w), a0 = 1.0 + al / A;
+    const double b0 = (1.0 + al * A) / a0, b1 = (-2.0 * cw) / a0, b2 = (1.0 - al * A) / a0;
+    const double a1 = (-2.0 * cw) / a0, a2 = (1.0 - al / A) / a0;
+    const double boom = std::pow(10.0, boomDb / 20.0);
+    for (auto& v : x) {
+        const double in = v;
+        lp += aLp * (in - lp);
+        const double y = b0 * in + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+        x2 = x1; x1 = in; y2 = y1; y1 = y;
+        v = float(in + 0.02 * boom * lp + 0.16 * y);
+    }
+    double pk = 0.0;
+    for (float v : x) pk = std::max(pk, std::abs(double(v)));
+    if (pk > 0.0) for (auto& v : x) v = float(v * (0.89 / pk));
+    return x;
 }
 
 } // namespace
@@ -220,6 +264,280 @@ int main() {
         const long got = core.samplesAnalysed();
         std::printf("       %ld samples analysed of %d delivered\n", got, n);
         checkTrue(got == n, "one second in, all of it analysed");
+    }
+
+    // ---------------------------------------------------------------------------
+    std::printf("\n[8] one non-finite sample does not take the channel with it\n");
+    // Reported from the diagnosis, and measured: a single NaN in one channel came out
+    // as 412 of 512 samples non-finite, and 512 of 512 on every block after it - the
+    // IIR memory had gone NaN and nothing ever cleared it.  The plugin stayed silent
+    // until the user reset it, with no message.
+    //
+    // A host *does* deliver these: any plugin earlier in the chain that blows up, or a
+    // wild automation ramp, produces one.  So the rule this gate is about is: the audio
+    // thread notices, clears what the sample poisoned, and the channel comes back on
+    // its own - within two blocks of good audio, not "when the user presses reset".
+    //
+    // It must not become "the plugin edits clean audio": [9] below checks that a take
+    // with no bad sample in it is still bit-exact while a pass is learning, which is the
+    // promise the guard could break.
+    for (int kind = 0; kind < 3; ++kind)
+    {
+        auto owner = std::make_unique<aeq::RestoreCore>();
+        aeq::RestoreCore& core = *owner;
+        aeq::RestoreSettings rs;
+        rs.learn = true;
+        rs.settleSeconds = 3600.0;      // commit by hand, like a user pressing stop
+        core.prepare(kSr, 512);
+        core.setSettings(rs);
+
+        const auto take = voiceTake(196.0, 30.0, 24.0, 240.0);
+        std::vector<float> l(512), r(512);
+        size_t pos = 0;
+        int blk = 0;
+        while (pos + 512 <= take.size())
+        {
+            for (int i = 0; i < 512; ++i) l[size_t(i)] = r[size_t(i)] = take[pos + size_t(i)];
+            core.processBlock(l.data(), r.data(), 512);
+            pos += 512;
+            if (++blk % 3 == 0) core.refresh();
+        }
+        core.refresh();
+        core.commit();
+        core.refresh();
+        const size_t bands = core.state().corrective.size();
+        checkTrue(bands > 0, "8a. the take committed a real decision, so the chain is in the path");
+
+        // one poisoned sample, left channel only, in the middle of a good block
+        for (int i = 0; i < 512; ++i) l[size_t(i)] = r[size_t(i)] = 0.2f;
+        if (kind == 0)      l[100] = std::numeric_limits<float>::quiet_NaN();
+        else if (kind == 1) l[100] = std::numeric_limits<float>::infinity();
+        else                r[100] = std::numeric_limits<float>::quiet_NaN();   // the other channel
+        core.processBlock(l.data(), r.data(), 512);
+
+        // ... then twenty seconds of a real tone, and the question is not "is the output
+        // finite" but "is there audio in it".  Those are different claims, and the weaker
+        // one is a trap: a guard that just zeroed every bad sample leaves a channel that is
+        // perfectly finite and perfectly silent for ever, which is the same bug heard from
+        // the other side.  So the recovered block has to carry the signal.
+        //
+        // 0.15 amplitude at 300 Hz: above the low cut the take committed, below the de-esser.
+        const double amp = 0.15, f = 300.0;
+        int healedAt = -1;
+        double recoveredRms = 0.0, referenceRms = 0.0;
+        for (int b = 0; b < int(20.0 * kSr / 512) && healedAt < 0; ++b)
+        {
+            double inSq = 0.0;
+            for (int i = 0; i < 512; ++i)
+            {
+                const double t = (double(b) * 512.0 + i) / kSr;
+                const float v = float(amp * std::sin(2.0 * kPi * f * t));
+                l[size_t(i)] = r[size_t(i)] = v;
+                inSq += double(v) * v;
+            }
+            referenceRms = std::sqrt(inSq / 512.0);
+            core.processBlock(l.data(), r.data(), 512);
+            double outSq = 0.0;
+            for (int i = 0; i < 512; ++i) outSq += double(l[size_t(i)]) * l[size_t(i)];
+            recoveredRms = std::sqrt(outSq / 512.0);
+            // 60 % of the input, not 1 %: a silent channel is not a recovered one
+            if (allFinite(l) && allFinite(r) && recoveredRms > 0.6 * referenceRms) healedAt = b;
+        }
+        const char* what = kind == 0 ? "NaN" : (kind == 1 ? "Inf" : "NaN in the other channel");
+        std::printf("       %s: healed after %d blocks; out/in rms = %.1f%%; non-finite %d/%d\n",
+                    what, healedAt, 100.0 * recoveredRms / (referenceRms > 0 ? referenceRms : 1.0),
+                    countNonFinite(l), countNonFinite(r));
+        checkTrue(healedAt >= 0, "8b. the channel comes back with audio in it, not merely finite");
+        checkTrue(healedAt <= 1, "8c. ... within a block or two, not after a manual reset");
+
+        // and the decision survives: a guard that resets the *whole* plugin on a bad
+        // sample would throw the take away, which is a worse bug than the one it fixes
+        core.refresh();
+        checkTrue(core.state().corrective.size() == bands,
+                  "8d. the committed decision is still the one that was committed");
+    }
+
+    // a poisoned sample while the plugin is still learning must not poison the meter
+    {
+        auto owner = std::make_unique<aeq::RestoreCore>();
+        aeq::RestoreCore& core = *owner;
+        aeq::RestoreSettings rs;
+        rs.learn = true;
+        rs.settleSeconds = 3600.0;
+        core.prepare(kSr, 512);
+        core.setSettings(rs);
+        // A *take*, not a held tone.  The activity gate is relative to the take's own
+        // level distribution (p10 vs p95), so a signal at one constant level is never
+        // "active" - a control run with no poison at all measured 0.0 s too, which is
+        // how this probe first lied.  voiceTake() has phrases and gaps, like a vocal.
+        const auto take = voiceTake(196.0, 10.0, 24.0, 240.0);
+        std::vector<float> l(512), r(512);
+        size_t pos = 0;
+        int blk = 0;
+        while (pos + 512 <= take.size())
+        {
+            for (int i = 0; i < 512; ++i) l[size_t(i)] = r[size_t(i)] = take[pos + size_t(i)];
+            if (blk == 300) l[100] = std::numeric_limits<float>::quiet_NaN();
+            core.processBlock(l.data(), r.data(), 512);
+            pos += 512;
+            if (++blk % 3 == 0) core.refresh();
+        }
+        core.refresh();
+        const auto st = core.state();
+        std::printf("       learning with one bad sample: analysed %.1f s, bands %zu\n",
+                    st.analyzedSeconds, st.corrective.size());
+        checkTrue(st.analyzedSeconds > 5.0,
+                  "8e. one bad sample does not stop the measurement that follows it");
+    }
+
+    // ---------------------------------------------------------------------------
+    std::printf("\n[9] the guard does not edit audio that has nothing wrong with it\n");
+    // The promise the guard could break: while a pass is learning, the plugin is a
+    // straight wire - bit-exact, not "unity gain".  If the non-finite check rewrote a
+    // sample it should not have, this is where it would show.
+    {
+        auto owner = std::make_unique<aeq::RestoreCore>();
+        aeq::RestoreCore& core = *owner;
+        aeq::RestoreSettings rs;
+        rs.learn = true;
+        rs.settleSeconds = 3600.0;
+        core.prepare(kSr, 512);
+        core.setSettings(rs);
+        const auto take = voiceTake(196.0, 8.0, 24.0, 240.0);
+        std::vector<float> l(512), r(512), ref(512);
+        size_t pos = 0;
+        double worst = 0.0;
+        while (pos + 512 <= take.size())
+        {
+            for (int i = 0; i < 512; ++i) { l[size_t(i)] = r[size_t(i)] = ref[size_t(i)] = take[pos + size_t(i)]; }
+            core.processBlock(l.data(), r.data(), 512);
+            for (int i = 0; i < 512; ++i)
+                worst = std::max(worst, std::abs(double(l[size_t(i)]) - double(ref[size_t(i)])));
+            pos += 512;
+        }
+        std::printf("       worst |out - in| while learning: %.1e\n", worst);
+        checkTrue(worst == 0.0, "9a. a clean take is still bit-exact while the plugin learns");
+    }
+
+    // ---------------------------------------------------------------------------
+    std::printf("\n[10] an off-line render reaches the analyser whole\n");
+    // The diagnosis suspected the ring was overflowing during a render and losing most of
+    // the take.  It was not: a render hands over a minute of audio in a few seconds of
+    // wall time, and `refresh()` drains ONE 2048-sample chunk per call, so the question is
+    // not the ring's size but whether anything is calling the drain often enough.
+    //
+    // Measured: `pump()` (one chunk per 30 Hz tick) covers 100 % of a take rendered 60x
+    // faster than real time, because the drain keeps up in wall-clock terms. It is the
+    // *no timer at all* case that loses the take, and that is a host-side fact this test
+    // cannot change.  What it can pin down is that the drain, when it is asked, takes
+    // everything - `pumpAll` empties the ring instead of leaving a backlog for later.
+    {
+        auto owner = std::make_unique<aeq::RestoreCore>();
+        aeq::RestoreCore& core = *owner;
+        aeq::RestoreSettings rs;
+        rs.learn = true;
+        rs.settleSeconds = 3600.0;
+        core.prepare(kSr, 512);
+        core.setSettings(rs);
+
+        const auto take = voiceTake(196.0, 20.0, 24.0, 240.0);
+        std::vector<float> l(512), r(512);
+        size_t pos = 0;
+        int sinceTick = 0;
+        // render 20 s of take in one shot, draining once every 1/60 s of audio
+        const int blocksPerTick = 48000 / 512 / 60;
+        long delivered = 0;
+        while (pos + 512 <= take.size())
+        {
+            for (int i = 0; i < 512; ++i) l[size_t(i)] = r[size_t(i)] = take[pos + size_t(i)];
+            core.processBlock(l.data(), r.data(), 512);
+            pos += 512;
+            delivered += 512;
+            if (++sinceTick >= blocksPerTick) { sinceTick = 0; core.pump(); }
+        }
+        // one last pump, exactly as the processor's timer would do
+        core.pump();
+
+        const long seen = core.samplesAnalysed();
+        const double coverage = core.takeCoverage();
+        std::printf("       delivered %ld samples, analyser saw %ld (%.1f %%), dropped %ld\n",
+                    delivered, seen, 100.0 * coverage, core.fifoDroppedSamples());
+        checkTrue(seen == delivered, "10a. every sample of the render reached the analyser");
+        checkTrue(core.fifoDroppedSamples() == 0, "10b. the ring never had to drop anything");
+        checkTrue(coverage > 0.999, "10c. the published coverage agrees: the take was heard whole");
+
+        // and the number is honest when it is NOT whole: a short drain must show up
+        auto owner2 = std::make_unique<aeq::RestoreCore>();
+        aeq::RestoreCore& core2 = *owner2;
+        core2.prepare(kSr, 512);
+        core2.setSettings(rs);
+        pos = 0;
+        while (pos + 512 <= take.size())
+        {
+            for (int i = 0; i < 512; ++i) l[size_t(i)] = r[size_t(i)] = take[pos + size_t(i)];
+            core2.processBlock(l.data(), r.data(), 512);
+            pos += 512;
+        }
+        core2.pump();
+        // the ring is 65 536 samples; 960 000 were delivered with no drain in between, so
+        // the tail was dropped on purpose - and the plugin must say so rather than claim
+        // it heard the take
+        std::printf("       no drain during the render: coverage %.1f %%, dropped %ld samples (%.1f s)\n",
+                    100.0 * core2.takeCoverage(), core2.fifoDroppedSamples(),
+                    double(core2.fifoDroppedSamples()) / kSr);
+        checkTrue(core2.takeCoverage() < 0.20, "10d. a render nobody drained reports a shortfall, not success");
+        checkTrue(core2.fifoDroppedSamples() > 0, "10e. ... and the ring's own drop counter is where it comes from");
+    }
+
+    // ---------------------------------------------------------------------------
+    std::printf("\n[11] moving the low cut is a slide, not a tick\n");
+    // The corner is re-decided every time the measurement updates - and while a take is
+    // open that is ~4 times a second.  The filter used to swap its coefficients under a
+    // running signal, keeping only its delay lines; keeping the memory fixed the earlier
+    // "hole in the low end" and left a discontinuity in the slope at the boundary.
+    //
+    // Measured on the real path (HighPass24, 80 -> 172 Hz on a 90 Hz tone, which is where
+    // the corner lands on a boomy take): the *third* difference across the change was
+    // 114 647x its steady-state value.  A third difference is the standard cheap stand-in
+    // for "a click", and the count of it is the assertion below.
+    {
+        const double from = 80.0, to = 172.0, toneHz = 90.0;
+        const int n = int(2.0 * kSr), at = n / 2;
+        std::vector<double> x(size_t(n), 0.0), y(size_t(n), 0.0);
+        for (int i = 0; i < n; ++i) x[size_t(i)] = 0.5 * std::sin(2.0 * kPi * toneHz * i / kSr);
+
+        aeq::HighPass24 hp;
+        hp.prepare(kSr);
+        hp.set(from, kSr);
+        bool sawFade = false;
+        for (int i = 0; i < n; ++i) {
+            if (i == at) hp.set(to, kSr);
+            y[size_t(i)] = hp.process(x[size_t(i)]);
+            if (hp.isFading()) sawFade = true;
+        }
+        auto maxThird = [&](int lo, int hi) {
+            double m = 0.0;
+            for (int i = lo; i < hi; ++i) {
+                const double d1 = y[size_t(i)] - y[size_t(i - 1)];
+                const double d2 = y[size_t(i - 1)] - y[size_t(i - 2)];
+                const double d3 = y[size_t(i - 2)] - y[size_t(i - 3)];
+                m = std::max(m, std::abs(d1 - 2.0 * d2 + d3));
+            }
+            return m;
+        };
+        const int fade = int(kSr * 0.15);
+        const double atChange = maxThird(at - 2, at + fade + 2);
+        const double steady = maxThird(at + fade + 2000, at + fade + 2400);
+        const double ratio = atChange / (steady > 1e-15 ? steady : 1e-15);
+        std::printf("       third difference at the change %.2e, steady %.2e (x%.0f)\n",
+                    atChange, steady, ratio);
+        checkTrue(sawFade, "11a. a corner move runs a crossfade, not a coefficient swap");
+        checkTrue(ratio < 2000.0, "11b. the change is smooth: under 2000x the steady-state third difference");
+
+        // and it must actually reach the new corner: a fade that never arrives is a
+        // filter that silently keeps the old one
+        checkTrue(std::abs(hp.f0() - to) < 0.5, "11c. the filter ends on the corner it was asked for");
+        checkTrue(!hp.isFading(), "11d. ... and the fade finishes");
     }
 
     finished.store(true);

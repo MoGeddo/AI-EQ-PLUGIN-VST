@@ -5,7 +5,7 @@
 // (`measureFile (p.path().c_str(), ...)`) is a C2664 there.  Worse than a compile error is
 // the quiet version of the same mistake: `fopen (argv[i], "rb")` compiles everywhere and
 // then fails to open a file whose name is Arabic, because MSVC's `main` hands over the
-// ANSI code page, not UTF-8 - and Amir's stems are named in Arabic.
+// ANSI code page, not UTF-8 - and the reference stems are named in Arabic.
 //
 // So: paths enter through `pathFromUtf8`, leave as text through `pathUtf8`, and files are
 // opened through `openRead`.  Nothing else in the project is allowed to call `fopen`.

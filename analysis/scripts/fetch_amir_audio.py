@@ -54,6 +54,15 @@ OUT = ROOT / "analysis" / "out" / "amir15" / "wav"
 
 
 def load_ids() -> list[dict]:
+    """The manifest of the fifteen stems, or an empty list with a sentence.
+
+    This used to `open()` unconditionally, so `--check` - whose whole job is to say what
+    is missing - died on a FileNotFoundError before it could say anything.  The gate that
+    runs it is called "the measurement gates say what they are missing"; a traceback is
+    the one thing it must not do.
+    """
+    if not IDS.exists():
+        return []
     with open(IDS, encoding="utf-8") as f:
         return json.load(f)["files"]
 
@@ -100,6 +109,11 @@ def main() -> int:
     files = load_ids()
     out = pathlib.Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+    if not files:
+        print(f"  manifest not present: {IDS.relative_to(ROOT)}")
+        print("  nothing to check here - the manifest and the stems are both gitignored")
+        print("  (analysis/out/ is derived from copyrighted audio and is never committed)")
+        return 0
     missing = [f for f in files if not (out / safe(f["name"])).exists()]
 
     print(f"  {len(files) - len(missing)}/{len(files)} stems present in {out.relative_to(ROOT)}")

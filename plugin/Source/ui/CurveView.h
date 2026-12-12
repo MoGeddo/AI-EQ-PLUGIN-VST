@@ -14,7 +14,7 @@ namespace aeq::ui {
 // The graph.  Four things, in the order they matter:
 //
 //   the engineer's tolerance  a shaded corridor of +-1 sigma around the standard,
-//                             the measured spread of Amir's own 15 mixes.  A curve
+//                             the measured spread of the 15 reference mixes.  A curve
 //                             inside it is inside his working range - this is what
 //                             "no problem" looks like, drawn instead of asserted.
 //   the standard              the target curve, in the envelope domain

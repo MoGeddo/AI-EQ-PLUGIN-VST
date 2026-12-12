@@ -1,7 +1,7 @@
-// test_amir.cpp - Amir's curve is checkable without his audio, on the grid it lives on.
+// test_reference.cpp - the studio reference is checkable without its audio, on the grid it lives on.
 //
 // An outside review of 1.2.80 reported G74 as unverifiable from a checkout: the gate is
-// `analysis/scripts/emit_amir_target.py --check`, which regenerates `AmirTarget.h` from
+// `analysis/scripts/emit_amir_target.py --check`, which regenerates `StudioReference.h` from
 // `analysis/out/amir15/amir_measured.json` - and that folder is not in the repository
 // because it is derived from copy-protected stems.  So the one number the whole product
 // aims at ("it aims at *him*") landed in the category "trust me".
@@ -17,7 +17,7 @@
 //      20 dB down, it rises into the 200-400 Hz body, falls through the presence region
 //      and is monotone-ish above 6 kHz.  Not a guess: it is the shape of the 15 mixes,
 //      and it is what `Test: the target is not the corpus average` needs in order to be
-//      about Amir rather than about a table.
+//      about a person rather than about a table.
 //   3. THE SPREAD IS A DEAD ZONE, NOT A CURVE.  `sd()` is positive everywhere, and its
 //      median is between 0.2 and 8 dB - a spread that is 0 (no dead zone) or 40 dB
 //      (everything is noise) would mean the dead zone is meaningless.
@@ -31,8 +31,8 @@
 // stems does that, and this file says so instead of pretending.  What it proves is that
 // the table in the shipped binary is internally the table the engine assumes.
 //
-//   g++ -std=c++17 -O2 -Iplugin/Source plugin/Tests/test_amir.cpp -o build/aeq_amir
-//   build/aeq_amir
+//   g++ -std=c++17 -O2 -Iplugin/Source plugin/Tests/test_reference.cpp -o build/aeq_reference
+//   build/aeq_reference
 
 #include <algorithm>
 #include <cmath>
@@ -41,7 +41,7 @@
 #include <vector>
 
 #include "../Source/dsp/Analyzer.h"      // BandGrid: the grid the plugin actually uses
-#include "../Source/model/AmirTarget.h"
+#include "../Source/model/StudioReference.h"
 #include "../Source/Platform.h"
 
 static int gPass = 0, gFail = 0;
@@ -63,11 +63,11 @@ static void checkF (bool ok, const char* fmt, double v) {
 }
 
 int main() {
-    std::printf ("\n===== Amir's curve, on the grid it is compared on =====\n\n");
-    using aeq::AmirTarget;
-    const auto& hz = AmirTarget::hz();
-    const auto& db = AmirTarget::db();
-    const auto sd = AmirTarget::sd();   // a copy: std::array is read-only above
+    std::printf ("\n===== the studio reference, on the grid it is compared on =====\n\n");
+    using aeq::StudioReference;
+    const auto& hz = StudioReference::hz();
+    const auto& db = StudioReference::db();
+    const auto sd = StudioReference::sd();   // a copy: std::array is read-only above
     const int n = int (hz.size());
 
     // ------------------------------------------------------------ 1. the grid
@@ -87,10 +87,10 @@ int main() {
             "is how the header stores them)", worstRatio);
 
     // ----------------------------------------------------------- 2. the shape
-    const double ref = AmirTarget::at (1000.0);
+    const double ref = StudioReference::at (1000.0);
     std::vector<double> rel (size_t (n), 0.0);
     for (int i = 0; i < n; ++i) rel[size_t (i)] = db[size_t (i)] - ref;
-    const auto at = [&] (double f) { return AmirTarget::shapeAt (f); };
+    const auto at = [&] (double f) { return StudioReference::shapeAt (f); };
     checkF (at (40.0) < -20.0, "the low end is a roll-off, not a shelf (40 Hz %.1f dB re 1 kHz)", at (40.0));
     checkTrue (at (250.0) > at (40.0) + 8.0, "and it rises into the body of a voice");
     checkTrue (at (3000.0) < at (250.0), "the presence region sits under the body");
@@ -116,22 +116,22 @@ int main() {
         const double f0 = hz[10], f1 = hz[11];
         const double mid = std::sqrt (f0 * f1);
         const double expect = 0.5 * (db[10] + db[11]);
-        checkF (std::abs (AmirTarget::at (mid) - expect) < 1e-4,
-                "between two points the curve is linear in log2(f) (%.4f dB off)", AmirTarget::at (mid) - expect);
-        checkF (std::abs (AmirTarget::at (20.0) - db.front()) < 1e-9,
-                "below the grid it is flat, not extrapolated (%.4f dB)", AmirTarget::at (20.0) - db.front());
-        checkF (std::abs (AmirTarget::at (20000.0) - db.back()) < 1e-9,
-                "and above it too (%.4f dB)", AmirTarget::at (20000.0) - db.back());
+        checkF (std::abs (StudioReference::at (mid) - expect) < 1e-4,
+                "between two points the curve is linear in log2(f) (%.4f dB off)", StudioReference::at (mid) - expect);
+        checkF (std::abs (StudioReference::at (20.0) - db.front()) < 1e-9,
+                "below the grid it is flat, not extrapolated (%.4f dB)", StudioReference::at (20.0) - db.front());
+        checkF (std::abs (StudioReference::at (20000.0) - db.back()) < 1e-9,
+                "and above it too (%.4f dB)", StudioReference::at (20000.0) - db.back());
     }
 
     // ------------------------------------------------------- 5. one instrument
-    checkTrue (AmirTarget::sameInstrument,
+    checkTrue (StudioReference::sameInstrument,
                "the table claims the same instrument as the analyser, so the solver does not "
                "widen the take to meet it");
 
     // ------------------------------------------------------------ provenance
     {
-        std::FILE* f = aeq::openRead ("plugin/Source/model/AmirTarget.h");
+        std::FILE* f = aeq::openRead ("plugin/Source/model/StudioReference.h");
         std::string head;
         if (f != nullptr) {
             char buf[512];

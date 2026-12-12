@@ -243,7 +243,7 @@ static void printReport(aeq::RestoreCore& core) {
     // The honest number the panel shows, printed by the same code path that produced it:
     // how far the take was from the target, and how far the curve took it.  Before this,
     // the offline tool could describe the curve but not whether it helped, so a claim like
-    // "this sounds like Amir now" had no number behind it outside the plugin window.
+    // "this sounds like the reference now" had no number behind it outside the panel.
     if (st.gapValid)
         std::printf("match to target  : %s, %.2f -> %.2f dB RMS  (%.0f%% closer)\n",
                     core.targetName().empty() ? "unnamed" : core.targetName().c_str(),
@@ -336,7 +336,7 @@ int main(int argc, char** argv) {
                     "       aeq_cli process in.wav out.wav [--amount 1.0] [--maxgain 6] [--bands 8]\n"
                     "                        [--ref profile.aeqprof] [--mode match]\n"
                     "       aeq_cli profile in.wav out.aeqprof [--name \"who it sounds like\"]\n"
-                    "       aeq_cli profile --from-dir stems/ out.aeqprof [--name \"Amir 15\"]\n"
+                    "       aeq_cli profile --from-dir stems/ out.aeqprof [--name \"Reference A\"]\n"
                     "       aeq_cli profile --rewrite in.aeqprof out.aeqprof\n"
                     "       (--width <octaves> sets the Match comparison width, default 1/6)\n");
         return 1;
@@ -344,7 +344,7 @@ int main(int argc, char** argv) {
     const std::string mode = argv[1];
     // `profile --from-dir <dir> <out>`: a *set* of stems becomes one reference, measured by
     // this plugin's own analyser (the same instrument as the take) and blended in the power
-    // domain.  This is how a record - or Amir's 15 dry stems - becomes a target without
+    // domain.  This is how a record - or a session's 15 dry stems - becomes a target without
     // anyone re-implementing the analyser in Python and hoping the two agree.
     if (mode == "profile" && argc >= 6 && std::string(argv[2]) == "--from-dir")
         return profileFromDir(aeq::pathFromUtf8(argv[3]), aeq::pathFromUtf8(argv[4]),

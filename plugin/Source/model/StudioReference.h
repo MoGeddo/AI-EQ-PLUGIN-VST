@@ -1,7 +1,9 @@
 // Generated from analysis/out/amir15/amir_measured.json - do not edit by hand.
-// Amir Mahrous's 15 dry stems, MEASURED BY THIS PLUGIN'S OWN ANALYSER:
-// 1/12-octave bands, gated frames, mean power per bin (aeq_cli profile, 15/15 stems).
-// Leave-one-out shift across the 15 stems: 0.39 dB (the noise floor of his own material).
+// Fifteen dry vocal stems from one studio session, MEASURED BY THIS PLUGIN'S OWN
+// ANALYSER: 1/12-octave bands, gated frames, mean power per bin (aeq_cli profile,
+// 15/15 stems).  The measurement is the product; whose session it came from is
+// provenance, and provenance lives in the project documentation, not on the panel.
+// Leave-one-out shift across the 15 stems: 0.39 dB (the noise floor of the material).
 // Target and take are on one ruler, so `sameInstrument` is true and Match compares
 // them without widening either side.  Band levels are relative to 1 kHz.
 #pragma once
@@ -10,12 +12,12 @@
 
 namespace aeq {
 
-struct AmirTarget {
+struct StudioReference {
     static constexpr int kPoints = 104;
     // Are these numbers and the engine's own measurement the same instrument?  When they
     // are, the solver must not smooth the take to match a table that was never smoothed.
     static constexpr bool sameInstrument = true;
-    static constexpr const char* name = "AMIR 15";
+    static constexpr const char* name = "STUDIO REFERENCE";
 
     static const std::array<float, kPoints>& hz() {
         static const std::array<float, kPoints> v {

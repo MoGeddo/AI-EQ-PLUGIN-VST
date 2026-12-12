@@ -13,7 +13,7 @@
 //   5. the solver, given a target, puts its bands where the target differs
 //   6. the plugin, given a reference, solves *toward that reference* - and the curve it
 //      produces is measurably different from the corpus one
-//   7. the built-in target is Amir's own curve, and Restore never chases it
+//   7. the built-in target is the studio reference, and Restore never chases it
 //   8. comparing a curve to *itself* gives zero at every comparison width - the invariant
 //      that catches asymmetric smoothing (a target normalised before smoothing and a
 //      measurement normalised after it are not the same quantity: measured 2.97 dB became
@@ -308,7 +308,7 @@ int main() {
         checkF(! sameAsCorpus, "6. the reference curve is its own answer, not the corpus one (%.0f)", 0.0);
     }
 
-    // ---- 7. Match with nothing loaded aims at Amir's own curve -------------
+    // ---- 7. Match with nothing loaded aims at the studio reference ----------
     {
         const auto take = voice(196.0, 20.0, -6);      // a take that is a little dull
         auto runMatch = [&](int mode, double* before, double* after, std::string* name) {
@@ -342,12 +342,12 @@ int main() {
         const auto bands = runMatch(1, &b, &a, &name);
         std::printf("  Match on this take: target '%s', %.2f dB -> %.2f dB\n",
                     name.c_str(), b, a);
-        checkF(name == "AMIR 15", "7. Match with nothing loaded names Amir's curve (%.0f)", 0.0);
-        checkF(b > 0.5, "7. the take is measurably off his curve to begin with (%.2f dB)", b);
-        checkF(a < b, "7. the matched curve moves it toward his curve (%.2f -> %.2f dB)", b, a);
+        checkF(name == "STUDIO REFERENCE", "7. Match with nothing loaded names the reference (%.0f)", 0.0);
+        checkF(b > 0.5, "7. the take is measurably off the reference curve to begin with (%.2f dB)", b);
+        checkF(a < b, "7. the matched curve moves it toward the reference (%.2f -> %.2f dB)", b, a);
         checkF(bands.size() > 0, "7. and produced a curve (%.0f bands)", double(bands.size()));
 
-        // Restore must NOT start chasing his curve: a restore pass is not a match
+        // Restore must NOT start chasing the reference: a restore pass is not a match
         double rb = 0.0, ra = 0.0; std::string rname;
         runMatch(0, &rb, &ra, &rname);
         checkF(rname == "13-TAKE CONSENSUS",

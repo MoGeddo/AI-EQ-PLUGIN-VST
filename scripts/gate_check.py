@@ -167,6 +167,16 @@ def evaluate(gate: Gate) -> tuple[str, str]:
     # the next person knows what to run.  One line per marker, kept in this table so the
     # excuse cannot drift from the fix.
     for marker, why in (("ModuleNotFoundError", "python package missing: .venv/bin/pip install -r analysis/requirements.txt"),
+                        # "the measurement is not in this checkout" is not a defect in the
+                        # product.  FAIL has to mean "the code is wrong", or the word stops
+                        # carrying information: before these four markers existed, five
+                        # gates read FAIL only because analysis/out/ is gitignored - the
+                        # corpus is copyrighted, so no clean clone can ever have it.
+                        ("data not present: source", "the measured table is not in this checkout: analysis/out/amir15/ (gitignored - derived from copyrighted stems)"),
+                        ("analysis/out/structure/moves.json", "the corpus output is not in this checkout: analysis/out/structure/ (gitignored)"),
+                        ("warn_stats.json", "the corpus output is not in this checkout: analysis/out/amir15/warn_stats.json (gitignored)"),
+                        ("run measure_amir_stems.py first", "the measured stems are not in this checkout: analysis/out/amir15/stems (gitignored)"),
+                        ("drive_ids.json", "his audio's manifest is not in this checkout: analysis/out/amir15/ (gitignored)"),
                         ("cannot open", "input file missing"),
                         ("no wav files", "his audio not on this machine: .venv/bin/python analysis/scripts/fetch_amir_audio.py"),
                         ("not on this machine", "his audio not on this machine: .venv/bin/python analysis/scripts/fetch_amir_audio.py"),

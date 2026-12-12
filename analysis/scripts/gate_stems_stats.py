@@ -3,7 +3,7 @@
 
 `amir_stems_stats.py` produces the three numbers the whole target rests on: the spread
 between his own mixes, the leave-one-out shift of the consensus, and the blended curve that
-becomes `AmirTarget.h`.  Its output is a single line of prose, which is exactly the kind of
+becomes `StudioReference.h`.  Its output is a single line of prose, which is exactly the kind of
 claim that survives by being unreadable.
 
 So the gate does not run it on his audio (the stems are 128 MB and gitignored).  It builds

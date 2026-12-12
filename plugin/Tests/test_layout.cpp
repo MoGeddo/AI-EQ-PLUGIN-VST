@@ -336,7 +336,7 @@ int main() {
         // The sentences come from `aeq::copy` itself, not from a list typed in here.  The
         // list used to be hand-written, and by 1.2.72 it had gone stale: the panel said
         // "Hearing the whole take...", and this gate was still measuring "Listening against
-        // Amir's 15 reference takes..." - twelve strings that no longer existed anywhere in
+        // the 15 reference takes..." - twelve strings that no longer existed anywhere in
         // the product.  A gate that measures copies of the copy certifies nothing.
         auto factsFor = [] (int state) {
             aeq::copy::Facts f;

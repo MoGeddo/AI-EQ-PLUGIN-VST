@@ -74,7 +74,7 @@ struct SolveInput {
     std::vector<double> targetDb;
     bool hasTarget() const { return targetDb.size() == freqs.size(); }
 
-    // Bandwidth of the target.  Both the corpus table and Amir's stems were measured as
+    // Bandwidth of the target.  Both the corpus table and the reference stems were measured as
     // **1/3-octave** band levels; this analyser measures 1/12 octave.  A wider band sums
     // more power, so a 1/3-octave level sits about 6 dB above a 1/12-octave level at the
     // same centre - and that offset is not constant across a curved spectrum, which is why
