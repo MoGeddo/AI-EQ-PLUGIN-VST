@@ -279,3 +279,29 @@ add_executable(aeq_auto Tests/test_auto.cpp)
 target_include_directories(aeq_auto PRIVATE Source)
 set_target_properties(aeq_auto PROPERTIES CXX_STANDARD 17)
 add_test(NAME automatic_by_default COMMAND aeq_auto)
+
+# ---------------------------------------------------------------------------------------
+# The 64 KB stack probe, and the test that was not in this file.
+#
+# Two things this target pair fixes, both found by the rewritten stack gate:
+#
+#   1. `Tests/test_live.cpp` was **not built by CMake at all**.  It had grown a
+#      `aeq::RestoreCore core;` local - 628 KB, on the stack - and no build in CI compiled
+#      the file, so nothing could catch it and nothing ran it either.  A test that is in the
+#      tree but not in the build is a comment.  It is a target now, and a ctest.
+#
+#   2. `Tests/test_stack_small.cpp` runs the real audio callback on a thread with a 64 KB
+#      stack.  The static gate reads frames the compiler emitted; this asks whether the path
+#      actually survives the stack a host is allowed to give it.
+# ---------------------------------------------------------------------------------------
+add_executable(aeq_live Tests/test_live.cpp)
+target_include_directories(aeq_live PRIVATE Source)
+set_target_properties(aeq_live PROPERTIES CXX_STANDARD 17)
+add_test(NAME drawn_picture_moves COMMAND aeq_live)
+
+add_executable(aeq_stack_small Tests/test_stack_small.cpp)
+target_include_directories(aeq_stack_small PRIVATE Source)
+set_target_properties(aeq_stack_small PROPERTIES CXX_STANDARD 17)
+find_package(Threads REQUIRED)
+target_link_libraries(aeq_stack_small PRIVATE Threads::Threads)
+add_test(NAME audio_path_on_64kb_stack COMMAND aeq_stack_small)

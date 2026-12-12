@@ -241,7 +241,9 @@ int main() {
         std::normal_distribution<float> nd(0.f, 0.1f);
         std::vector<float> w(6 * sr);
         for (auto& v : w) v = nd(rng);
-        Analyzer an; an.prepare(sr); an.processBlock(w.data(), int(w.size()));
+        auto anPtr = std::make_unique<Analyzer>();   // 200 KB: heap, see makeCore's comment
+        auto& an = *anPtr;
+        an.prepare(sr); an.processBlock(w.data(), int(w.size()));
         auto lv = an.bandLevelsDb();
         double mn = 1e9, mx = -1e9;
         for (int i = 0; i < an.bandCount(); ++i) {
@@ -254,7 +256,9 @@ int main() {
     }
     {
         auto v = voice(220.0, 6.0);
-        Analyzer an; an.prepare(sr); an.processBlock(v.data(), int(v.size()));
+        auto anPtr = std::make_unique<Analyzer>();
+        auto& an = *anPtr;
+        an.prepare(sr); an.processBlock(v.data(), int(v.size()));
         const double f0 = an.medianF0();
         check(std::abs(f0 / 220.0 - 1.0) < 0.06, "YIN: 220 Hz source measured", f0, 220.0, 13.2);
     }

@@ -119,7 +119,10 @@ New-Item -ItemType Directory -Force -Path $shotDir | Out-Null
 
 # "controls" presses every control on the real editor and asserts the plugin changed:
 # a screenshot cannot answer "do the keys work", and two of them did not.
-$stages = @("window", "components", "cards", "controls")
+# "report" replaced "cards" in 1.3.3: the cards stage rendered ui/ProblemList.h, a component
+# the product never builds, so its picture proved the test's surface and not the panel's.
+# The report stage reads the five strings the editor actually draws and asserts they fit.
+$stages = @("window", "components", "report", "controls")
 $failed = @()
 foreach ($st in $stages) {
     Write-Host "   -- $st --"

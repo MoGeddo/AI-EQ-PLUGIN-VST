@@ -84,7 +84,13 @@ static void g116TheDrawnPictureMoves()
         take[i] = float(0.22 * env * (0.45 + 0.55 * accent) * v);
     }
 
-    aeq::RestoreCore core;
+    // On the heap, not the stack: this object is 628 KB and Windows gives the main thread
+    // 1 MB, so a local here is the same 0xC00000FD that took the Windows gate binary down
+    // once already.  The static gate missed it for a whole release because it decided
+    // "member or local?" from the *name*; `-fstack-usage` measures the frame instead and
+    // reported 629728 bytes for this function (see analysis/scripts/check_stack_usage.py).
+    auto corePtr = std::make_unique<aeq::RestoreCore>();
+    auto& core = *corePtr;
     core.prepare(sr, 512);
     aeq::RestoreSettings st;
     st.learn = true;

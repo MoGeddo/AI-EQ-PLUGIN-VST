@@ -11,6 +11,7 @@
 // not allowed to grow into territory where a single stack frame holding it is a bug.
 #include "../Source/dsp/RestoreCore.h"
 #include <cstdio>
+#include <type_traits>
 
 // The threshold the stack gate polices: a 1 MB Windows main-thread stack divided by 16.
 // One frame of this size plus ordinary work still fits; two in one call chain do not.
@@ -45,6 +46,23 @@ int main() {
     // instead of forbidding them.
     check(state <= 1024, "RestoreState is small enough to copy by value");
     check(band <= 64, "BandSpec is small enough to pass by value");
+
+    // Inheritance is the shape the regex gate could not see: a type that *derives* from a
+    // large one carries the whole base inside every instance, whatever the derived name is.
+    // The rewritten stack gate catches it by measuring the frame (a stack local of a derived
+    // type produced a 1,258,880 byte frame in the falsification), and this line states the
+    // arithmetic so the number is not only in a gate's output.
+    struct Derived : aeq::RestoreCore { int tag = 0; };
+    const auto derived = sizeof(Derived);
+    std::printf("  sizeof(Derived)     = %7zu bytes  (%.1f KB) - RestoreCore + one int\n",
+                derived, double(derived) / 1024.0);
+    check(derived >= core + sizeof(int),
+          "a type derived from RestoreCore is at least as large - it inherits the stack risk");
+
+    // And the copy question, which is what makes a *by-value* local impossible in the first
+    // place: the object holds a mutex and atomics, so the compiler refuses a copy anywhere.
+    check(! std::is_copy_constructible<aeq::RestoreCore>::value,
+          "RestoreCore is not copyable: a copy of it cannot appear on any stack");
 
     std::printf("===== %s =====\n", failures == 0 ? "sizes OK" : "SIZES CHANGED - review");
     return failures == 0 ? 0 : 1;

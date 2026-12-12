@@ -2750,49 +2750,160 @@ nothing, consulted by nothing - the animations are written by hand in the editor
 what happened instead of pointing at a file that is not there.
 
 **The gate** (`check_dead_ui.py`) fails on any header under `plugin/Source` that no other
-file includes.  A test counts as a user: a header asserted by a test is a header in the
-product.  FALSIFY: add a new header nothing includes -> **FAIL, naming it**; remove it ->
-OK.  On its first run it also found `MotionSpec.h`, which is why there are two deletions
-and not one.
+file includes.  A test counts as an *includer* - a test is a compiled consumer, and deleting
+what it includes breaks the build, as CI proved.  It is **not** counted as evidence that the
+product shows anything: that is a different question with its own gate (G144, below), which
+is where `ProblemList.h` was decided.  FALSIFY: add a new header nothing includes -> **FAIL,
+naming it**; remove it -> OK.  On its first run it also found `MotionSpec.h`, which is why
+there are two deletions and not one.
 
   CHECK: python3 analysis/scripts/check_dead_ui.py
   EXPECT: OK: no dead UI file
   EVIDENCE: VERIFIED - "31 header(s) under plugin/Source, every one of them included".
 
-## G143 - no large object on a stack in the product
+## G143 - no large object on a stack, measured by a compiler (rewritten)
 
 The Windows build failed with `0xC00000FD` (stack overflow) while Linux was green:
-`sizeof(aeq::RestoreCore)` is **613.8 KB** and `test_bounds` had one on the stack in 18
-places.  Fixing those 18 fixed the crash; it did not answer the question that matters -
-is there an instance, or a copy, on a stack **in the product**?
+`sizeof(aeq::RestoreCore)` is **628,520 B** and `test_bounds` had one on the stack in 18
+places.  Version 1 of this gate answered the question by reading the source with a regex.
+It was falsified twice in one sitting:
 
-Answered by reading the code, with numbers:
+  1. `aeq::RestoreCore core_;` declared as a **local** inside `processBlock()` **passed**,
+     because the checker decided "member or local?" from a trailing underscore in the
+     variable's name.  The identical local renamed to `scratch` **failed**.  A naming
+     convention is not a scope.
+  2. `struct Derived : aeq::RestoreCore {};` was **invisible** - the regex only knew the
+     type's own spelling, and a derived object carries the 628 KB base inside it.
 
-  - `AeqAudioProcessor` holds `aeq::RestoreCore core_` as a **member** (PluginProcessor.h:91),
-    and the processor is created with `new AeqAudioProcessor()` (PluginProcessor.cpp:535).
-    A member of a heap object is on the heap.
-  - `aeq::RestoreCore` is **not copyable**: it holds a `std::mutex` and atomics, so
-    `std::is_copy_constructible` is false and the compiler refuses a copy anywhere.  This is
-    checked in `sizes.cpp`, not asserted in prose.
-  - `RestoreState state()` returns **192 bytes** with ~1.4 KB of vector payload for a full
-    decision, and its five call sites are all message-thread or constructor time.
-    `processBlock`, `prepareToPlay` and `releaseResources` contain **0** `.state()` calls
-    (measured by parsing the function bodies).
+Both are one defect: the gate reasoned about text instead of about what the compiler emits.
+It is rewritten on real tooling.
 
-  CHECK: python3 analysis/scripts/check_stack_usage.py && ./build/aeq_sizes
-  EXPECT: OK: no watched type is a local variable anywhere in the product
-  EVIDENCE: VERIFIED - 37 product files scanned, no findings; five `.state()` copies listed
-  as notes with their ~1.4 KB payload rather than hidden.
-  FALSIFY 1: add `aeq::RestoreCore localCore;` to a product class -> **FAIL** naming
-  `CurveView.h:30`.  FALSIFY 2: add `const auto snapshot = core_.state();` inside
-  `processBlock` -> **FAIL** naming `PluginProcessor.cpp:210`.  Both run, both restored by
-  copy.
+**What it does now** (`analysis/scripts/check_stack_usage.py`):
 
-  "What was fixed at the declaration": every `aeq::RestoreCore core;` in
-  `plugin/Tests/test_bounds.cpp` (18 of them) became
-  `auto coreOwner = std::make_unique<aeq::RestoreCore>(); aeq::RestoreCore& core = *coreOwner;`.
-  The object is the same size; it lives where a 614 KB object belongs.  `aeq_sizes` asserts
-  the thresholds (64 KB per object) and prints all four numbers every run.
+  - compiles 8 test TUs **and the 3 product TUs** with `-fstack-usage`, then reads every
+    emitted `.su` frame; anything over **65,536 B** fails, whatever the variable is called
+    and wherever it is declared;
+  - builds `plugin/Tests/test_stack_small.cpp` and runs `processBlock()` on a thread created
+    with **exactly 64 KB** (`pthread_attr_setstacksize`) - 800 blocks through the real chain
+    with 4 corrective bands and 10 stabilizer bands in the path, plus `refresh()` (the
+    analyser) on the same thread;
+  - prints the MSVC half for the machine that has MSVC: `cl /analyze
+    /analyze:stacksize65536`, C6262, under `/WX` in `build_windows.ps1`;
+  - **exits 2, not 0, when it cannot find a JUCE tree** - the product is the thing that
+    ships, and a gate that measured only the tests must not report a pass.
+
+**What the rewrite found on its first run** - three real defects, none of which version 1
+could see:
+
+| where | frame | why it mattered |
+|---|---|---|
+| `plugin/Tests/test_live.cpp:87` | **629,728 B** | `aeq::RestoreCore core;` on the stack - the exact bug class, alive in the tree.  Fixed to `make_unique`. |
+| `plugin/Tests/test_core.cpp:244,257` | **220,688 B** | two `Analyzer an;` locals on the stack.  Fixed to `make_unique`. |
+| `plugin/Tests/test_live.cpp` | not in the build | **the file was not in `plugin/CMakeLists.txt` at all** - no CI target compiled it, so nothing could catch the 628 KB local and nothing ran the test either.  Now `aeq_live`, a ctest, and 7/7 passing. |
+
+  CHECK: python3 analysis/scripts/check_stack_usage.py
+  EXPECT: OK: no frame over the budget in the units measured, and the audio path survives a 64 KB stack
+  EVIDENCE: VERIFIED - `g++: 8 translation unit(s), 771 frame(s) measured`; `product:
+  PluginProcessor.cpp largest frame 8288 B`, `PluginEditor.cpp 1552 B`, `ArabicText.cpp
+  512 B`; `probe on a 64 KB thread: ===== stack OK =====` with
+  `thread stack reported: 65536 bytes (asked for 65536)`.
+
+  FALSIFY 1 (the pass that must now fail): `aeq::RestoreCore core_;` as a local in
+  `AeqAudioProcessor::processBlock` -> **FAIL**, `PluginProcessor.cpp:165: a 628704 byte
+  stack frame in the PRODUCT (> 65536)`.  Version 1 passed this.
+  FALSIFY 2 (inheritance): `struct Derived : aeq::RestoreCore {}; Derived derivedOnStack;`
+  in a test -> **FAIL**, `test_live.cpp:156: a 1258880 byte stack frame`.  Version 1 was
+  blind to it.
+  FALSIFY 3 (the probe itself): the same local in its own `noinline` function called on the
+  64 KB thread -> **SIGSEGV**, which is the signal a host would produce.
+  A fourth probe measured the subtlety that made the rewrite necessary: a 628 KB local in
+  **one branch** of the thread entry made the whole entry frame **629,536 B** - `objdump`
+  shows `sub $0x99ae8,%rsp` before the branch is tested.  The healthy path is therefore its
+  own function, and the frame it measures is **112 B**.
+
+  Not covered, and named rather than implied: `-fstack-usage` reports frames the compiler
+  emitted for the TUs listed in the gate; a new test binary is not measured until it is
+  added to `TUS`.  The Windows C6262 half is committed to `build_windows.ps1` in this
+  change but **has not run yet** - the first CI run on this branch is its first evidence.
+
+## G144 - "the user will see it" means product source, not a test
+
+In 1.3.1 a real fix was made inside `ui/ProblemList.h` - the row that had to say "seen, not
+corrected" instead of printing a cut's number - and the fix reached nobody.  The product
+never constructs `ProblemList`; it was included by exactly one file, `plugin/Tests/ui_shot.cpp`,
+which rendered it in isolation and called the result a report.  `ui-report.png` was uploaded
+by CI beside pictures of the real window, and two rows in it read
+"اتشاف ومش متصلّح" over a panel that cannot draw them.
+
+`check_dead_ui.py` (G142) already failed a header nothing includes.  That was not enough:
+this header **was** included - by a test.  Being compiled is not the property that matters;
+being reachable from the shipped editor is.
+
+**The decision on `ProblemList.h`: removed.**  The product has no list, no card and no
+report panel, and has not since v9 - what it shows about a problem is the graph's marker
+(`markerCaption`, ProblemDetector.h:57), the four-key legend, and the footer's one sentence.
+Keeping the file and calling it "test-only" would leave a component whose comments read as
+product behaviour for the next person.  Two dead files in two releases (MotionSpec, then
+ProblemList) is a pattern, and the pattern is "a file that looks like the product".
+
+**What replaced it**: `aeq_shot report`, a stage that builds the **real editor**, feeds it a
+faulted take through the real processor, and reads the five strings the panel draws -
+`scanBadgeText`, `scanStripText`, `layerReadoutText`, `autoReadoutText`, `footerSentence` -
+asserting each is non-empty, that the badge is one of its three states, that the footer
+sentence fits the box that draws it, and that every `SeenNotCorrected` problem carries
+"not corrected" in its own graph marker.  It saves `ui-product.png`: the product, not the
+test.
+
+**The gate** (`check_user_sees.py`) walks the include graph from `PluginProcessor.cpp` and
+`PluginEditor.cpp`, and fails any UI header that only tests reach; it also checks that every
+stage `build_windows.ps1` names is implemented, that no implemented stage is unrun, and that
+the report stage really reads the editor's own methods.
+
+  CHECK: python3 analysis/scripts/check_user_sees.py
+  EXPECT: OK: every UI header is reached by the shipped editor, the stages match, and the report stage reads the editor's own strings
+  EVIDENCE: VERIFIED - "14 header(s) under plugin/Source/ui, 14 reached from the product".
+  FALSIFY 1 (the historical defect, to the letter): restore `ui/ProblemList.h` and add
+  `#include "ui/ProblemList.h"` back to `ui_shot.cpp` -> **FAIL**:
+  "`plugin/Source/ui/ProblemList.h`: compiled only by `ui_shot.cpp` - the product never
+  includes it, so nothing it draws is on screen. A gate that reads this file is measuring a
+  test, not the panel."
+  FALSIFY 2: delete the include but keep the file -> **FAIL**: "not reachable from the
+  product and not included by any test - dead".
+
+  A defect in the gate itself, found by that falsification: its include resolver looked only
+  beside the including file, so a test one directory over that writes `#include
+  "ui/ProblemList.h"` (resolved against `plugin/Source`, the include path) was read as
+  including nothing.  Fixed to try the file's own folder and then `plugin/Source`, which is
+  what the compiler does.
+
+## G145 - the accessibility funnel is read from code, not comments (rewritten)
+
+G23's gate exempts `ui/PanelCopy.h` and `ui/Access.h` from the UTF-8 literal scan and proves
+the Arabic is converted at the call site instead.  Version 2 asked that of the **raw file
+text**, and was falsified in one line: a call that exists only inside a comment -
+
+    // TODO: spoken += aeq::a11y::band(...)
+
+- satisfied it.  A gate that reads comments reads intent, and intent is exactly what an
+exemption must not be granted on.
+
+The text is now stripped of block comments, line comments, string literals and character
+literals before any question is asked (`strip_comments` in the gate).  What is searched is
+what will be compiled.
+
+  CHECK: python3 analysis/scripts/check_a11y_funnel.py
+  EXPECT: OK: every exempt file's Arabic is converted at its call site
+  EVIDENCE: VERIFIED - "2 exempt file(s), 5 entry point(s) checked (comments and string
+  literals removed first)", all five `-> ui::u8`.
+  FALSIFY 1 (the case that beat version 2): comment out the `aeq::a11y::band()` call in
+  `PluginEditor.cpp` and leave the text there -> **FAIL**, "`ui/Access.h::band()` ... is
+  never converted through aeq::ui::u8".
+  FALSIFY 2: perform no conversion, but put the call's spelling inside a string literal
+  (`tooltip_ = "aeq::ui::u8 (aeq::a11y::band (...))"`) -> **FAIL**.  Version 2 passed both.
+
+  Still not covered, and named: **reachability**.  A live call in a branch nothing takes
+  compiles and satisfies this gate.  That hole is closed from the other side by the
+  `report` stage of G144, which asserts the compiled strings reach the panel.
 
 ## G23 and G88, asked about directly: what changed, and was it a real green
 

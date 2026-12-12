@@ -10,7 +10,7 @@
 // paths that turned Arabic into boxes in 1.2.0 are the Windows ones (DirectWrite),
 // so a screenshot taken anywhere else would not test the thing that broke.
 //
-//   aeq_shot <output-directory> [window|components|cards|all]
+//   aeq_shot <output-directory> [window|components|report|controls|all]
 //
 // One stage per process, because an access violation takes the process with it:
 // running the window and the components separately means a crash while rendering
@@ -32,9 +32,6 @@
 #include "PluginEditor.h"
 #include "ui/PanelCopy.h"
 #include "PluginProcessor.h"
-#include "ui/ProblemList.h"      // this test renders the report cards on their own, so it
-                                 // includes what it uses instead of relying on the editor
-                                 // header to drag it in (v9's editor no longer does)
 
 namespace {
 
@@ -1128,81 +1125,103 @@ int runComponents(const juce::File& dir) {
                 dir.getChildFile("ui-curve.png"));
     }
 
-    stage("problem list");
-    {
-        aeq::ui::ProblemList pl;
-        pl.setSize(336, 400);
-        pl.setProblems(proc.core().state().problems);
-        pl.setSize(336, pl.contentHeight());
-        savePng(pl.createComponentSnapshot(pl.getLocalBounds(), false, 1.0f),
-                dir.getChildFile("ui-report.png"));
-    }
+    // The report is the graph's marker and the footer's sentence - there is no list, so
+    // there is no list to render.  `ui-report.png` used to be a snapshot of
+    // `ui/ProblemList.h`, a component the product never constructed: the picture proved the
+    // *test's* surface rendered, and the two rows in it said "seen, not corrected" over a
+    // panel that could not draw them.  The stage that replaces it is `runReport` below, and
+    // it reads the shipped strings off the shipped editor.
     return 0;
 }
 
-int runCards(const juce::File& dir) {
+// ---------------------------------------------------------------------- the report
+// What does the product actually SAY about a problem?
+//
+// This stage exists because the answer used to be wrong in a way no gate could see.
+// `ui/ProblemList.h` rendered report cards - and every gate that asked "does the panel say
+// it was seen and not corrected?" was pointed at that file.  The product has never
+// constructed that component: its report is the graph's marker, the legend, and the footer
+// sentence.  So the fix that was written into the cards (1.3.1) reached no user, and the
+// screenshot that "proved" it was a picture of the test's own surface.
+//
+// The rule from here: **a gate that claims the user will see something reads the string the
+// shipped editor returns.**  Not a component a test composed, not a file that resembles the
+// panel - the editor, through its own public methods, built by the real processor from a
+// real take.  Every assertion below is on a `String` the editor will draw.
+int runReport(const juce::File& dir) {
+    int pass = 0, fail = 0;
+    auto check = [&] (bool ok, const juce::String& what) {
+        stage(juce::String(ok ? "  ok   " : "  FAIL ") + what);
+        if (ok) ++pass; else ++fail;
+    };
+
     AeqAudioProcessor proc;
-    analyse(proc, true);
-    const auto probs = proc.core().state().problems;
-    for (size_t i = 0; i < probs.size(); ++i) {
-        const auto& p = probs[i];
-        stage(juce::String("card ") + juce::String(int(i)) + " " + juce::String::fromUTF8(p.labelAr.c_str())
-              + " action=" + juce::String(int(p.action)) + " f=" + juce::String(p.freq, 0)
-              + " sev=" + juce::String(p.severity, 2));
-        // Which line of the card is fatal?  Render the same card three times with
-        // one line removed each time; component snapshots are the path the real UI
-        // uses, so these probes can be trusted (a plain Image drops every glyph).
-        const char* variant[] = { "detail removed", "title removed", "both removed" };
-        for (int v = 0; v < 3; ++v) {
-            if (i != 2) break;
-            auto q = p;
-            if (v == 0 || v == 2) q.detailAr.clear();
-            if (v == 1 || v == 2) q.labelAr.clear();
-            stage(juce::String("card 2, ") + variant[v]);
-            aeq::ui::ProblemList sv;
-            sv.setSize(336, 400);
-            sv.setProblems(std::vector<aeq::Problem>{ q });
-            savePng(sv.createComponentSnapshot(sv.getLocalBounds(), false, 1.0f),
-                    dir.getChildFile("probe-card2-" + juce::String(v) + ".png"));
-        }
+    proc.prepareToPlay(48000.0, 512);
+    analyse(proc, true);                        // the same faulted take the window shoots
 
-        // Which *string* takes the process down?  One line at a time, through the
-        // same component-snapshot path, so a crash names the text instead of the
-        // card.  A row of Arabic with Latin units in it is the shape that has been
-        // killing the renderer, and this is how we find out which row.
-        struct OneLine : juce::Component {
-            juce::String text; float size = 13.0f; bool paragraph = false;
-            void paint (juce::Graphics& g) override {
-                const auto r = getLocalBounds().reduced (8);
-                if (paragraph) aeq::ui::drawParagraph (g, text, r.toFloat(), juce::Justification::topRight,
-                                                       size, aeq::ui::Palette::muted());
-                else aeq::ui::label (g, text, r, aeq::ui::Palette::text(), size,
-                                     juce::Justification::topRight, true);
-            }
-        };
-        auto probeText = [&] (const juce::String& t, const juce::String& what, float size, bool paragraph) {
-            stage ("  text " + what + " (" + juce::String (t.length()) + " chars) "
-                   + juce::String::toHexString (int (t[0])).paddedLeft ('0', 4) + "..");
-            OneLine l;
-            l.text = t; l.size = size; l.paragraph = paragraph;
-            l.setSize (336, 104);
-            savePng (l.createComponentSnapshot (l.getLocalBounds(), false, 1.0f),
-                     dir.getChildFile ("probe-text-" + juce::String (int (i)) + "-" + what + ".png"));
-        };
-        probeText (juce::String::fromUTF8 (p.labelAr.c_str()), "title", 13.0f, false);
-        probeText (juce::String::fromUTF8 (p.labelAr.c_str()).replace ("(", "").replace (")", ""),
-                   "title-noparen", 13.0f, false);
-        probeText (juce::String::fromUTF8 (p.detailAr.c_str()), "detail", 10.5f, true);
-        probeText (juce::String::fromUTF8 (p.detailAr.c_str()).replace ("(", "").replace (")", ""),
-                   "detail-noparen", 10.5f, true);
+    std::unique_ptr<juce::AudioProcessorEditor> editor(proc.createEditor());
+    if (editor == nullptr) { stage("  FAIL no editor"); return 1; }
+    editor->setSize(1240, 800);
+    juce::MessageManager::getInstance()->runDispatchLoopUntil(300);
+    auto* ed = dynamic_cast<AeqAudioProcessorEditor*>(editor.get());
+    if (ed == nullptr) { stage("  FAIL the editor is not the editor"); return 1; }
 
-        aeq::ui::ProblemList one;
-        one.setSize(336, 400);
-        one.setProblems(std::vector<aeq::Problem>{ p });
-        savePng(one.createComponentSnapshot(one.getLocalBounds(), false, 1.0f),
-                dir.getChildFile("probe-card-" + juce::String(int(i)) + ".png"));
+    // The five strings the panel puts on screen, read from the panel.
+    const auto badge  = ed->scanBadgeText();
+    const auto strip  = ed->scanStripText();
+    const auto layers = ed->layerReadoutText();
+    const auto autoRo = ed->autoReadoutText();
+    const auto footer = ed->footerSentence();
+    stage("  badge:  " + badge);
+    stage("  strip:  " + strip);
+    stage("  layers: " + layers);
+    stage("  auto:   " + autoRo);
+    stage("  footer: " + footer);
+
+    // 1. Every one of them is a real string with something in it.  A panel whose report is
+    //    empty is a panel with no report, and `String()` compares equal to `""` in a
+    //    screenshot without looking wrong.
+    for (const auto* pair : { &badge, &strip, &layers, &autoRo, &footer })
+        check(pair->isNotEmpty(), "the panel has a string to draw: \"" + *pair + "\"");
+    check(badge == "SCANNED" || badge.startsWith("SCANNING")
+              || badge == "READY TO SCAN",
+          "the badge says which of the three states the pass is in");
+    check(footer.contains("dB") || footer.contains("bands") || footer.contains("SEALED")
+              || footer.contains("frozen") || footer.contains("curve"),
+          "the footer sentence carries the measurement, not a placeholder");
+
+    // 2. The sentence the panel fits is the sentence the panel says.  `footerCopyFits()`
+    //    uses the same wrap, pitch and box as the paint code; when it false the panel draws
+    //    a shorter line than the one it should, and nothing else notices.
+    check(ed->footerCopyFits(), "the footer sentence fits the box that draws it");
+
+    // 3. The strings are in the screen, not only in the object.  The snapshot is taken
+    //    here and saved as `ui-product.png`; the window stage's own images are the rest.
+    savePng(editor->createComponentSnapshot(editor->getLocalBounds(), false, 1.0f),
+            dir.getChildFile("ui-product.png"));
+
+    // 4. The problem the take actually has, and what the panel is willing to say about it.
+    //    `markerCaption` is the graph's single marker line (ProblemDetector.h), so this is
+    //    the string on the plot - the one surface a user reads a "seen, not corrected" from.
+    const auto problems = proc.core().state().problems;
+    int seenNotCorrected = 0;
+    for (const auto& p : problems)
+        if (p.action == aeq::Action::SeenNotCorrected) ++seenNotCorrected;
+    check(! problems.empty(), "the take produced at least one problem for the panel to report");
+    stage(juce::String("  problems: ") + juce::String(int(problems.size()))
+          + ", seen-not-corrected: " + juce::String(seenNotCorrected));
+    for (const auto& p : problems) {
+        const auto caption = aeq::ui::u8(aeq::markerCaption(p.freq, p.id, p.labelAr, p.action).c_str());
+        stage("  marker: " + caption);
+        if (p.action == aeq::Action::SeenNotCorrected)
+            check(caption.containsIgnoreCase("not corrected"),
+                  "a problem the curve does not fix says so in its own marker, "
+                  "not only in a component the panel does not build");
     }
-    return 0;
+
+    stage(juce::String("===== report: ") + juce::String(pass) + " passed, "
+          + juce::String(fail) + " failed =====");
+    return fail == 0 ? 0 : 1;
 }
 
 } // namespace
@@ -1294,7 +1313,7 @@ int main(int argc, char** argv) {
         if (mode == "window" || mode == "all")     code |= runWindow(dir);
         if (mode == "controls" || mode == "all")   code |= runControls(dir);
         if (mode == "components" || mode == "all") code |= runComponents(dir);
-        if (mode == "cards")                       code |= runCards(dir);
+        if (mode == "report")                      code |= runReport(dir);
     } catch (const std::exception& e) {
         stage(juce::String("exception: ") + e.what());
         return 1;

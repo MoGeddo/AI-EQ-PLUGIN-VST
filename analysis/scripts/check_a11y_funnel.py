@@ -17,6 +17,14 @@ That is a weaker statement than "every literal is funnelled" and it is the stron
 that is true: the funnel is at the boundary, and the boundary is the only place a
 `juce::String` exists.
 
+**Falsified, then fixed.**  Version 2 asked these questions of the raw file text, and a
+call left only in a comment passed it.  The text is now stripped of comments *and* string
+literals first (see `strip_comments`), so what is searched is what will be compiled.  What
+the text-based approach still cannot know is *reachability*: a live call in a branch that
+nothing takes compiles and satisfies this gate.  That hole is closed from the other side,
+by `plugin/Tests/ui_shot.cpp`, which renders the real panel and asserts the compiled
+strings are in it.
+
     python3 analysis/scripts/check_a11y_funnel.py
 """
 from __future__ import annotations
@@ -42,7 +50,8 @@ MUST_FUNNEL = [
 def main() -> int:
     missing_header = [f for f in EXEMPT if not (SRC / f).exists()]
     srcs = sorted(list(SRC.rglob("*.cpp")))
-    text = {p: p.read_text(encoding="utf-8", errors="ignore") for p in srcs}
+    # Comments are removed before any question is asked.  See strip_comments().
+    text = {p: strip_comments(p.read_text(encoding="utf-8", errors="ignore")) for p in srcs}
 
     bad = []
     for fn, header, why in MUST_FUNNEL:
@@ -63,11 +72,31 @@ def main() -> int:
             print(f"  {b}")
         print(f"\nFAIL: {len(bad)} exempt file(s) whose Arabic never reaches the UTF-8 funnel")
         return 1
-    print(f"  {len(EXEMPT)} exempt file(s), {len(MUST_FUNNEL)} entry point(s) checked")
+    print(f"  {len(EXEMPT)} exempt file(s), {len(MUST_FUNNEL)} entry point(s) checked "
+          f"(comments and string literals removed first)")
     for fn, header, why in MUST_FUNNEL:
         print(f"   ok  {header}::{fn}() -> ui::u8  ({why})")
     print("OK: every exempt file's Arabic is converted at its call site")
     return 0
+
+
+def strip_comments(s: str) -> str:
+    """Remove comments *and* string literals before any question is asked about code.
+
+    Version 2 of this gate searched raw file text, and was falsified in one line:
+    a call that exists only inside a comment -
+
+        // TODO: spoken += aeq::a11y::band(...)
+
+    - satisfied it.  A gate that reads comments reads intent, and intent is exactly what
+    this gate exists to distrust.  String literals go too: `"aeq::ui::u8 (band(...))"` in
+    a message is not a call.
+    """
+    s = re.sub(r"/\*.*?\*/", " ", s, flags=re.S)         # block comments
+    s = re.sub(r"//[^\n]*", " ", s)                       # line comments
+    s = re.sub(r'"(?:\\.|[^"\\])*"', '""', s)            # string literals
+    s = re.sub(r"'(?:\\.|[^'\\])*'", "''", s)            # character literals
+    return s
 
 
 def call_site_is_funnelled(text: dict, fn: str) -> bool:
