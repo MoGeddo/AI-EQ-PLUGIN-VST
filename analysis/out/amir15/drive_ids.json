@@ -1,0 +1,127 @@
+{
+ "_comment": "Ids of the audio on the shared Drive folder, so the corpus can be restored with one command. Drive file ids, not paths - they change if a file is re-uploaded. The folder holds 25 songs, each in up to three versions: (Dry), (Reverb) and unmarked. Only the Dry version is measured; the Reverb copy is the same vocal with the reverb kept and counting both would count one song twice. This file is text and is safe to commit; the audio it points at is not, and never has been, in this repository.",
+ "folder_id": "1A_RZifLZr7fxJ8I2GPMsTH2Ej50zEPWr",
+ "measured_on": "2026-11-01",
+ "files": [
+  {
+   "name": "01 اتأخر عتابنا.mp3",
+   "id": "1Nb_iAV1QotqFk9KY0FUvDNBMIfPeD_zd",
+   "song": "01 اتأخر عتابنا"
+  },
+  {
+   "name": "02 اياامي.mp3",
+   "id": "1I2l_Ly8FPHQbeDvBSDq2vkAUJaiU9uGH",
+   "song": "02 اياامي"
+  },
+  {
+   "name": "03 قالوا عني ايه.mp3",
+   "id": "1rJ_NAb_Jq40QA2N4L1FDefbxFfuNoTzn",
+   "song": "03 قالوا عني ايه"
+  },
+  {
+   "name": "04 بحاول.mp3",
+   "id": "12iVzn8-vbn32Hj3JtPKJUIk5Y7bBaH76",
+   "song": "04 بحاول"
+  },
+  {
+   "name": "05 جيتلك.mp3",
+   "id": "1MSIXvAJ0ebi4wAtGF_ELJYNhe6JrTJtp",
+   "song": "05 جيتلك"
+  },
+  {
+   "name": "06 شايف قمر.mp3",
+   "id": "1qgCwkT6FYvFqcmrKxJFkji-6_TQuN5Kn",
+   "song": "06 شايف قمر"
+  },
+  {
+   "name": "07 توبه.mp3",
+   "id": "1jssJSp-_hpJB_ba6B0CZGhWxhGj71V5I",
+   "song": "07 توبه"
+  },
+  {
+   "name": "08 عمرنا ما نسينيا.mp3",
+   "id": "1j30nC5PEeoafLN7kEbTJGRDglB_3Zfkq",
+   "song": "08 عمرنا ما نسينيا"
+  },
+  {
+   "name": "09 قلب في الدفاتر.mp3",
+   "id": "1hyqxIOJ66HxkDL6bLdadIFSvBGnyfvxp",
+   "song": "09 قلب في الدفاتر"
+  },
+  {
+   "name": "10 بيكلموني.mp3",
+   "id": "16LNMr7qcxt4sdhNKgrTHvJT24272uf-H",
+   "song": "10 بيكلموني"
+  },
+  {
+   "name": "11 بتمنى أنساك.mp3",
+   "id": "1ED_RiJ6es4Jg7ALCft6igY3hvt-AI1JF",
+   "song": "11 بتمنى أنساك"
+  },
+  {
+   "name": "12 انا فاضل.mp3",
+   "id": "1a7STsl8iqP44WmdiMQThK6ReLsToB9kC",
+   "song": "12 انا فاضل"
+  },
+  {
+   "name": "13 معايا.mp3",
+   "id": "15Wu1oz7D2osd8BLbF62e6hiPpR3jHpRB",
+   "song": "13 معايا"
+  },
+  {
+   "name": "14 هو انت مين.mp3",
+   "id": "1py96G01V5LSGpeOTO5Y9WTp_dw8eGYZe",
+   "song": "14 هو انت مين"
+  },
+  {
+   "name": "15 نهايات الحكاوى.mp3",
+   "id": "1ANhjK_ywx1__u4uzp2P5aoNApXazDiWM",
+   "song": "15 نهايات الحكاوى"
+  },
+  {
+   "name": "16 يا لطيف.mp3",
+   "id": "10vJUxhN9fl9byf5LEIWw0wnO6HfL4uh_",
+   "song": "16 يا لطيف"
+  },
+  {
+   "name": "17 من غير كلام.mp3",
+   "id": "1yUjKPcVhhFx4olgL8rG-h3fC35-cdsWz",
+   "song": "17 من غير كلام"
+  },
+  {
+   "name": "18 كان برئ.mp3",
+   "id": "1HwF93U4n8cSFcb4Q_YJBeJlu0rcrEuR6",
+   "song": "18 كان برئ"
+  },
+  {
+   "name": "19 جرالك ايه.mp3",
+   "id": "1cvBA-pGQTZ1tXtcSmxnumQuuMTw_LiGa",
+   "song": "19 جرالك ايه"
+  },
+  {
+   "name": "20 القمر.mp3",
+   "id": "15Uw0Ne4AaoncxrTEMc9HxLLY-csc_C3g",
+   "song": "20 القمر"
+  },
+  {
+   "name": "21 اسمعيني.mp3",
+   "id": "1PyCes_Bdfb7ZdxMmjcsh9ca8mD4wXCTU",
+   "song": "21 اسمعيني"
+  },
+  {
+   "name": "22 اسكت.mp3",
+   "id": "1pkMKQIfXcGyI4mL0prDtbqjfwaOsWKs_",
+   "song": "22 اسكت"
+  },
+  {
+   "name": "23 مستني ايه.mp3",
+   "id": "1kIovxIv3KkS7SMiYg3Sdn7Uone4gzRhu",
+   "song": "23 مستني ايه"
+  },
+  {
+   "name": "24 غروب.mp3",
+   "id": "1EXE7p6_xlDLf5thh_sgEA0DPZC4lKlmt",
+   "song": "24 غروب"
+  }
+ ]
+}
