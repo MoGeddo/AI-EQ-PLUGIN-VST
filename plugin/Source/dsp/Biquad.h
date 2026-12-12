@@ -263,6 +263,9 @@ public:
     }
 
     void reset() { for (auto& s : cur_) s.reset(); for (auto& s : prev_) s.reset(); nCur_ = nPrev_ = 0; fading_ = false; fadePos_ = 0; }
+    // for the sanitizer's probe: the sections it has to be able to see are cleared
+    const std::array<Biquad, kMaxSections>& cur()  const { return cur_; }
+    const std::array<Biquad, kMaxSections>& prev() const { return prev_; }
 
     inline double process(double x) noexcept {
         double y = x;
@@ -348,6 +351,11 @@ public:
     }
     void prepare(double fs) { fs_ = fs; fadeLen_ = std::max(1, int(fs * 0.15)); reset(); }
     void reset() { a_.reset(); b_.reset(); oldA_.reset(); oldB_.reset(); fading_ = false; fadePos_ = 0; }
+    // the four sections it remembers: both halves of a crossfade
+    double stateEnergy() const {
+        return std::abs(a_.z1) + std::abs(a_.z2) + std::abs(b_.z1) + std::abs(b_.z2)
+             + std::abs(oldA_.z1) + std::abs(oldA_.z2) + std::abs(oldB_.z1) + std::abs(oldB_.z2);
+    }
     inline double process(double x) noexcept {
         double y = b_.process(a_.process(x));
         if (! fading_) return y;

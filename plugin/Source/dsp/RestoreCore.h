@@ -501,6 +501,16 @@ private:
         inAvg_ = outAvg_ = 0.0;
         outGain_ = 1.0;
         peakSm_ = dryPeakSm_ = 0.0;
+        // Read at this instant, not after the block: the stage that has just been cleared
+        // starts carrying the recovery audio in the same callback, so a probe taken at the
+        // end of the block cannot distinguish "cleared then refilled" from "never cleared".
+        // This is the only place the zero is observable, and it is the claim the gate makes.
+        {
+            const auto e = sanitizerProbeNow();
+            lastSanitizeEnergy_.store(e.eq + e.hpf + e.deEss + e.tracked + e.stab + e.levelMatch,
+                                      std::memory_order_relaxed);
+        }
+        sanitizeCount_.fetch_add(1, std::memory_order_relaxed);
         nonFiniteBlocks_.fetch_add(1, std::memory_order_relaxed);
     }
 
@@ -1643,6 +1653,31 @@ public:
     }
     long   samplesDelivered() const { return samplesIn_.load(std::memory_order_relaxed); }
     long   nonFiniteBlockCount() const { return nonFiniteBlocks_.load(std::memory_order_relaxed); }
+    // Where the poison would be if the guard had missed a filter: the energy sitting in
+    // every delay line and envelope, summed per stage.  A filter that "remembers" a NaN
+    // holds it in exactly one of these numbers, so "every filter is cleared" stops being a
+    // claim read out of the source and becomes a set of six numbers a test can print.
+    // Sum of |state|, not of squares: one poisoned z1 is ~1e9 or NaN, and NaN must show.
+    double sanitizeEnergyAtLastGuard() const { return lastSanitizeEnergy_.load(std::memory_order_relaxed); }
+    long   sanitizeCount() const { return sanitizeCount_.load(std::memory_order_relaxed); }
+    struct StateEnergy {
+        double eq = 0.0, hpf = 0.0, deEss = 0.0, tracked = 0.0, stab = 0.0, levelMatch = 0.0;
+    };
+    StateEnergy sanitizerProbeNow() const {
+        StateEnergy e;
+        auto addEq = [&] (const BiquadCascade& c) {
+            for (const auto* arr : { &c.cur(), &c.prev() })
+                for (const auto& s : *arr) e.eq += std::abs(s.z1) + std::abs(s.z2);
+        };
+        addEq(eqLeft_); addEq(eqRight_);
+        for (const auto& h : hpf_)  e.hpf += h.stateEnergy();
+        for (const auto& d : deEsser_) e.deEss += d.stateEnergy();
+        for (const auto& t : tracked_) e.tracked += t.stateEnergy();
+        e.stab = stab_.stateEnergy();
+        e.levelMatch = std::abs(inAvg_) + std::abs(outAvg_) + std::abs(outGain_ - 1.0)
+                     + std::abs(peakSm_) + std::abs(dryPeakSm_);
+        return e;
+    }
     Analyzer& analyzer() { return analyzer_; }
 
     // the full correction that is actually running (for the UI curve / delta)
@@ -2036,7 +2071,9 @@ private:
     std::array<float, kFifoSize> fifo_{};
     std::atomic<unsigned long long> fifoWrite_{0}, fifoRead_{0};
     std::atomic<long> fifoDropped_{0};
-    std::atomic<long> nonFiniteBlocks_{0};   // blocks that carried a NaN/Inf, cleared, and resumed
+    std::atomic<long> nonFiniteBlocks_{0};
+    std::atomic<long> sanitizeCount_{0};              // how many times the guard actually ran
+    std::atomic<double> lastSanitizeEnergy_{0.0};     // total stage state the instant it ran   // blocks that carried a NaN/Inf, cleared, and resumed
     std::atomic<long> samplesIn_{0};         // samples the host handed over while learning
     std::vector<float> scratch_;                    // legacy: sized by prepareToPlay
     std::vector<int> tmpCount_;

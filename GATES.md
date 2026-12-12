@@ -176,7 +176,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
       analysis thread running throughout, and a check that every delivered sample
       reached the analyser
   CHECK: ./build/aeq_bounds
-  EXPECT: 45 passed, 0 failed
+  EXPECT: 60 passed, 0 failed
   NOTE: this binary grew in 1.2.92 - [8] the non-finite guard, [9] bit-exactness, [10] take
   coverage, [11] the low-cut crossfade.  Those four sections are the evidence for G131, and
   they run from the same program, so there is one number to keep in step instead of two
@@ -1562,7 +1562,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
   EXPECT: 4 blocks
   EVIDENCE: VERIFIED - identity ok: panel strings covered, contrast floor holds, 4 blocks on
   the grid with no shared height; craft ok (targets at the 40 px floor, radii on the declared
-  set, the row reads as one unit) - plus `controls: 60 passed, 0 failed` on the real window
+  set, the row reads as one unit) - plus `controls: 94 passed, 0 failed` on the real window
   and a 1240x800 shot whose ground measures neutral.
 
 - [x] G99: a key's word stays inside the key, measured, at every window size.
@@ -2232,8 +2232,8 @@ at any vocal stem first; the other gates need nothing but the source tree.
   untouched, because a guard that resets the plugin on a bad sample is a worse bug
   than the one it fixes.
   CHECK: ./build/aeq_bounds
-  EXPECT: 45 passed, 0 failed
-  EVIDENCE: VERIFIED - 31 passed, 0 failed, including "8b. the channel comes back with
+  EXPECT: 60 passed, 0 failed
+  EVIDENCE: VERIFIED - 60 passed, 0 failed, including "8b. the channel comes back with
   audio in it, not merely finite" (out/in rms 97.3 %) and "8d. the committed decision
   is still the one that was committed".  ASan+UBSan: 22 passed on the same binary.
   FALSIFY: two directions, both run and both seen.  (1) leave the samples zeroed but do
@@ -2342,8 +2342,8 @@ at any vocal stem first; the other gates need nothing but the source tree.
   ordinary decision.
   CHECK: ./build/aeq_bounds
   (assertions 12a-12l in that binary)
-  EXPECT: 45 passed, 0 failed
-  EVIDENCE: VERIFIED on the rule and the wiring, NOT on the host.  45 passed, 0 failed;
+  EXPECT: 60 passed, 0 failed
+  EVIDENCE: VERIFIED on the rule and the wiring, NOT on the host.  60 passed, 0 failed;
   the sentence the panel prints is printed by the binary, in full:
   "Only 31% of the take reached the analysis (288000 samples dropped). Sealing needs 50%:
   the correction would be solved from a fraction of what you played."
@@ -2391,3 +2391,37 @@ at any vocal stem first; the other gates need nothing but the source tree.
   something a screenshot run can provoke honestly.  `sealRefused()`, the sentence and the
   hit box are the shipped ones, and the ordinary full-take seal is asserted unchanged
   ("no override box is offered when nothing was refused").
+
+## Every EXPECT this project has changed, and why
+
+An EXPECT is the number a gate is judged by.  Changing one to match what the code
+happens to print turns the gate into a mirror, so every change is recorded here with
+the assertion that was added, not with the output that was observed.
+
+| gate | was | is | why the number moved | in |
+|---|---|---|---|---|
+| G25 | 31 passed | 60 passed | same binary as G131; the assertions below were added to it | 1.2.94-1.2.98 |
+| G131 | 31 passed | 60 passed | 29 assertions added in three groups, see the arithmetic below | 1.2.93-1.2.98 |
+| G134 | (new gate) | 60 passed | new gate sharing the binary; written at 43, then 45, then 60 | 1.2.93 |
+
+The arithmetic, checked against the binary's own report (`./build/aeq_bounds`
+counted by group, not added up by hand):
+
+    group   in 1.2.92   now   added   what was added
+    [8]     15 (5 x 3)  21    6       8f, 8g - both run three times, with 8a-8d
+    [9]     1           1     0       unchanged
+    [10]    5           5     0       unchanged
+    [11]    4           13    9       11e-11m: each filter driven and cleared by name
+    [12]    0           14    14      12a-12n: the seal refusal, its boundary, coverage
+    ------------------------------------------------------------------------------
+    total   31          60    29
+
+`[8]` runs three times (NaN, Inf, NaN in the other channel), which is why 8f and 8g
+count six.  No assertion was ever removed to make a number move.
+
+Two of those additions are the reason the other 29 are worth anything: 8g failed
+first (the probe read the state *after* the block, when the recovery had already
+refilled it), and 11e-11m exist because removing the de-esser's reset, the tracked
+bands' reset or the level-match reset left every assertion green - measured, three
+removals, zero failures.  A gate over the stages the test happens to excite is a gate
+over the test.

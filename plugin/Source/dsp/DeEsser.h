@@ -28,6 +28,12 @@ public:
         lowA_.reset(); lowB_.reset(); hiA_.reset(); hiB_.reset();
         env_ = 0.0; grDb_ = 0.0;
     }
+    // the detectors and the envelope this stage remembers
+    double stateEnergy() const {
+        return std::abs(lowA_.z1) + std::abs(lowA_.z2) + std::abs(lowB_.z1) + std::abs(lowB_.z2)
+             + std::abs(hiA_.z1) + std::abs(hiA_.z2) + std::abs(hiB_.z1) + std::abs(hiB_.z2)
+             + std::abs(env_) + std::abs(grDb_);
+    }
     void setAttackRelease(double attackMs, double releaseMs) {
         aAtt_ = std::exp(-1.0 / (0.001 * std::max(attackMs, 0.1) * fs_));
         aRel_ = std::exp(-1.0 / (0.001 * std::max(releaseMs, 1.0) * fs_));

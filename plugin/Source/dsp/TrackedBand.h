@@ -104,6 +104,19 @@ public:
         snap_ = false;
         loudDb_ = tuning_.loudRefDb;
     }
+    // Delay-line and envelope memory only.  `levelDb_`/`env_` are *sentinel* values after
+    // a reset (-120 dB means "nothing measured"), and counting them would make a correctly
+    // cleared filter look poisoned; `logFc_` is the band's own tuning, which a reset
+    // deliberately keeps.  So: the filters' two poles each, and the pitch vote that is this
+    // band's memory of a voice.
+    double stateEnergy() const {
+        double e = std::abs(gainDb_) + std::abs(f0_) + std::abs(pendingHz_)
+                 + std::abs(double(votes_)) + std::abs(unvoicedSec_);
+        for (const auto& c : ch_)
+            e += std::abs(c.det.ic1) + std::abs(c.det.ic2)
+               + std::abs(c.bell.ic1) + std::abs(c.bell.ic2);
+        return e;
+    }
 
     void setTuning(const Tuning& t) {
         tuning_ = t;

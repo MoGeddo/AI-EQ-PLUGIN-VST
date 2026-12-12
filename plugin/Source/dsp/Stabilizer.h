@@ -102,6 +102,16 @@ public:
         }
         totalGrDb_ = 0.0;
     }
+    // every band's detector, its bell's two poles, and the two numbers that drive it
+    double stateEnergy() const {
+        // Same rule: poles and applied gain, not the -120 dB sentinels that a reset is
+        // *supposed* to leave behind.
+        double e = std::abs(totalGrDb_);
+        for (const auto& b : bands_)
+            e += std::abs(b.det.ic1) + std::abs(b.det.ic2)
+               + std::abs(b.bell.ic1) + std::abs(b.bell.ic2) + std::abs(b.grDb);
+        return e;
+    }
 
     void setAmount(double a) { amount_ = std::clamp(a, 0.0, 1.0); }
 

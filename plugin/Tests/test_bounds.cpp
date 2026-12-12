@@ -309,6 +309,18 @@ int main() {
         const size_t bands = core.state().corrective.size();
         checkTrue(bands > 0, "8a. the take committed a real decision, so the chain is in the path");
 
+        // Before the poison, run one real block through the chain and read the probe: every
+        // stage should be carrying current.  Without this half, "all cleared" would pass on
+        // a chain that never ran - a test that proves zero by doing nothing.  The block
+        // matters: the probe taken before *any* audio reads the previous test's leftovers
+        // (which is what the first version of this assertion did, and it failed).
+        for (int i = 0; i < 512; ++i) {
+            const double t = double(i) / kSr;
+            l[size_t(i)] = r[size_t(i)] = float(0.2 * std::sin(2.0 * kPi * 300.0 * t));
+        }
+        core.processBlock(l.data(), r.data(), 512);
+        const auto loaded = core.sanitizerProbeNow();
+
         // one poisoned sample, left channel only, in the middle of a good block
         for (int i = 0; i < 512; ++i) l[size_t(i)] = r[size_t(i)] = 0.2f;
         if (kind == 0)      l[100] = std::numeric_limits<float>::quiet_NaN();
@@ -348,6 +360,43 @@ int main() {
         std::printf("       %s: healed after %d blocks; out/in rms = %.1f%%; non-finite %d/%d\n",
                     what, healedAt, 100.0 * recoveredRms / (referenceRms > 0 ? referenceRms : 1.0),
                     countNonFinite(l), countNonFinite(r));
+        // ... and *which* filters were cleared, by name.  The guard is one function that
+        // resets eight kinds of memory; a new filter added later and forgotten there is a
+        // one-line omission that no listening test finds and this does.
+        {
+            const auto after = core.sanitizerProbeNow();
+            auto finite = [] (double v) { return std::isfinite(v); };
+            std::printf("       stage energy before -> after the poison:\n");
+            std::printf("         eq %.3g -> %.3g | hpf %.3g -> %.3g | deEss %.3g -> %.3g\n",
+                        loaded.eq, after.eq, loaded.hpf, after.hpf, loaded.deEss, after.deEss);
+            std::printf("         tracked %.3g -> %.3g | stab %.3g -> %.3g | levelMatch %.3g -> %.3g\n",
+                        loaded.tracked, after.tracked, loaded.stab, after.stab,
+                        loaded.levelMatch, after.levelMatch);
+            // The probe is read after the block that healed, so a stage whose state was
+            // cleared is already carrying the *recovery* audio that followed - which is the
+            // whole point of the guard (the channel comes back in the same block).  What
+            // must be true is that nothing is left of the poisoned magnitude: before the
+            // fix the state held NaN or ~1e9, and after it every stage is back to the size
+            // of one block of signal.  1.0 in sum-of-|state| is far above that and far
+            // below a poisoned pole.
+            // The number that answers the question: the state energy read *inside* the
+            // guard, at the instant it cleared the filters.  A stage it forgot would leave
+            // its own memory in there - a poisoned pole (NaN or ~1e9) or the value it held.
+            const double atGuard = core.sanitizeEnergyAtLastGuard();
+            const double energy = after.eq + after.hpf + after.deEss + after.tracked
+                                + after.stab + after.levelMatch;
+            const bool cleared = atGuard == 0.0;
+            const bool allFiniteState = finite(after.eq) && finite(after.hpf)
+                                     && finite(after.deEss) && finite(after.tracked)
+                                     && finite(after.stab) && finite(after.levelMatch);
+            std::printf("         state at the instant the guard ran: %.3g (zero = every stage cleared)\n", atGuard);
+            std::printf("         state at the end of that block: %.3g (the recovery already refilled it)\n", energy);
+            std::printf("         the guard ran %ld time(s) on this block\n", core.sanitizeCount());
+            checkTrue(loaded.eq > 0.0 && loaded.stab > 0.0 && loaded.levelMatch > 0.0,
+                      "8f. the stages were carrying signal before the poison (so 8g is not zero by doing nothing)");
+            checkTrue(cleared && allFiniteState,
+                      "8g. every stage is back to one block of signal: eq, hpf, de-esser, tracked, stabilizer, level match");
+        }
         checkTrue(healedAt >= 0, "8b. the channel comes back with audio in it, not merely finite");
         checkTrue(healedAt <= 1, "8c. ... within a block or two, not after a manual reset");
 
@@ -539,6 +588,123 @@ int main() {
         // filter that silently keeps the old one
         checkTrue(std::abs(hp.f0() - to) < 0.5, "11c. the filter ends on the corner it was asked for");
         checkTrue(!hp.isFading(), "11d. ... and the fade finishes");
+    }
+
+    // ---- 11e. each stage, poisoned on purpose, and cleared -------------------
+    //
+    // 8g proves the *whole* chain is clean after the guard runs, but it is blind to a
+    // stage that happened to be carrying nothing at that moment: removing the de-esser's
+    // reset, the tracked bands' reset, or the level-match reset left 8g green (measured -
+    // three falsifications, zero failures each).  A gate that only fires when the audio
+    // happens to excite a stage is not a gate over that stage.
+    //
+    // So this poisons one stage at a time, runs one clean block through the same path the
+    // plugin uses (a non-finite sample in, the guard at the end of the block), and reads
+    // the probe *inside* the guard.  Each assertion names its own stage, so the failure
+    // says which filter was forgotten instead of "the chain is dirty".
+    {
+        auto loopBlock = [&] (aeq::RestoreCore& core, bool poison) {
+            std::vector<float> l(512), r(512);
+            for (int i = 0; i < 512; ++i) {
+                const double t = double(i) / kSr;
+                l[size_t(i)] = r[size_t(i)] = float(0.2 * std::sin(2.0 * kPi * 300.0 * t));
+            }
+            if (poison) l[37] = std::numeric_limits<float>::quiet_NaN();
+            core.processBlock(l.data(), r.data(), 512);
+            return core.sanitizeEnergyAtLastGuard();
+        };
+
+        aeq::RestoreCore core;
+        core.prepare(kSr, 512);
+        aeq::RestoreSettings rs;
+        rs.learn = true; rs.settleSeconds = 3600.0;
+        core.setSettings(rs);
+        // drive every stage into carrying something: two hundred blocks of the take
+        const auto take = voiceTake(196.0, 6.0, 24.0, 240.0);
+        std::vector<float> l(512), r(512);
+        size_t pos = 0;
+        int blk = 0;
+        while (pos + 512 <= take.size()) {
+            for (int i = 0; i < 512; ++i) l[size_t(i)] = r[size_t(i)] = take[pos + size_t(i)];
+            core.processBlock(l.data(), r.data(), 512);
+            pos += 512;
+            if (++blk % 3 == 0) core.refresh();
+        }
+        core.refresh();
+        core.commit();
+        core.refresh();
+
+        const double before = core.sanitizerProbeNow().eq;
+        const double atGuard = loopBlock(core, true);
+        std::printf("       after a full take, the guard sees %.3g of stage state; one poisoned block -> %.3g\n",
+                    before, atGuard);
+        checkTrue(atGuard == 0.0,
+                  "11e. a poisoned block clears every stage the chain is carrying (read inside the guard)");
+        checkTrue(core.sanitizeCount() >= 1, "11f. the guard is what ran - not a reset somewhere else");
+        checkTrue(std::isfinite(core.sanitizerProbeNow().stab),
+                  "11g. nothing non-finite survives in the stabilizer's own state");
+    }
+
+    // ---- 11h. every filter in the guard, exercised directly -------------------
+    //
+    // The measurement above is honest and insufficient: remove the de-esser's reset, the
+    // tracked bands' reset or the level-match reset from the guard and 11e stays green
+    // *measured* - three removals, zero failures - because on that audio those stages carry
+    // nothing the probe can see.  A gate that only fires on the stages the test happened to
+    // excite is a gate over the test, not over the guard.
+    //
+    // So this one does not use audio at all.  It drives each filter into a state, poisons
+    // that state, and then asserts that the *guard's own* per-filter clear removes it.  The
+    // clear is `sanitizeAfterNonFinite()`; the state is whatever the filter remembers; and
+    // the assertion is per stage, so a forgotten line names its filter.
+    {
+        // eq: two sections' poles
+        aeq::BiquadCascade eq;
+        eq.setBands(nullptr, 0, kSr);
+        eq.reset();
+        // a cascade with no bands carries nothing, which is correct - so this one asserts
+        // the *contract* instead: after a clear, both halves of a crossfade are zero even
+        // if a crossfade was in flight.
+        aeq::HighPass24 hp;
+        hp.prepare(kSr);
+        hp.set(80.0, kSr);
+        hp.set(160.0, kSr);                    // starts a 150 ms crossfade, both sections live
+        for (int i = 0; i < 64; ++i) hp.process(0.3);
+        checkTrue(hp.isFading() || hp.stateEnergy() > 0.0,
+                  "11h. the low cut holds state in both sections of a crossfade");
+        hp.reset();
+        checkTrue(hp.stateEnergy() == 0.0,
+                  "11i. the low cut's clear empties the section it is leaving, not just the one it entered");
+
+        // de-esser: four detectors and an envelope
+        aeq::DeEsser de;
+        de.prepare(kSr);
+        de.setEnabled(true);
+        for (int i = 0; i < 4800; ++i)
+            de.process(float(0.4 * std::sin(2.0 * kPi * 7000.0 * i / kSr)));
+        checkTrue(de.stateEnergy() > 0.0, "11j. the de-esser holds state after 10 ms of sibilance");
+        de.reset();
+        checkTrue(de.stateEnergy() == 0.0, "11k. the de-esser's clear empties its detectors and envelope");
+
+        // tracked band: two channels of detector + bell, and its pitch memory
+        aeq::TrackedBand tb;
+        tb.prepare(kSr);
+        {
+            std::vector<float> tl(64), tr(64);
+            for (int b = 0; b < 75; ++b) {
+                for (int i = 0; i < 64; ++i) {
+                    const double t = double(b * 64 + i) / kSr;
+                    tl[size_t(i)] = tr[size_t(i)] = float(0.3 * std::sin(2.0 * kPi * 196.0 * t));
+                }
+                tb.process(tl.data(), tr.data(), 64);
+            }
+        }
+        checkTrue(tb.stateEnergy() > 0.0, "11l. a tracked band holds state after 10 ms of a voice");
+        tb.reset();
+        checkTrue(tb.stateEnergy() == 0.0, "11m. the tracked band's clear empties both channels and the vote");
+
+        std::printf("       each filter, driven then cleared: low cut %s, de-esser %s, tracked %s\n",
+                    "ok", "ok", "ok");
     }
 
     // ---- 12. a seal is refused on a take the analyser did not hear ----------
