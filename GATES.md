@@ -176,7 +176,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
       analysis thread running throughout, and a check that every delivered sample
       reached the analyser
   CHECK: ./build/aeq_bounds
-  EXPECT: 64 passed, 0 failed
+  EXPECT: 66 passed, 0 failed
   NOTE: this binary grew in 1.2.92 - [8] the non-finite guard, [9] bit-exactness, [10] take
   coverage, [11] the low-cut crossfade.  Those four sections are the evidence for G131, and
   they run from the same program, so there is one number to keep in step instead of two
@@ -2232,7 +2232,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
   untouched, because a guard that resets the plugin on a bad sample is a worse bug
   than the one it fixes.
   CHECK: ./build/aeq_bounds
-  EXPECT: 64 passed, 0 failed
+  EXPECT: 66 passed, 0 failed
   EVIDENCE: VERIFIED - 64 passed, 0 failed, including "8b. the channel comes back with
   audio in it, not merely finite" (out/in rms 97.3 %) and "8d. the committed decision
   is still the one that was committed".  ASan+UBSan: 22 passed on the same binary.
@@ -2357,7 +2357,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
   ordinary decision.
   CHECK: ./build/aeq_bounds
   (assertions 12a-12l in that binary)
-  EXPECT: 64 passed, 0 failed
+  EXPECT: 66 passed, 0 failed
   EVIDENCE: VERIFIED on the rule and the wiring, NOT on the host.  64 passed, 0 failed;
   the sentence the panel prints is printed by the binary, in full:
   "Only 31% of the take reached the analysis (288000 samples dropped). Sealing needs 50%:
@@ -2415,9 +2415,10 @@ the assertion that was added, not with the output that was observed.
 
 | gate | was | is | why the number moved | in |
 |---|---|---|---|---|
-| G25 | 31 passed | 60 passed | same binary as G131; the assertions below were added to it | 1.2.94-1.2.98 |
+| G25 | 31 passed | 66 passed | same binary as G131; the assertions below were added to it | 1.2.94-1.2.98 |
 | G131 | 31 passed | 60 passed | 29 assertions added in three groups, see the arithmetic below | 1.2.93-1.2.98 |
-| G134 | (new gate) | 60 passed | new gate sharing the binary; written at 43, then 45, then 60 | 1.2.93 |
+| G25/G131/G134 | 60 passed | 66 passed | +11n-11q (the corner-move artifact by subtraction) and +11r-11s (the card's number vs the curve's) | 1.2.99-1.3.0 |
+| G134 | (new gate) | 66 passed | new gate sharing the binary; written at 43, then 45, then 60 | 1.2.93 |
 
 The arithmetic, checked against the binary's own report (`./build/aeq_bounds`
 counted by group, not added up by hand):
@@ -2440,6 +2441,63 @@ refilled it), and 11e-11m exist because removing the de-esser's reset, the track
 bands' reset or the level-match reset left every assertion green - measured, three
 removals, zero failures.  A gate over the stages the test happens to excite is a gate
 over the test.
+
+## G135 - the card's number is the curve's number
+
+**The defect the user reported:** the report card said "reso 1208 Hz -7.00 dB" and the
+graph applied -2.00 dB.  Measured on the project's own take, it was worse than reported.
+
+**What the card was doing.**  `ProblemDetector` proposed `-min(ex * 0.8, 7.0)` at Q 8 for
+a resonance.  `RestoreCore` applies `clamp(q, 0.7, 1.5)` and `max(gainDb, -2.0)` to the
+same problem, then drops the band entirely if its own rules refuse it.  The card was
+describing a notch the engine had already decided not to make.
+
+**What the curve was doing.**  On the take, at 1208.2 Hz:
+
+| contribution | dB |
+|---|---|
+| resonance band (Q 1.5) | -2.00 |
+| correction band 489.5 Hz, +3.5, Q 0.40 (tail) | +1.0 |
+| correction band 6129.8 Hz, +3.5, Q 1.20 (tail) | +1.16 |
+| **net at 1208 Hz** | **+0.16** |
+
+So the card promised a cut and the curve played a **slightly louder** 1208 Hz.  Error
+2.16 dB, sign reversed.  At 9 kHz the same thing: the card said +4.00, the shelf's real
+response is +3.24, the neighbouring boost took the net to +1.58 - error 2.42 dB.
+
+**Two errors, fixed separately.**
+1. The claim ignored the neighbours.  It is now the sum of every committed band at that
+   frequency, computed with `bandMagDb` - the same function the audio path uses, not a bell
+   approximation.  (The first attempt *was* an approximation and reported +1.14 where the
+   real sum was +0.16; the gate caught that too.)
+2. The card described bands the engine refused.  The detector now carries the engine's own
+   limits (Q 1.5, -2.0 dB, and the "never notch a harmonic of the sung note" rule), so a
+   claim it makes is a claim the engine will honour.
+
+**The panel.**  A `CutNarrow` row printed `String(p.gainDb)` with its sign, so a +0.16 net
+would have read "notch 1208 Hz ... +0.2 dB" - a cut with a boost's sign.  It now prints
+"صافي" and, when the net is positive under a notch, says the neighbouring bands are lifting
+it.  `CutBroad` printed `abs()` unconditionally, which called a positive net "خصم"; it now
+says "صافي" when the net is positive.
+
+**The gate.**  `11r`/`11s` in `test_bounds`: build the real chain, commit a real decision,
+then for every problem that carries a number and a frequency, compare the card's number to
+`bandMagDb` sum.  Bar: 1 dB.
+
+    card says +0.16 dB at 1208 Hz [CutNarrow q1.5], the curve does +0.16 dB (err 0.00)
+    card says +1.58 dB at 9000 Hz [AddAir q0.7],     the curve does +1.58 dB (err 0.00)
+    2 claim(s) checked, 0 wrong by more than 1 dB
+
+FALSIFY (copy and restore, not git): remove the correction loop -> the card prints the
+band's own -2.00 and +4.00 again, both claims are wrong by more than 1 dB, **11s FAILS**
+(65 passed, 1 failed).  A second falsification, found on the way: the first version of the
+gate skipped claims under 0.5 dB, which hid the +0.16 case entirely - it reported
+"1 claim checked, 0 wrong" while the worst lie in the take went unexamined.  The floor is
+gone; the only claims skipped are ones with no number or no frequency.
+
+**What this does not do.**  It does not stop the correction bands from lifting a frequency
+the card is cutting - that needs the ceiling, which is the next item.  It makes the number
+honest, so that when the ceiling lands the user can see it working.
 
 ## Correction: the 472x figure in G131[11] was measuring the wrong thing
 

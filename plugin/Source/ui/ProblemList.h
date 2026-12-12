@@ -100,12 +100,21 @@ private:
             // line read wrong, and they were the one construct that could take the
             // DirectWrite layout down when a card was drawn offscreen.
             case aeq::Action::CutBroad:
-                actionText = u8 ("خصم ") + juce::String (std::abs (p.gainDb), 1) + " dB عند "
+                actionText = (p.gainDb < 0.0 ? u8 ("خصم ") : u8 ("صافي "))
+                           + juce::String (std::abs (p.gainDb), 1) + " dB عند "
                            + juce::String (int (p.freq)) + u8 (" هرتز · عرض ") + juce::String (p.q, 1);
                 break;
             case aeq::Action::CutNarrow:
+                // The number is the net of the whole curve at that frequency, so it can
+                // come out positive: a -2 dB notch under a +3.5 dB shelf's tail lands at
+                // +0.16, and the panel used to print "notch 1208 Hz ... +0.2 dB" - a cut
+                // promised with a boost's sign.  Say which it is; a positive net under a
+                // notch is the one case the user must not read as "it worked".
                 actionText = u8 ("notch عند ") + juce::String (int (p.freq)) + u8 (" هرتز · عرض ")
-                           + juce::String (p.q, 1) + " · " + juce::String (p.gainDb, 1) + " dB";
+                           + juce::String (p.q, 1) + u8 (" · صافي ")
+                           + (p.gainDb < 0.0 ? juce::String (p.gainDb, 1) + " dB"
+                                             : u8 ("+") + juce::String (p.gainDb, 1)
+                                               + u8 (" dB (باندات الجنب بترفعه)"));
                 break;
             case aeq::Action::RaiseHpf:
                 actionText = u8 ("قصّ تحت ") + juce::String (int (p.freq)) + " Hz";

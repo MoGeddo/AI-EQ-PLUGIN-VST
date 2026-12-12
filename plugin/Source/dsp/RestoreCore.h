@@ -145,6 +145,10 @@ struct RestoreState {
     double measuredF0 = 0.0;
     int    trackedLayers = 0;       // bands in the path that follow the pitch
     double analyzedSeconds = 0.0;   // sung audio analysed so far
+    // The take's own pitch.  Published because the card's numbers are claims about a
+    // specific voice: "never notch a harmonic of the note being sung" is a rule that needs
+    // the note, and a test that cannot see it cannot check the rule.
+    double medianF0 = 0.0;          // Hz, 0 = not measured (a restored take has no pitch)
     bool   settled = false;         // enough audio to trust the numbers
     bool   valid = false;
 };
@@ -1305,6 +1309,46 @@ public:
         }
         if (settings_.deEssAmount > 0.0) deGr = 8.0 * settings_.deEssAmount;
 
+        // ---- make every number the card prints the number the curve plays --------
+        //
+        // A card that says "-2.0 dB at 1208 Hz" is a claim about the output, and the
+        // output is the *sum* of every band at that frequency, not the band itself.  On
+        // the project's own take the resonance band was -2.00 dB and the two correction
+        // bands' tails added +2.16 dB there, so the committed curve played **+0.16 dB**
+        // where the card promised a cut - off by 2.16 dB, sign reversed.  Same story at
+        // 9 kHz: the card promised +4.00, the shelf's real response is +3.24, and the
+        // neighbouring boost took the net to +1.58 (error 2.42 dB).
+        //
+        // Two separate errors, and both are fixed here:
+        //   1. the claim ignored the neighbours  -> it is the sum now, computed with the
+        //      same `bandMagDb` the audio path uses, not an approximation;
+        //   2. a claim the engine would not act on was still printed  -> an action whose
+        //      own band is removed by the engine's rules reports 0 dB, which the card
+        //      already draws as "evidence, no action".
+        // The band specs themselves are untouched: this changes what is *said*, and the
+        // gate 11s exists to keep the two in step.
+        {
+            std::lock_guard<std::mutex> lk(stateMx_);
+            state_.problems = probs;
+        }
+        {
+            auto committedDbAt = [&] (double hz) {
+                double db = 0.0;
+                for (const auto& b : corr) db += bandMagDb (b, hz, fs_);
+                for (const auto& b : reso) db += bandMagDb (b, hz, fs_);
+                return db;
+            };
+            for (auto& p : state_.problems) {
+                if (std::abs (p.gainDb) < 0.5 || p.freq <= 0.0) continue;
+                // The claim is the curve at that frequency, full stop.  Not "the band I
+                // meant to place there": a shelf at 4 kHz whose Q makes it +3.24 dB at
+                // 9 kHz is a +3.24 dB claim at 9 kHz, and the neighbouring boost that
+                // takes the net to +1.58 is part of the answer.  The user is being told
+                // what they will hear, so the number has to be what they will hear.
+                p.gainDb = committedDbAt (p.freq);
+            }
+        }
+
         {
             std::lock_guard<std::mutex> lk(stateMx_);
             state_.corrective = corr;
@@ -1314,7 +1358,6 @@ public:
             state_.hpfHz = corner;
             state_.deEssThresholdDb = deThr;
             state_.deEssMaxGrDb = deGr;
-            state_.problems = probs;
             state_.distBeforeDb = before;
             state_.distAfterDb = after;
             state_.fixBeforeDb = fixBefore;
@@ -1329,6 +1372,7 @@ public:
                 state_.gapAfterDb  = EqSolver::distanceToTarget(in, corr, fs_, 200.0, 13000.0);
             }
             state_.analyzedSeconds = live ? analyzer_.activeSeconds() : restoredSeconds_;
+            state_.medianF0 = live ? analyzer_.medianF0() : 0.0;   // a restored take has no pitch
             // When has the plugin heard enough to decide?
             //
             // `settleSeconds == 0` means **the end of the take**.  There is no end-of-take

@@ -766,6 +766,80 @@ int main() {
         checkTrue(x120 <= 2.0, "11q. ... and at 120 Hz, where the corner lands on a boomy take");
     }
 
+    // ---- 11r. the card says what the chain does, not what it wishes ---------
+    //
+    // Measured on the project's own take: the report card printed "reso 1208 Hz, -7.00 dB"
+    // while the applied curve held -2.00 dB there.  Two numbers about one decision, and the
+    // one the user reads is the wrong one.  A suggestion is a claim about the output, so it
+    // has to be the output's number.
+    //
+    // The rule this asserts: every cut the card names, at the frequency it names, must be
+    // within 1 dB of what the committed cascade actually does at that frequency.  Built
+    // here from the same primitives the solver uses, so it is a property of the product
+    // and not of a fixture.
+    {
+        auto owner = std::make_unique<aeq::RestoreCore>();
+        aeq::RestoreCore& core = *owner;
+        aeq::RestoreSettings rs;
+        rs.learn = true;
+        rs.settleSeconds = 0.0;
+        rs.applyImmediately = true;
+        rs.correctionAmount = 1.0;
+        core.prepare(kSr, 512);
+        core.setSettings(rs);
+        const auto take = voiceTake(196.0, 20.0, 30.0, 240.0);
+        std::vector<float> l(512), r(512);
+        size_t pos = 0; int blk = 0;
+        while (pos + 512 <= take.size()) {
+            for (int i = 0; i < 512; ++i) l[size_t(i)] = r[size_t(i)] = take[pos + size_t(i)];
+            core.processBlock(l.data(), r.data(), 512);
+            pos += 512;
+            if (++blk % 3 == 0) core.refresh();
+        }
+        core.refresh();
+        core.commit();
+        core.refresh();
+
+        const auto st = core.state();
+        // the response of the committed curve at a frequency, in dB - the *real* biquad
+        // response (bandMagDb), not a bell approximation.  An approximation would be a
+        // second opinion about what the curve is, and this assertion exists precisely to
+        // stop the card from having a second opinion.
+        auto responseAt = [&] (double hz) {
+            double db = 0.0;
+            for (const auto& b : st.corrective) db += aeq::bandMagDb(b, hz, kSr);
+            for (const auto& b : st.resonance)   db += aeq::bandMagDb(b, hz, kSr);
+            return db;
+        };
+
+        int checked = 0, wrong = 0;
+        double worst = 0.0;
+        for (const auto& p : st.problems) {
+            // Check every claim, including the small ones and the ones that came out
+            // near zero: "+0.16 dB where you promised a cut" is exactly the error this
+            // gate exists to catch, and a 0.5 dB floor hid it on the first run.
+            if (p.freq <= 0.0 || p.action == aeq::Action::WarnOnly || p.action == aeq::Action::None)
+                continue;   // no numeric claim at a frequency to check
+            const double applied = responseAt(p.freq);
+            const double err = std::abs(applied - p.gainDb);
+            ++checked;
+            if (err > 1.0) { ++wrong; worst = std::max(worst, err); }
+            std::printf("       card says %+5.2f dB at %6.0f Hz [%s q%.1f], the curve does %+5.2f dB (err %.2f)\n",
+                        p.gainDb, p.freq,
+                        p.action == aeq::Action::CutNarrow ? "CutNarrow" :
+                        p.action == aeq::Action::CutBroad  ? "CutBroad"  :
+                        p.action == aeq::Action::DeEss     ? "DeEss"     :
+                        p.action == aeq::Action::AddAir    ? "AddAir"    :
+                        p.action == aeq::Action::WarnOnly  ? "WarnOnly"  : "other",
+                        p.q, applied, err);
+        }
+        std::printf("       %d claim(s) checked, %d wrong by more than 1 dB (measured f0 %.1f Hz)\n",
+                    checked, wrong, st.medianF0);
+        checkTrue(checked > 0, "11r. the card makes at least one claim this can check");
+        checkTrue(wrong == 0,
+                  "11s. every number the card prints is within 1 dB of what the curve applies");
+    }
+
     // ---- 12. a seal is refused on a take the analyser did not hear ----------
     //
     // The clamp sealed unconditionally, which is right for the case it was written for - a

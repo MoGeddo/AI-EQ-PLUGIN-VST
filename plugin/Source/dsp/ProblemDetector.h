@@ -420,9 +420,39 @@ public:
             const bool sharp = (ex - shoulder) > 2.0;
             const bool stable = m.excessSd[i] < std::max(3.0, 0.9 * ex);
             if (sharp && stable) {
+                // The card's number is a claim about the output, so it has to be the
+                // output's number.  It used to suggest `-min(ex * 0.8, 7.0)` at Q 8 while
+                // the engine applies `clamp(q, 0.7, 1.5)` and `max(gainDb, -2.0)` to the
+                // same problem - so on the project's own take the card said "-7.00 dB at
+                // 1208 Hz" and the committed curve did **+1.14 dB** there.  Measured:
+                // error 8.14 dB, sign reversed.
+                //
+                // Two of the three reasons were the wrong number and the wrong Q.  The
+                // third is the one that mattered: 1208 Hz on a 196 Hz voice is 6.16 x f0 -
+                // the sixth harmonic - and the engine refuses to notch a harmonic of the
+                // note being sung (RestoreCore: `k = round(freq/f0)`, skip when
+                // `k >= 2 && |freq/f0 - k|/k < 0.03`) because it is heard as the voice
+                // going thin.  The engine was right and the card was describing a notch it
+                // had already decided not to make.
+                //
+                // So the suggestion carries the engine's own limits, and it makes no claim
+                // at all when the engine's own rules would refuse the band - gainDb 0 means
+                // "reported as evidence, no action", which the card already knows how to
+                // draw.
+                const double kEngineQ      = 1.5;   // RestoreCore: clamp(p.q, 0.7, 1.5)
+                const double kEngineMaxDb  = 2.0;   // RestoreCore: max(p.gainDb, -2.0)
+                const double kHarmonicBand = 0.03;  // RestoreCore: |f/f0 - k| / k < 0.03
+                bool singable = false;              // a harmonic of the note, or the note
+                if (m.medianF0 > 0.0) {
+                    const double k = std::round(f / m.medianF0);
+                    singable = (k < 2.0) || (std::abs(f / m.medianF0 - k) / k < kHarmonicBand);
+                }
+                const double claimDb = singable
+                                     ? 0.0
+                                     : std::max(-std::min(ex * 0.8, kEngineMaxDb), -kEngineMaxDb);
                 resoFound.push_back({"reso", "رنين ثابت (غرفة/مايك)",
                                      fmt("%.0f Hz ثابت على مدى الأداء (متوسط +%.1f dB، تغيّر %.1f dB)", {f, ex, m.excessSd[i]}),
-                                     sev(ex, 4.5, 9.0), f, 8.0, -std::min(ex * 0.8, 7.0), Action::CutNarrow});
+                                     sev(ex, 4.5, 9.0), f, kEngineQ, claimDb, Action::CutNarrow});
             }
         }
         // Only the three strongest are worth saying out loud.  A list of twenty
