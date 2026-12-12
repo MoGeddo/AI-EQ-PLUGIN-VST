@@ -2668,3 +2668,24 @@ songs in folder order are calibration**, the remaining **9 are hold-out** - fixe
 position so a split cannot be re-rolled to make a number look better.  Only the `(Dry)`
 versions are measured; the `(Reverb)` copies are the same vocal with the reverb kept.
 Usage, as the user specified: pick the ceiling on calibration, check it on hold-out.
+
+## G140 - the test that CI could not run (stack, not logic)
+
+The Windows build failed on this branch with `aeq_bounds exit: -1073741571`, which is
+0xC00000FD - a **stack overflow**, not a failed assertion.  The Linux gate was green the
+whole time, because Linux gives a thread 8 MB and Windows gives the main thread 1 MB.
+
+**The cause.**  `sizeof(aeq::RestoreCore)` is **613.8 KB** - the cascade, the analysers,
+the rings.  `test_bounds` declared one on the stack in **18 places**, and the assertions
+added in this branch pushed the total past what Windows has.  Measured with
+`-fstack-usage`: `main()` alone was 4 KB *after* the fix; before it, each of those 18
+frames carried 614 KB.
+
+**The fix** is at the declaration, not at the stack size: every `aeq::RestoreCore core;`
+in the test is now `std::make_unique` - the object is the same size, it simply lives where
+a 614 KB object belongs.  A bigger stack would have hidden the next 600 KB as quietly.
+
+This is worth recording because of *how* it failed: the gate reported "a host was allowed
+to break the plugin - do not load this build in a DAW", which is the right warning for a
+crash and the wrong diagnosis for a test that ran out of stack.  A red gate whose message
+misdescribes the cause costs the same as a green one that should have been red.

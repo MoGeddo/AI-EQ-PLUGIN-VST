@@ -615,7 +615,8 @@ int main() {
             return core.sanitizeEnergyAtLastGuard();
         };
 
-        aeq::RestoreCore core;
+        auto coreOwner = std::make_unique<aeq::RestoreCore>();
+        aeq::RestoreCore& core = *coreOwner;
         core.prepare(kSr, 512);
         aeq::RestoreSettings rs;
         rs.learn = true; rs.settleSeconds = 3600.0;
@@ -1077,7 +1078,8 @@ int main() {
         // that says "I only heard 59 % of your take" when it heard all of it teaches people
         // to press SEAL ANYWAY without reading the number.
         {
-            aeq::RestoreCore core;
+            auto coreOwner = std::make_unique<aeq::RestoreCore>();
+        aeq::RestoreCore& core = *coreOwner;
             core.prepare(48000.0, 512);
             aeq::RestoreSettings s2;
             s2.learn = true; s2.settleSeconds = 3600.0;
