@@ -69,6 +69,14 @@ constexpr float kStopTop = 452.0f, kStopBottom = 468.0f;   // the label above th
 constexpr float kRibbonTop = 474.0f, kRibbonBottom = 500.0f;
 constexpr float kCaptionTop = 506.0f, kCaptionBottom = 524.0f;
 
+// The listen keys live on the caption row, right-aligned, and they are small on purpose:
+// this is a monitoring control, not a feature of the instrument.  The banner is a band of
+// its own above the caption row, drawn only while a mode is on - a permanent sign, in the
+// place the eye already returns to (the row that ends the graph).
+constexpr float kListenKeyH = 22.0f;
+constexpr float kListenKeyW = 74.0f;
+constexpr float kListenGap  = 6.0f;
+
 // The copy, in English.  Short enough to stay one line at the larger type, and it still
 // says what the instrument does rather than what it would like to be.
 const char* kTagline   = "listens to the whole take; you stop it";
@@ -690,6 +698,22 @@ String AeqAudioProcessorEditor::autoReadoutText() const {
     return String (aeq::copy::autoLine (f));
 }
 
+// The row that carries the dry-signal sentence, as a box - so the gate can ask whether it
+// fits and whether it collides with the line beside it.  It used to be computed inline in
+// the paint code and clamped with `jmin (ink, pill width)`, which drew a 100 px Arabic
+// sentence into a 60 px box and let it run under the readout to its left; the CI render of
+// 1.3.3 (`ui-product.png`) shows the two printed through each other under the pill.
+Rectangle<int> AeqAudioProcessorEditor::drySentenceRow() const {
+    const auto facts = panelFacts();
+    const String t = aeq::ui::u8 (aeq::copy::bypassSentence (facts).c_str());
+    if (t.isEmpty()) return {};
+    const float sy = float (getHeight()) / kDesignH;
+    const auto pill = sealPill();
+    const auto ink = aeq::ui::measure (t, kCap * 0.82f * sy);
+    return { pill.getX(), pill.getBottom() + roundToInt (3.0f * sy),
+             roundToInt (ink + 2.0f), roundToInt (kCap * sy) };
+}
+
 Rectangle<int> AeqAudioProcessorEditor::autoReadout() const {
     const float sy = float (getHeight()) / kDesignH;
     const auto f = panelFacts();
@@ -700,7 +724,15 @@ Rectangle<int> AeqAudioProcessorEditor::autoReadout() const {
     // it double-counts the tracking when it is added to a width that already has it.
     const float w = trackedInk (s, kMicro * sy, kReadoutTrack, Face::Regular) + kReadoutSlack * sy;
     const auto pill = sealPill();
-    return { pill.getRight() - roundToInt (w),
+    // The row is shared with the dry-signal sentence, which starts at the pill's LEFT edge
+    // and is as wide as its own Arabic.  So the readout is placed from the sentence's right
+    // edge, not from the pill's: two lines on one row, measured against each other instead
+    // of drawn on top of each other.
+    const auto dry = drySentenceRow();
+    float right = float (pill.getRight());
+    if (! dry.isEmpty())
+        right = jmax (float (pill.getRight()), float (dry.getRight()) + 14.0f * sy);
+    return { roundToInt (right - w),
              pill.getBottom() + roundToInt (4.0f * sy), roundToInt (w),
              roundToInt (kMicro * sy * 1.35f) };
 }
@@ -793,6 +825,9 @@ Rectangle<int> AeqAudioProcessorEditor::controlBounds (Control c) const {
             for (const auto& r : rects) all = all.getUnion (r);
             return all;
         }
+        case Control::ListenDelta: return listenKey (0);
+        case Control::ListenBand:  return listenKey (1);
+        case Control::ListenOff:   return listenKey (2);
         case Control::StrengthKnob: return amountKnob_.getBounds();
         case Control::AutoStopKnob: return settleKnob_.getBounds();
         case Control::StabilizerKnob: return stableKnob_.getBounds();
@@ -814,12 +849,92 @@ AeqAudioProcessorEditor::Control AeqAudioProcessorEditor::controlAt (Point<int> 
     if (amountKnob_.getBounds().contains (p))  return Control::StrengthKnob;
     if (settleKnob_.getBounds().contains (p))  return Control::AutoStopKnob;
     if (stableKnob_.getBounds().contains (p))  return Control::StabilizerKnob;
+    for (int k = 0; k < 3; ++k)
+        if (listenKey (k).contains (p))
+            return k == 0 ? Control::ListenDelta
+                 : (k == 1 ? Control::ListenBand : Control::ListenOff);
     if (chipAt (p) >= 0)                 return Control::Chip;
     return Control::None;
 }
 
 bool AeqAudioProcessorEditor::chipDraggable (size_t index) const {
     return index < chips_.size() && chips_[index].src >= 0;
+}
+
+// ------------------------------------------------------------------- listen mode
+//
+// Where the keys are.  Laid out from the caption row's right edge, in the order the eye
+// reads them: DELTA, BAND, OFF.  One function so the paint code, the hit test and the gate
+// cannot disagree about where a control is.
+Rectangle<int> AeqAudioProcessorEditor::listenKey (int i) const {
+    if (i < 0 || i > 2) return {};
+    const float sx = float (getWidth()) / kDesignW;
+    const float sy = float (getHeight()) / kDesignH;
+    const float sc = jmin (sx, sy);
+    const auto caption = heroRow (kCaptionTop, kCaptionBottom).toFloat();
+    const float w = kListenKeyW * sc;
+    const float h = kListenKeyH * sc;
+    const float gap = kListenGap * sx;
+    const float right = caption.getRight() - kWellInset * sx;
+    const float x = right - w - float (i) * (w + gap);
+    const float y = caption.getCentreY() - h * 0.5f;
+    return { roundToInt (x), roundToInt (y), roundToInt (w), roundToInt (h) };
+}
+
+String AeqAudioProcessorEditor::listenKeyWord (int i) const {
+    switch (i) { case 0: return "DELTA"; case 1: return "BAND"; case 2: return "OFF"; }
+    return {};
+}
+
+bool AeqAudioProcessorEditor::listenKeyLit (int i) const {
+    const auto m = proc_.core().listenMode();
+    switch (i) {
+        case 0: return m == aeq::RestoreCore::Listen::Delta;
+        case 1: return m == aeq::RestoreCore::Listen::Band;
+        case 2: return m == aeq::RestoreCore::Listen::Off;
+    }
+    return false;
+}
+
+// The banner's box: one line, the width of the caption row, ABOVE it and inside the well.
+// Above, not over the graph: a permanent warning that covers the curve is a warning the user
+// learns to look past, and a band of its own cannot be mistaken for part of the plot.
+Rectangle<int> AeqAudioProcessorEditor::listenBanner() const {
+    if (proc_.core().listenMode() == aeq::RestoreCore::Listen::Off) return {};
+    const float sx = float (getWidth()) / kDesignW;
+    const float sy = float (getHeight()) / kDesignH;
+    const float sc = jmin (sx, sy);
+    const auto caption = heroRow (kCaptionTop, kCaptionBottom).toFloat();
+    const float h = 26.0f * sc;
+    const float y = caption.getY() - h - 3.0f * sy;
+    const float gapx = (kWellInset + 2.0f) * sx;
+    return { roundToInt (caption.getX() + gapx), roundToInt (y),
+             roundToInt (caption.getWidth() - 2.0f * gapx), roundToInt (h) };
+}
+
+String AeqAudioProcessorEditor::listenBannerText() const {
+    const auto m = proc_.core().listenMode();
+    if (m == aeq::RestoreCore::Listen::Off) return {};
+    if (m == aeq::RestoreCore::Listen::Delta)
+        return "LISTENING TO THE CORRECTION - NOT THE TAKE";
+    const int b = proc_.core().listenBand() + 1;
+    return b > 0 ? "LISTENING TO BAND " + String (b).paddedLeft ('0', 2)
+                       + " ONLY - NOT THE TAKE"
+                 : String ("LISTENING TO ONE BAND - NOT THE TAKE");
+}
+
+String AeqAudioProcessorEditor::listenWhatYouHear() const {
+    switch (proc_.core().listenMode()) {
+        case aeq::RestoreCore::Listen::Delta:
+            return "the correction on its own: what the curve adds, with the voice removed";
+        case aeq::RestoreCore::Listen::Band:
+            return proc_.core().listenBand() < 0
+                     ? String ("no band selected - the panel is still processing")
+                     : "one band's move, heard against the voice it corrects";
+        case aeq::RestoreCore::Listen::Off:
+            break;
+    }
+    return "the processed take";
 }
 
 String AeqAudioProcessorEditor::tooltipAt (Point<int> p) const {
@@ -857,6 +972,14 @@ String AeqAudioProcessorEditor::tooltipAt (Point<int> p) const {
     }
     if (stableKnob_.getBounds().contains (p))
         return String ("Stabilizer: ten bands that hold every part of the voice at the level this take gave it");
+    for (int k = 0; k < 3; ++k)
+        if (listenKey (k).contains (p)) {
+            if (k == 2) return String ("Hear the processed take again");
+            if (k == 0) return String ("Hear the correction on its own - what the curve adds, "
+                                       "with the voice removed. Not saved, not a render mode.");
+            return String ("Hear one band's move, chosen from the cards. Not saved, "
+                           "not a render mode.");
+        }
     if (ribbon().contains (p)) return String ("The take: it fills while the plugin listens");
     if (well().contains (p))   return String ("Measured (blue) against the decision (pink)");
     return {};
@@ -1177,9 +1300,14 @@ void AeqAudioProcessorEditor::drawHeader (Graphics& g, Rectangle<int> hd) {
         const auto facts = panelFacts();
         const String dryText = aeq::ui::u8 (aeq::copy::bypassSentence (facts).c_str());
         if (dryText.isNotEmpty()) {
-            const auto ink = aeq::ui::measure (dryText, kCap * 0.82f * sy);
-            Rectangle<float> row (pill.getX(), pill.getBottom() + 3.0f * sy,
-                                  jmin (ink, sealPill().toFloat().getWidth()), kCap * sy);
+            // The box is the sentence's own measured ink, not the pill's width.  The pill
+            // is sized by the STATE WORD ("SEALED BY YOU"), and on a learning pass that
+            // word is "LEARNING" - so the pill is at its narrowest exactly when the dry
+            // sentence is on screen and at its longest.  Clamping the sentence to the pill
+            // cut it in half; letting it overflow printed it under the readout beside it.
+            // Neither is an option, so the row is measured and `autoReadout()` moves the
+            // line that would collide.
+            const auto row = drySentenceRow().toFloat();
             aeq::ui::draw (g, dryText, row, Justification::centredLeft,
                            kCap * 0.82f * sy, Palette::muted().withAlpha (0.85f));
         }
@@ -1508,6 +1636,46 @@ void AeqAudioProcessorEditor::drawTake (Graphics& g, Rectangle<int>) {
             g.fillEllipse (rx - w - 16.0f * rowScale, caption.getCentreY() - 4.0f * rowScale,
                            8.0f * rowScale, 8.0f * rowScale);
             rx -= w + 30.0f * rowScale;
+        }
+    }
+    // ---- the listen keys, and the banner that cannot be missed -------------------
+    //
+    // Drawn last so they sit over the caption row's own ink rather than under it, and the
+    // banner is drawn from the same predicate the gate reads (`listenBannerText()` returns
+    // empty exactly when the mode is Off), so a lit key with no banner is not expressible.
+    {
+        const float sc = jmin (float (getWidth()) / kDesignW, float (getHeight()) / kDesignH);
+        for (int k = 0; k < 3; ++k) {
+            const auto r = listenKey (k).toFloat();
+            if (r.isEmpty()) continue;
+            const bool lit = listenKeyLit (k);
+            const bool hot = listenHover_ == k;
+            g.setColour (Palette::surface().darker (0.30f));
+            g.fillRoundedRectangle (r, 4.0f * sc);
+            g.setColour (lit ? Palette::accent().withAlpha (0.85f)
+                             : Colours::white.withAlpha (hot ? 0.22f : 0.10f));
+            g.drawRoundedRectangle (r.reduced (0.5f), 4.0f * sc, 1.0f);
+            if (lit) {
+                g.setColour (Palette::accent().withAlpha (0.18f));
+                g.fillRoundedRectangle (r.reduced (1.5f), 3.0f * sc);
+            }
+            // A lit key gets accent text and a darker plate; an unlit one is muted.  The
+            // words come from listenKeyWord(), which the gate reads, so the lit key and the
+            // gate cannot be describing different words.
+            aeq::ui::draw (g, listenKeyWord (k), r, Justification::centred, kMicro * sc * 0.92f,
+                           lit ? Palette::accentHi() : Palette::muted(), Face::SemiBold);
+        }
+
+        const auto banner = listenBanner().toFloat();
+        if (! banner.isEmpty()) {
+            g.setColour (Palette::warn().withAlpha (0.14f));
+            g.fillRoundedRectangle (banner, 4.0f * sc);
+            g.setColour (Palette::warn().withAlpha (0.85f));
+            g.drawRoundedRectangle (banner.reduced (0.5f), 4.0f * sc, 1.2f);
+            // The band's number is part of the sentence (listenBannerText), so the banner
+            // and the readout cannot disagree about which band is soloed.
+            aeq::ui::draw (g, listenBannerText(), banner, Justification::centred,
+                           kMicro * sc * 0.95f, Palette::warn(), Face::SemiBold);
         }
     }
 }
@@ -2202,6 +2370,12 @@ void AeqAudioProcessorEditor::mouseMove (const MouseEvent& e) {
     const int chip = chipAt (e.getPosition());
     const bool clamp = clampHit().contains (e.getPosition());
     const bool drag = chip >= 0 && chipDraggable (size_t (chip));
+    {
+        int lh = -1;
+        for (int k = 0; k < 3; ++k)
+            if (listenKey (k).contains (e.getPosition())) lh = k;
+        if (lh != listenHover_) { listenHover_ = lh; repaint(); }
+    }
     if (chip != hoverChip_ || clamp != hoverClamp_) {
         hoverChip_ = chip;
         hoverClamp_ = clamp;
@@ -2219,6 +2393,7 @@ void AeqAudioProcessorEditor::mouseMove (const MouseEvent& e) {
 
 void AeqAudioProcessorEditor::mouseExit (const MouseEvent&) {
     hoverChip_ = -1;
+    if (listenHover_ != -1) { listenHover_ = -1; repaint(); }
     hoverClamp_ = false;
     repaint();
 }
@@ -2250,6 +2425,50 @@ bool AeqAudioProcessorEditor::showSealRefusal() {
 void AeqAudioProcessorEditor::mouseDown (const MouseEvent& e) {
     const auto p = e.getPosition();
     grabKeyboardFocus();          // space and escape only work once the window has focus
+
+    // ---- listen mode ------------------------------------------------------------
+    //
+    // DELTA is a plain toggle: press it, hear the correction; press it again, hear the take.
+    // That is the gesture every engineer already knows from a solo button, and a toggle is
+    // safer here than a mode switch with an Off key elsewhere on the row.
+    {
+        bool handled = false;
+        if (listenKey (0).contains (p)) {
+            const auto cur = proc_.core().listenMode();
+            proc_.core().setListen (cur == aeq::RestoreCore::Listen::Delta
+                                      ? aeq::RestoreCore::Listen::Off
+                                      : aeq::RestoreCore::Listen::Delta);
+            handled = true;
+        } else if (listenKey (2).contains (p)) {
+            proc_.core().setListen (aeq::RestoreCore::Listen::Off);
+            handled = true;
+        } else if (listenKey (1).contains (p)) {
+            // BAND needs a band, and the band is the card the user is looking at: the hover
+            // chip when there is one, and otherwise the first band in the path.  A solo that
+            // silently picks something the user cannot see is the "which band am I hearing"
+            // bug, and the banner names the number so the answer is on screen.
+            const int n = int (proc_.core().activeBands().size());
+            if (n > 0) {
+                int pick = hoverChip_ >= 0 && hoverChip_ < int (chips_.size())
+                             ? chips_[size_t (hoverChip_)].band : -1;
+                if (pick < 0) pick = bandSel_ >= 0 ? bandSel_ : 0;
+                if (pick < n) {
+                    const bool same = proc_.core().listenMode() == aeq::RestoreCore::Listen::Band
+                                      && proc_.core().listenBand() == pick;
+                    proc_.core().setListen (same ? aeq::RestoreCore::Listen::Off
+                                                 : aeq::RestoreCore::Listen::Band, pick);
+                }
+            }
+            handled = true;
+        }
+        if (handled) {
+            // Listen mode changes no decision, so nothing needs re-solving and nothing is
+            // marked dirty: the panel only has to redraw, and the audio thread reads the new
+            // value on its next block.
+            repaint();
+            return;
+        }
+    }
 
     // The clamp: stop when it is listening, open the take again when it is sealed.  It
     // used to call relearn() when sealed, i.e. one accidental click after a good take

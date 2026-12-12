@@ -305,3 +305,13 @@ set_target_properties(aeq_stack_small PROPERTIES CXX_STANDARD 17)
 find_package(Threads REQUIRED)
 target_link_libraries(aeq_stack_small PRIVATE Threads::Threads)
 add_test(NAME audio_path_on_64kb_stack COMMAND aeq_stack_small)
+
+# 1.4.0: listen mode cannot reach a render, a project, or an automation lane.
+# The four rules the user stated as hard requirements are asserted one at a time: off is
+# bit-identical, delta is exactly wet - dry, a solo is that band's own biquad and not the
+# whole chain, and the mode is reset by the processor on project open and on every prepare
+# (which includes an offline render).
+add_executable(aeq_listen Tests/test_listen.cpp)
+target_include_directories(aeq_listen PRIVATE Source)
+set_target_properties(aeq_listen PROPERTIES CXX_STANDARD 17)
+add_test(NAME listen_mode COMMAND aeq_listen)

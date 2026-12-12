@@ -64,7 +64,8 @@ public:
     // plugin changed.  That needs the hit rectangles to be answerable from outside
     // paint(), which is all this is.
     enum class Control { None, Clamp, Bypass, Reset, ModeRestore, ModeMatch, Reference,
-                         SealAnyway, Chip, StrengthKnob, AutoStopKnob, StabilizerKnob };
+                         SealAnyway, Chip, StrengthKnob, AutoStopKnob, StabilizerKnob,
+                         ListenDelta, ListenBand, ListenOff };
     Control controlAt (juce::Point<int>) const;
     // The one place that answers "where is this control" - for the hit test above, and for
     // the tests that click the real panel instead of trusting a number they were told.
@@ -75,6 +76,28 @@ public:
     // warning.  Empty whenever nothing is being refused, so it cannot be pressed by
     // accident in the ordinary case.
     juce::Rectangle<int> sealAnywayHit() const;
+
+    // ---- listen mode: hear the correction, then hear the take -------------------
+    //
+    // Three keys on the caption row, and a banner that is drawn whenever the audio leaving
+    // this plug-in is not the corrected voice.  The banner is not decoration and it is not
+    // a tooltip: a listen mode with no permanent, unmistakable sign is a mode someone
+    // leaves on and then renders through.
+    //
+    // The rules the core enforces, restated here because the panel is where a user meets
+    // them: the mode is not saved with the project, it is not automatable, and it is reset
+    // by the processor on project open and on every prepare (which includes an offline
+    // render).  What the panel adds is that the mode cannot be on without saying so.
+    aeq::RestoreCore::Listen listenModeShown() const { return proc_.core().listenMode(); }
+    juce::Rectangle<int> listenKey (int i) const;          // 0 = DELTA, 1 = BAND, 2 = OFF
+    juce::Rectangle<int> listenBanner() const;             // empty when the mode is Off
+    juce::String listenBannerText() const;                 // "" when the mode is Off
+    // The key is drawn lit and its word is asserted here, because a key whose label and
+    // state disagree is the defect this panel has had before (the mode pill, 1.2.26).
+    juce::String listenKeyWord (int i) const;
+    bool listenKeyLit (int i) const;
+    // What the banner says the WET signal is, in one sentence the gate can read.
+    juce::String listenWhatYouHear() const;
     // The refusal rule reads the engine, and the engine cannot be made to drop two thirds
     // of a take on demand inside a screenshot run - the ring's overflow is a timing
     // artefact of a host, not something a test can provoke honestly.  So the harness sets
@@ -128,6 +151,10 @@ public:
     juce::String layerReadoutText() const;   // STATIC 3 · DYNAMIC 2 · 0.8 dB
     juce::Rectangle<int> layerReadout() const;
     juce::String autoReadoutText() const;    // curve frozen · AUTO: GAIN + DYNAMIC + ...
+    // The row carrying the dry-signal sentence, as a box.  Public because the sentence
+    // collided with the readout beside it in the 1.3.3 CI render and a gate has to be able
+    // to measure the two against each other: "it looked fine" is how that shipped.
+    juce::Rectangle<int> drySentenceRow() const;
     // what the footer draws: the long verdict, or the written-short one when the row is tight
     juce::String footerSentence() const;
     // every caption in the band row fits the row it is drawn in (7 bands is the stress case)
@@ -263,6 +290,7 @@ private:
     double forcedCoverage_ = -1.0;
     long   forcedDropped_ = 0;
     int    hoverChip_ = -1;
+    int    listenHover_ = -1;      // which of the three listen keys the pointer is over
     bool   hoverClamp_ = false;
     int    draggedChip_ = -1;
     double dragStartTrim_ = 0.0;

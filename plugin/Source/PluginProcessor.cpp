@@ -123,6 +123,16 @@ AeqAudioProcessor::AeqAudioProcessor()
 }
 
 void AeqAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock) {
+    // Listen mode never survives anything.
+    //
+    // Two events call prepareToPlay, and both must leave it off: a project being opened, and
+    // an offline render being set up.  A render taken with a monitoring aid switched on is
+    // the worst thing this plug-in could produce - the file would be the correction with the
+    // voice subtracted and it would sound, to someone checking quickly, like a strange quiet
+    // take.  So the reset lives here rather than in the editor: the host calls this, the user
+    // does not have to remember anything, and there is no path into a render that skips it.
+    core_.setListen(aeq::RestoreCore::Listen::Off);
+
     core_.prepare(sampleRate, samplesPerBlock);
     settingsFromParams();               // so the first block already has them
     core_.setSettings(settings_);
@@ -420,6 +430,11 @@ void AeqAudioProcessor::getStateInformation(juce::MemoryBlock& destData) {
 }
 
 void AeqAudioProcessor::setStateInformation(const void* data, int sizeInBytes) {
+    // A saved project carries no listen state (getStateInformation never writes one), and
+    // loading one must not inherit the state of the project that was open before it: the
+    // mode is a monitor for the take in front of you, not a property of the file.
+    core_.setListen(aeq::RestoreCore::Listen::Off);
+
     if (auto xml = getXmlFromBinary(data, sizeInBytes)) {
         auto tree = juce::ValueTree::fromXml(*xml);
         if (! tree.isValid()) return;

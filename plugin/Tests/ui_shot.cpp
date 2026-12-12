@@ -1219,6 +1219,136 @@ int runReport(const juce::File& dir) {
                   "not only in a component the panel does not build");
     }
 
+    // ---- the header's two lines on one row ---------------------------------------
+    //
+    // Found by looking at a render, which is the only way this class of defect is ever
+    // found: the 1.3.3 `ui-product.png` shows the Arabic dry-signal sentence printed through
+    // "SCANS UNTIL YOU STOP IT" under the pill.  Both are real strings, both fit their own
+    // boxes, and they were placed from the same x.  So now they are measured against each
+    // other, at the moment the sentence is actually on screen (a learning pass, where the
+    // pill is at its narrowest).
+    {
+        check(! ed->drySentenceRow().isEmpty(),
+              "a learning pass shows the panel's dry-signal sentence");
+        const auto sentence = ed->drySentenceRow();
+        const auto readout = ed->autoReadout();
+        stage("  sentence " + sentence.toString() + "   readout " + readout.toString());
+        check(! sentence.intersects(readout),
+              "the dry-signal sentence does not overlap the line readout beside it");
+        check(sentence.getRight() <= ed->getWidth(),
+              "the dry-signal sentence ends inside the window");
+        // The sentence starts at the pill's left edge and runs to the right of it, so its
+        // top has to be below the header block the pill lives in: the row belongs to the
+        // header, and a sentence that climbs into it is the same collision one line up.
+        check(sentence.getY() >= ed->heroBlock().getY() - 30,
+              "the sentence sits below the header it belongs to, not inside it");
+    }
+
+    // ---- listen mode: a monitoring aid that cannot be silent ----------------------
+    //
+    // The core's rules are gated in test_listen (not saved, not automated, reset on open and
+    // on render).  What THIS stage checks is the half that lives on the panel, and it is the
+    // half that fails in the field: a listen mode with no permanent sign is one somebody
+    // renders through.  So every assertion below is of the form "if the mode is on, the
+    // panel says so, and it says which one".
+    {
+        auto& core = proc.core();
+        core.setListen(aeq::RestoreCore::Listen::Off);
+        ed->repaint();
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(60);
+
+        check(ed->listenBannerText().isEmpty(),
+              "listen off: there is no banner (an always-on warning is not a warning)");
+        check(ed->listenBanner().isEmpty(), "listen off: and the banner's box is empty too");
+        check(ed->listenKeyLit(2), "listen off: OFF is the lit key");
+        check(! ed->listenKeyLit(0) && ! ed->listenKeyLit(1),
+              "listen off: neither DELTA nor BAND is lit");
+        check(ed->listenWhatYouHear() == "the processed take",
+              "listen off: the panel says you hear the processed take");
+
+        core.setListen(aeq::RestoreCore::Listen::Delta);
+        ed->repaint();
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(60);
+        const auto bannerDelta = ed->listenBannerText();
+        stage("  delta banner: " + bannerDelta);
+        check(! bannerDelta.isEmpty(), "listen delta: the banner appears");
+        check(bannerDelta.containsIgnoreCase("NOT THE TAKE"),
+              "listen delta: and it says you are not hearing the take");
+        check(ed->listenKeyLit(0) && ! ed->listenKeyLit(2), "listen delta: DELTA is the lit key");
+        check(! ed->listenBanner().isEmpty(), "listen delta: the banner has a box to draw in");
+
+        // ... and the box fits its sentence.  A banner that is clipped is a banner that says
+        // half a warning, which is the one thing this control cannot afford.
+        {
+            const auto box = ed->listenBanner().toFloat();
+            // The banner's own type size, restated here as arithmetic rather than imported:
+            // kMicro is the editor's private design constant, and a test that reaches into a
+            // private constant is measuring a copy of the number it is testing.
+            const float designMicro = 11.0f;
+            const float size = designMicro * juce::jmin(float(ed->getWidth()) / 1180.0f,
+                                                        float(ed->getHeight()) / 700.0f) * 0.95f;
+            const float w = aeq::ui::measure(bannerDelta, size, aeq::ui::Face::SemiBold);
+            stage("  banner ink " + juce::String(w, 1) + " px in a "
+                  + juce::String(box.getWidth(), 1) + " px box");
+            check(w <= box.getWidth() - 8.0f,
+                  "listen delta: the banner's words fit inside its own box");
+            check(! box.isEmpty() && box.getY() > 0 && box.getBottom() < ed->getHeight(),
+                  "listen delta: the banner is on the panel, not off the top of it");
+        }
+
+        // A band solo names its number, so "which band am I hearing" has an answer on screen.
+        const int bands = int(proc.core().activeBands().size());
+        if (bands > 0)
+        {
+            core.setListen(aeq::RestoreCore::Listen::Band, 0);
+            ed->repaint();
+            juce::MessageManager::getInstance()->runDispatchLoopUntil(60);
+            const auto bannerBand = ed->listenBannerText();
+            stage("  band banner: " + bannerBand);
+            check(bannerBand.contains("01"), "listen band 1: the banner names the band's number");
+            check(bannerBand.containsIgnoreCase("NOT THE TAKE"),
+                  "listen band 1: and says you are not hearing the take");
+            check(ed->listenKeyLit(1), "listen band: BAND is the lit key");
+        }
+        else
+        {
+            stage("  (the take produced no bands, so the band solo could not be shown)");
+        }
+
+        // Back off, and the panel is silent again: the banner is not sticky.
+        core.setListen(aeq::RestoreCore::Listen::Off);
+        ed->repaint();
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(60);
+        check(ed->listenBannerText().isEmpty(), "listen back off: the banner is gone");
+
+        // The three keys are on the panel, do not overlap each other, and do not sit on
+        // another control's hit box.  A listen key that steals the clamp's pixels would be
+        // a monitoring aid that stops the take.
+        const auto k0 = ed->listenKey(0), k1 = ed->listenKey(1), k2 = ed->listenKey(2);
+        check(! k0.isEmpty() && ! k1.isEmpty() && ! k2.isEmpty(),
+              "all three listen keys have a box at 1240x800");
+        check(! k0.intersects(k1) && ! k1.intersects(k2) && ! k0.intersects(k2),
+              "the listen keys do not overlap each other");
+        // The clamp's box through the public hit-test: `clampHit()` is private, and asking
+        // `controlAt` is also the stronger question - it is what a click actually consults.
+        const auto clampBox = ed->controlBounds(AeqAudioProcessorEditor::Control::Clamp);
+        check(! k0.intersects(clampBox) && ! k1.intersects(clampBox) && ! k2.intersects(clampBox),
+              "the listen keys do not overlap the clamp");
+        check(ed->controlAt(k0.getCentre()) == AeqAudioProcessorEditor::Control::ListenDelta,
+              "the delta key's centre hits the delta key");
+        check(ed->controlAt(k2.getCentre()) == AeqAudioProcessorEditor::Control::ListenOff,
+              "the off key's centre hits the off key");
+
+        // The picture, for a human: the panel with the banner up, so the render of a warning
+        // that only exists in a boolean is caught by an eye as well as by this stage.
+        core.setListen(aeq::RestoreCore::Listen::Delta);
+        ed->repaint();
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(60);
+        savePng(editor->createComponentSnapshot(editor->getLocalBounds(), false, 1.0f),
+                dir.getChildFile("ui-listen.png"));
+        core.setListen(aeq::RestoreCore::Listen::Off);
+    }
+
     stage(juce::String("===== report: ") + juce::String(pass) + " passed, "
           + juce::String(fail) + " failed =====");
     return fail == 0 ? 0 : 1;

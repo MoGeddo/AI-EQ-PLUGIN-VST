@@ -392,6 +392,45 @@ public:
     // The de-esser's static setting: the most it may take off (0 = not engaged at all).
     double deEssMaxGr() const { return state_.deEssMaxGrDb; }
 
+    // ---- listen mode: what the correction is doing, on its own -------------------
+    //
+    // A person mixing this needs to hear the *correction* on its own, for the same reason
+    // every engineer solos a band: "is it doing the right thing" is not a question a full
+    // mix answers.  Three modes, meant to be used in this order - delta to hear the shape
+    // of the move, a band to hear one decision, off to hear the result.
+    //
+    // The contract, because a listen mode that leaks into a render ruins a session:
+    //   * it is **never** saved in the state and is reset to Off whenever a project opens;
+    //   * it is **not** automatable - there is no APVTS parameter, only a plain atomic
+    //     written from the message thread;
+    //   * it changes only the *output samples*.  It never touches the decision, the
+    //     analysis, the level match or the peak ceiling, so switching it off returns the
+    //     exact processing that was there before;
+    //   * while it is on the panel says so permanently - `listeningInsteadOfProcessing()`
+    //     is the predicate both the banner and the render gate read.
+    //
+    // The delta is (wet - dry): the correction with the voice subtracted.  It is the
+    // safest listen mode there is, because it cannot be mistaken for a vocal.
+    enum class Listen : int { Off = 0, Delta = 1, Band = 2 };
+
+    Listen listenMode() const { return Listen (listen_.load (std::memory_order_acquire)); }
+
+    // Which band is soloed, -1 for none.  Indexes `activeBands()`, so it covers the
+    // corrective bands, the resonances and (last) the tracked layers - the numbering the
+    // cards already show, which is the only numbering the user has ever seen.
+    int listenBand() const { return listenBand_.load (std::memory_order_acquire); }
+
+    // Message thread only.  Selecting a band implies Band mode; Band mode with no band is
+    // treated as Off, because a solo with nothing in it is silence pretending to be a
+    // feature.
+    void setListen (Listen m, int band = -1) {
+        if (m == Listen::Band && band < 0) m = Listen::Off;
+        listenBand_.store (m == Listen::Band ? band : -1, std::memory_order_release);
+        listen_.store (int (m), std::memory_order_release);
+    }
+
+    bool listeningInsteadOfProcessing() const { return listenMode() != Listen::Off; }
+
     double trackedCentreHz(int i) const {
         return (i >= 0 && i < kTrackedMax) ? trackedPubHz_[size_t(i)].load(std::memory_order_relaxed) : 0.0;
     }
@@ -427,6 +466,11 @@ public:
         outGain_ = 1.0;
         peakSm_ = dryPeakSm_ = 0.0;
         scratch_.assign(maxBlock_, 0.0f);   // kept for the report; processBlock never trusts it
+        // The solo path's own filter memory.  Reserved here, on the message thread, before
+        // a single block is processed: processBlock may only ever *write* into these.
+        soloL_.prepare(fs_);
+        soloR_.prepare(fs_);
+        soloSpec_ = BandSpec{};
         state_.valid = false;
         updateBands();      // prepare() runs before a block can be processed: no audio thread yet
     }
@@ -580,6 +624,42 @@ public:
         }
     }
 
+    // Resolve the soloed band against the bands actually in the path.  Audio thread, no
+    // allocation: `activeBandsIntoLocked` writes into a caller buffer and `soloSpec_` is a
+    // single fixed BandSpec.
+    //
+    // Only the *static* bands can be soloed by this path.  The tracked layers and the
+    // stabilizer are block filters that hold state across samples and depend on the pitch
+    // and loudness published for the block; running one of them on dry audio inside this
+    // loop would measure a different signal than the one it was decided from, and a solo
+    // that lies about the thing it is soloing is worse than no solo.  A band index past the
+    // static ones resolves to "nothing" and the panel says so.
+    void resolveSoloBand() {
+        soloHasBand_ = false;
+        if (listenMode() != Listen::Band) return;
+        const int want = listenBand();
+        if (want < 0) return;
+        // Try the lock; never wait on it.  A miss leaves the previous selection playing for
+        // one block, which is inaudible, while waiting would be a dropout.
+        std::unique_lock<std::mutex> lk (stateMx_, std::try_to_lock);
+        if (! lk.owns_lock()) return;
+        const int n = activeBandsIntoLocked (soloScratch_.data(), int (soloScratch_.size()));
+        if (want >= n) return;
+        if (soloSpec_.f0 == soloScratch_[size_t (want)].f0
+            && soloSpec_.q == soloScratch_[size_t (want)].q
+            && soloSpec_.gainDb == soloScratch_[size_t (want)].gainDb
+            && soloSpec_.type == soloScratch_[size_t (want)].type)
+        {
+            soloHasBand_ = true;          // unchanged: do not rebuild the cascade
+            return;
+        }
+        soloSpec_ = soloScratch_[size_t (want)];
+        const BandSpec one = soloSpec_;
+        soloL_.setBands (&one, 1, fs_);
+        soloR_.setBands (&one, 1, fs_);
+        soloHasBand_ = std::abs (soloSpec_.gainDb) > 1e-6;
+    }
+
     void processBlock(float* left, float* right, int n) {
         if (n <= 0) return;
 
@@ -599,6 +679,10 @@ public:
                 anyAudio = left[j] != 0.0f || (right && right[j] != 0.0f);
             if (anyAudio) passSamples_.fetch_add (n, std::memory_order_relaxed);
         }
+
+        // 0a. listen mode's band, resolved before the first sample of the block so every
+        //     sample in it is heard through the same filter.
+        if (listenMode() == Listen::Band) resolveSoloBand();
 
         // 0. apply anything another thread *asked* for.  Every object below is written
         //    only here, so "the editor changed something" never means "the editor wrote
@@ -778,15 +862,58 @@ public:
             // 4. crossfade, not a gain ramp: `dry + a*(wet - dry)` is dry at a = 0,
             //    which is what makes the commit silent.  Scaling the wet path from zero
             //    turns the first block of a committed decision into a step to silence.
-            for (int i = 0; i < m; ++i) {
-                const int j = base + i;
-                const double dryL = dryChL_[size_t(i)];
-                const double l = dryL + applyGain_ * (double(wetChL_[size_t(i)]) - dryL);
-                left[j] = static_cast<float>(l);
-                if (right) {
-                    const double dryR = dryChR_[size_t(i)];
-                    const double r = dryR + applyGain_ * (double(wetChR_[size_t(i)]) - dryR);
-                    right[j] = static_cast<float>(r);
+            // 4b. listen mode, decided once per block per channel-path.  Off is the first
+            //     branch and costs one atomic load: a session that never presses listen
+            //     pays a compare per block, not per sample.
+            const Listen lm = listenMode();
+
+            if (lm == Listen::Band && soloHasBand_)
+            {
+                // One decision, on its own.  The solo cascade holds that band only, and
+                // what is written is (dry + solo(dry)) - the voice plus this band's move -
+                // so the result is the band's correction *heard against the voice it is
+                // correcting*, which is the only way a single dB figure means anything.
+                for (int i = 0; i < m; ++i)
+                {
+                    const int j = base + i;
+                    const double dryL = dryChL_[size_t(i)];
+                    left[j] = static_cast<float>(dryL + soloL_.process (dryL));
+                    if (right)
+                    {
+                        const double dryR = dryChR_[size_t(i)];
+                        right[j] = static_cast<float>(dryR + soloR_.process (dryR));
+                    }
+                }
+            }
+            else if (lm == Listen::Delta)
+            {
+                // The correction with the voice subtracted: (wet - dry).  Solo-safe by
+                // construction - nobody mistakes this for a take, so nobody renders a
+                // session believing it was the vocal.
+                for (int i = 0; i < m; ++i)
+                {
+                    const int j = base + i;
+                    const double dryL = dryChL_[size_t(i)];
+                    left[j] = static_cast<float>(double (wetChL_[size_t(i)]) - dryL);
+                    if (right)
+                    {
+                        const double dryR = dryChR_[size_t(i)];
+                        right[j] = static_cast<float>(double (wetChR_[size_t(i)]) - dryR);
+                    }
+                }
+            }
+            else
+            {
+                for (int i = 0; i < m; ++i) {
+                    const int j = base + i;
+                    const double dryL = dryChL_[size_t(i)];
+                    const double l = dryL + applyGain_ * (double(wetChL_[size_t(i)]) - dryL);
+                    left[j] = static_cast<float>(l);
+                    if (right) {
+                        const double dryR = dryChR_[size_t(i)];
+                        const double r = dryR + applyGain_ * (double(wetChR_[size_t(i)]) - dryR);
+                        right[j] = static_cast<float>(r);
+                    }
                 }
             }
         }
@@ -2129,6 +2256,16 @@ private:
     std::atomic<int> stabPubCount_{0};
     std::atomic<double> stabPubTotal_{0.0};
     std::atomic<double> deEssPubGr_{0.0};
+    // listen mode: two atomics, written by the message thread, read by the audio thread.
+    // No lock, no allocation, and nothing here is saved with the project or automated.
+    std::atomic<int> listen_{int (Listen::Off)};
+    std::atomic<int> listenBand_{-1};
+    // the solo path: one band's cascade per channel, and the buffer the active bands are
+    // read into.  All fixed-size, all allocated before the first block.
+    BiquadCascade soloL_, soloR_;
+    BandSpec soloSpec_{};
+    bool soloHasBand_ = false;
+    std::array<BandSpec, 32> soloScratch_{};
     std::atomic<bool> autoStopped_{false};
     // Seconds the pass has been *open* (see passSeconds()).  Counted on the audio thread,
     // read by whoever refreshes; reset with the take, never with the decision.
