@@ -1240,8 +1240,10 @@ int runReport(const juce::File& dir) {
         // The sentence starts at the pill's left edge and runs to the right of it, so its
         // top has to be below the header block the pill lives in: the row belongs to the
         // header, and a sentence that climbs into it is the same collision one line up.
-        check(sentence.getY() >= ed->heroBlock().getY() - 30,
-              "the sentence sits below the header it belongs to, not inside it");
+        check(sentence.getY() >= ed->heroBlock().getY(),
+              "the sentence starts below the header block, not inside it");
+        check(sentence.getBottom() <= ed->heroBlock().getBottom(),
+              "and it stays inside the hero block that owns the row");
     }
 
     // ---- listen mode: a monitoring aid that cannot be silent ----------------------

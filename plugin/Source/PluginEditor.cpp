@@ -714,8 +714,13 @@ Rectangle<int> AeqAudioProcessorEditor::drySentenceRow() const {
     // the state word grows, so anchoring to it dragged this sentence into the header's right
     // end - where it printed through "SCANS UNTIL YOU STOP IT" in the 1.4.0 render.
     const auto hero = heroBlock().toFloat();
+    // ... and it starts on the row BELOW the header, not on the pill's bottom edge: the pill
+    // can end above `hero.getY()` (it is 30 px inside a 68 px header), so `pill.getBottom()`
+    // put this row up beside the wordmark and the tagline.  The 1.4.1 render shows the Arabic
+    // sentence printed through "listens to the whole take; you stop it".
+    const float y = jmax (pill.getBottom() + 3.0f * sy, hero.getY() + 3.0f * sy);
     return { roundToInt (hero.getX() + kWellInset * float (getWidth()) / kDesignW),
-             pill.getBottom() + roundToInt (3.0f * sy),
+             roundToInt (y),
              roundToInt (ink + 2.0f), roundToInt (kCap * sy) };
 }
 
