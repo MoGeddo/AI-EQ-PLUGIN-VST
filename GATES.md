@@ -2348,7 +2348,11 @@ at any vocal stem first; the other gates need nothing but the source tree.
   "Only 31% of the take reached the analysis (288000 samples dropped). Sealing needs 50%:
   the correction would be solved from a fraction of what you played."
   The panel is wired to the same predicate by `Tests/ui_shot.cpp` section 14, which presses
-  the real clamp and the real override on the real editor.
+  the real clamp and the real override on the real editor.  That half only runs on Windows,
+  and it is where the wiring was actually confirmed: **`controls.log.txt`: 94 passed,
+  0 failed** on the 1.2.96 build.  Getting there took three CI rounds, and the log named
+  each cause in one line - the coverage denominator (`frozen=1`, then `seen=delivered`,
+  then the stale counter).  The gate's own NOTE about this is below.
   FALSIFY (the wiring, which the first version of this entry did not cover): put
   `return false;` as the first line of `showSealRefusal()` - i.e. the clamp seals regardless
   of coverage while every string in the file still claims a refusal - and the *first* run of
