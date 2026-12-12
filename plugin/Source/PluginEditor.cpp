@@ -1838,7 +1838,11 @@ bool AeqAudioProcessorEditor::hasTrackedLayer() const {
 aeq::copy::Facts AeqAudioProcessorEditor::panelFacts() const {
     const auto st = proc_.autoState();
     aeq::copy::Facts f;
-    f.haveData   = haveData_;
+    // `haveData_` is refreshed by the editor's own timer, and the clamp can be pressed
+    // between two ticks - or, in the control test, before the timer has ever run.  The
+    // refusal has to be decided from the engine, not from a cached flag: a seal that
+    // depends on when the look last happened is the bug this whole gate is about.
+    f.haveData   = haveData_ || proc_.core().state().valid;
     f.frozen     = proc_.isFrozen();
     f.committed  = proc_.isCommitted();
     f.settled    = state_.settled;

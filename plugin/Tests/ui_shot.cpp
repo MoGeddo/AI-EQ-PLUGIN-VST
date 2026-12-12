@@ -853,8 +853,16 @@ int runControls(const juce::File& dir) {
             }
 
             // now the state the gate is about: the panel refuses, and the pixels say so
-            check (ed->requestRefusalForTest (0.31, 288000),
-                   "the harness can put the panel in the refused state it must draw");
+            const bool refused = ed->requestRefusalForTest (0.31, 288000);
+            // Printed, not guessed: when this stage fails on CI the next person needs the
+            // three facts that decide it, in the log, without a round trip.
+            stage (juce::String ("[shot] refusal state: asked=1 coverage=0.31 frozen=")
+                   + juce::String (int (proc.isFrozen()))
+                   + " valid=" + juce::String (int (proc.core().state().valid))
+                   + " delivered=" + juce::String (proc.core().samplesDelivered())
+                   + " seen=" + juce::String (proc.core().samplesAnalysed())
+                   + " refused=" + juce::String (int (refused)));
+            check (refused, "the harness can put the panel in the refused state it must draw");
             ed->repaint();
             pump();
             const auto box = ed->sealAnywayHit();
