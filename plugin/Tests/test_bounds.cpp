@@ -707,6 +707,65 @@ int main() {
                     "ok", "ok", "ok");
     }
 
+    // ---- 11n. what the corner move *adds*, measured by subtraction -----------
+    //
+    // The [11a-d] assertions measure a ratio on one run: the third difference around the
+    // change over the third difference later.  That ratio is real, but it is not the
+    // question a listener asks, and it has a trap in it: when the fade works, the "steady"
+    // window that divides it sits close to the fade's own transient.  Measured both ways on
+    // the shipped code, that ratio says 472x, while the artifact it describes is at most
+    // 1.2x the waveform's own step.  A number that large for an inaudible change is a
+    // broken metric, and a broken metric in a gate is worse than no gate at all.
+    //
+    // This one runs the same input twice - once with the corner moving, once fixed - and
+    // subtracts.  The difference is exactly what the change added, with the waveform's own
+    // slope removed by construction.  The bar is docs/30 section 4.3's own: no more than 2x
+    // the natural sample-to-sample step of the same waveform.
+    {
+        auto artifactStep = [&] (bool move, double toneHz, double from, double to) {
+            const int n = int(2.0 * kSr), at = n / 2;
+            std::vector<double> a2((size_t)n), b2((size_t)n);
+            for (int pass = 0; pass < 2; ++pass) {
+                aeq::HighPass24 hp;
+                hp.prepare(kSr);
+                hp.set(from, kSr);
+                for (int i = 0; i < 4000; ++i) hp.process(0.5 * std::sin(2.0 * kPi * toneHz * i / kSr));
+                for (int i = 0; i < n; ++i) {
+                    if (pass == 0 && move && i == at) hp.set(to, kSr);
+                    const double v = hp.process(0.5 * std::sin(2.0 * kPi * toneHz * i / kSr));
+                    (pass == 0 ? a2 : b2)[(size_t)i] = v;
+                }
+            }
+            double maxStep = 0.0;
+            for (int i = 1; i < n; ++i)
+                maxStep = std::max(maxStep, std::abs((a2[(size_t)i] - b2[(size_t)i])
+                                                   - (a2[(size_t)i - 1] - b2[(size_t)i - 1])));
+            double natural = 0.0;
+            for (int i = at + int(0.5 * kSr); i < at + int(0.5 * kSr) + 400; ++i)
+                natural = std::max(natural, std::abs(b2[(size_t)i] - b2[(size_t)i - 1]));
+            return maxStep / (natural > 0 ? natural : 1.0);
+        };
+
+        // a first set is not a move: a filter that has never been given a corner must not
+        // report a fade, or the assertion below passes on the seeding, not on the fix
+        {
+            aeq::HighPass24 fresh;
+            fresh.prepare(kSr);
+            fresh.set(80.0, kSr);
+            checkTrue(! fresh.isFading(),
+                      "11n. a first corner seeds the memory and starts no crossfade");
+        }
+
+        const double x60 = artifactStep(true,  60.0, 80.0, 172.0);
+        const double x90 = artifactStep(true,  90.0, 80.0, 172.0);
+        const double x120 = artifactStep(true, 120.0, 80.0, 172.0);
+        std::printf("       the corner move adds, as a multiple of the waveform's own step:\n");
+        std::printf("         60 Hz %.2fx   90 Hz %.2fx   120 Hz %.2fx   (bar: 2.00x)\n", x60, x90, x120);
+        checkTrue(x60  <= 2.0, "11o. the corner move adds no more than 2x the natural step (60 Hz)");
+        checkTrue(x90  <= 2.0, "11p. ... the same at 90 Hz");
+        checkTrue(x120 <= 2.0, "11q. ... and at 120 Hz, where the corner lands on a boomy take");
+    }
+
     // ---- 12. a seal is refused on a take the analyser did not hear ----------
     //
     // The clamp sealed unconditionally, which is right for the case it was written for - a

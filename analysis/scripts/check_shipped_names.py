@@ -21,6 +21,13 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SHIPPED = ["plugin", "installer", "presets"]
+# README.md is the front door: it is what a stranger reads first, and it shipped on the
+# repository's own landing page.  A study may name its sources; a front door that introduces
+# a product should not confuse "the research file is called that" with "this is who the
+# plugin is for".  One exception, and it is narrow: a README line that is *listing* a file
+# under docs/ (a table row that starts with a backticked path) names the file, not a credit.
+SHIPPED_FILES = ["README.md"]
+README_DOC_INDEX = re.compile(r"^\s*\|\s*`docs/[^`]+`\s*\|")
 
 # The names, and the shapes they take in Arabic and Latin.  A path like
 # `analysis/out/amir15/` is not a name on a window - it is a folder - so data paths are
@@ -33,9 +40,28 @@ TEXT = {".h", ".hpp", ".cpp", ".c", ".md", ".txt", ".py", ".iss", ".json", ".yml
         ".sh", ".ps1", ".cmake"}
 
 
+def _scan_file(p: pathlib.Path, hits: list[str]) -> None:
+    try:
+        text = p.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return
+    for line_no, line in enumerate(text.splitlines(), 1):
+        if p.name == "README.md" and README_DOC_INDEX.match(line):
+            continue                       # a table row listing a docs/ file, not a credit
+        stripped = DATA_PATH.sub("<data>", line)
+        for name in NAMES:
+            if name in stripped:
+                hits.append(f"{p.relative_to(ROOT)}:{line_no}: {line.strip()[:100]}")
+
+
 def main() -> int:
     hits: list[str] = []
     scanned = 0
+    for rel in SHIPPED_FILES:
+        p = ROOT / rel
+        if p.is_file():
+            scanned += 1
+            _scan_file(p, hits)
     for rel in SHIPPED:
         for p in (ROOT / rel).rglob("*"):
             if not p.is_file() or any(d in SKIP_DIRS for d in p.parts):

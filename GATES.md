@@ -176,7 +176,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
       analysis thread running throughout, and a check that every delivered sample
       reached the analyser
   CHECK: ./build/aeq_bounds
-  EXPECT: 60 passed, 0 failed
+  EXPECT: 64 passed, 0 failed
   NOTE: this binary grew in 1.2.92 - [8] the non-finite guard, [9] bit-exactness, [10] take
   coverage, [11] the low-cut crossfade.  Those four sections are the evidence for G131, and
   they run from the same program, so there is one number to keep in step instead of two
@@ -2232,8 +2232,8 @@ at any vocal stem first; the other gates need nothing but the source tree.
   untouched, because a guard that resets the plugin on a bad sample is a worse bug
   than the one it fixes.
   CHECK: ./build/aeq_bounds
-  EXPECT: 60 passed, 0 failed
-  EVIDENCE: VERIFIED - 60 passed, 0 failed, including "8b. the channel comes back with
+  EXPECT: 64 passed, 0 failed
+  EVIDENCE: VERIFIED - 64 passed, 0 failed, including "8b. the channel comes back with
   audio in it, not merely finite" (out/in rms 97.3 %) and "8d. the committed decision
   is still the one that was committed".  ASan+UBSan: 22 passed on the same binary.
   FALSIFY: two directions, both run and both seen.  (1) leave the samples zeroed but do
@@ -2245,6 +2245,14 @@ at any vocal stem first; the other gates need nothing but the source tree.
   finite but silent channel is the same bug heard from the other side.  The assertion
   is now "the recovered block carries at least 60 % of the input's rms", and the
   falsification above is what proves it is measuring the right thing.
+  FALSIFY (the level match, by copy-and-restore): remove
+  `inAvg_ = outAvg_ = 0.0; outGain_ = 1.0; peakSm_ = dryPeakSm_ = 0.0;` from the guard and
+  leave everything else -> "state at the instant the guard ran: **0.428**" instead of 0, and
+  **8g FAILS on all three runs** (NaN, Inf, NaN in the other channel).  This one had to be
+  asked for separately: the first version of 8g only caught it by accident, because the
+  level-match reset was in the same block of code as the tests that did fire.  The number
+  is the proof - 0.428 is the two averages and `outGain_` surviving a clear that was
+  supposed to take them.
   NOTE: `[9a]` in the same binary is the other half of the claim - a take with nothing
   wrong with it is still bit-exact while the plugin learns (`worst |out - in| 0.0e+00`),
   so the guard is not editing clean audio.
@@ -2309,13 +2317,20 @@ at any vocal stem first; the other gates need nothing but the source tree.
   less than one that says so, and `docs/` is not shipped.
   CHECK: python3 analysis/scripts/check_shipped_names.py
   EXPECT: SHIPPED NAMES OK
-  EVIDENCE: VERIFIED - "77 shipped files scanned, none name a real person".  The panel
+  EVIDENCE: VERIFIED - "78 shipped files scanned, none name a real person".  The 78 is the
+  size of the scan (plugin/ + installer/ + presets/ + README.md), not a count of hits - the
+  hit count is zero.  README.md joined the scan in 1.2.99 and found a real name on line 184
+  (an attribution inside a research summary), which is now "one of the groups" with the
+  names left in docs/06.  A README row that *lists* a file under docs/ is exempt by pattern,
+  because naming a file is not crediting a person.  The panel
   string is `static constexpr const char* name = "STUDIO REFERENCE"`
   (`plugin/Source/model/StudioReference.h:20`), checked by `aeq_profile`'s assertion
   "7. Match with nothing loaded names the reference".
   FALSIFY: put `"AMIR 15"` back in that one line -> "1 place(s) name a real person inside
   the shipped tree: plugin/Source/model/StudioReference.h:20" and **SHIPPED NAMES: FAIL**,
-  exit 1 (run, then restored).
+  exit 1 (run, then restored).  And the README half: put the name back on its line ->
+  "README.md:184: ..." and **SHIPPED NAMES: FAIL** (run, then restored by copy, not by
+  git checkout).
   NOTE: the gate deliberately ignores *data paths* (`analysis/out/amir15/...`) - a folder
   name is not a credit line, and rewriting paths would break the emitter for a cosmetic
   reason.  It scans the shipped tree only; `docs/` and `design/` are excluded on purpose,
@@ -2342,8 +2357,8 @@ at any vocal stem first; the other gates need nothing but the source tree.
   ordinary decision.
   CHECK: ./build/aeq_bounds
   (assertions 12a-12l in that binary)
-  EXPECT: 60 passed, 0 failed
-  EVIDENCE: VERIFIED on the rule and the wiring, NOT on the host.  60 passed, 0 failed;
+  EXPECT: 64 passed, 0 failed
+  EVIDENCE: VERIFIED on the rule and the wiring, NOT on the host.  64 passed, 0 failed;
   the sentence the panel prints is printed by the binary, in full:
   "Only 31% of the take reached the analysis (288000 samples dropped). Sealing needs 50%:
   the correction would be solved from a fraction of what you played."
@@ -2425,3 +2440,42 @@ refilled it), and 11e-11m exist because removing the de-esser's reset, the track
 bands' reset or the level-match reset left every assertion green - measured, three
 removals, zero failures.  A gate over the stages the test happens to excite is a gate
 over the test.
+
+## Correction: the 472x figure in G131[11] was measuring the wrong thing
+
+Asked by the user, and the answer was not in the document: *"after the fix, is the change
+still 472x the natural step?"*  It was not - 472x was never the ratio of anything a
+listener hears.
+
+**What the 472x actually was.**  `[11b]` divides the third difference around the change by
+the third difference "later".  When the fade works, the window that is supposed to be the
+steady state sits close to the fade's own transient, so the denominator contains the thing
+being measured.  The numerator is honest; the denominator is contaminated.
+
+**Measured three ways on the same corner move (80 -> 172 Hz), same signal:**
+
+| metric | before the fix | after the fix |
+|---|---|---|
+| sample-to-sample jump / natural jump | 29.1x | **10.5x** |
+| third difference / steady third difference (`[11b]`'s own metric) | 116301x | 472x |
+| **artifact by subtraction / natural jump** (11n-11q) | 2.68x at 60 Hz | **0.99-1.18x** |
+
+The third row is the only one that answers a listening question.  It runs the same input
+twice - corner moving, corner fixed - and subtracts: the difference IS the artifact, with
+the waveform's own slope removed by construction.  The bar is docs/30 section 4.3's own
+("no more than 2x the natural jump"), and the shipped code clears it at 60, 90 and 120 Hz.
+
+**Before the fix, one of the three tones was already under the bar** (90 Hz 1.65x, 120 Hz
+1.54x) and only 60 Hz failed at 2.68x.  So the original defect was real but narrower than
+the number suggested: a click on a low tone, not on every move.
+
+**A second defect found while re-measuring, and fixed in the same release:** `f0_` starts
+at 20 Hz, so `if (f0_ <= 0.0)`, the "first set, no previous corner" branch, was
+**unreachable**.  Every first `set()` was treated as a move and started a 150 ms fade on the
+first block of audio - and `11a` asked `isFading()` and was answered by that, not by a move.
+A check that cannot fail.  `seeded_` is the honest question now, `11a` still passes, and
+`11n` asserts that a first set starts no fade.
+
+FALSIFY (all by copying the file and restoring it, as the user requires): remove the
+crossfade from `HighPass24::set` -> **11a, 11b, 11o FAIL** (61 passed, 3 failed), with the
+60 Hz tone at 2.68x.  Restore -> 64 passed, 0 failed.

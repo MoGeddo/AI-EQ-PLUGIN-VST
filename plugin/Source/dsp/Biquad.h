@@ -332,10 +332,20 @@ public:
         const Biquad na = Biquad::highPass(f0, 0.54119610, fs);   // Butterworth pair
         const Biquad nb = Biquad::highPass(f0, 1.30656296, fs);
         if (f0 == f0_ && fs == fs_) return;                 // nothing moved: no fade, no work
-        if (f0_ <= 0.0) {                                   // first set: no previous corner
+        // `f0_` starts at 20 Hz, so "the corner is 0" never described a fresh filter and this
+        // branch was unreachable: every first `set` was treated as a *move*, from a section
+        // that had never run, and the filter entered its 150 ms fade on the very first
+        // block of audio.  The gate for "a corner move is a crossfade" (11a) then asked
+        // `isFading()` and was answered by that first-set fade rather than by a move - a
+        // check that could not fail.  `seeded_` is the honest question: has this filter
+        // ever been given a corner?
+        if (! seeded_) {                                    // first set: no previous corner
             Biquad a = na, b = nb;
             a.z1 = a_.z1; a.z2 = a_.z2; b.z1 = b_.z1; b.z2 = b_.z2;
             a_ = a; b_ = b; fs_ = fs; f0_ = f0;
+            fading_ = false;
+            fadePos_ = 0;
+            seeded_ = true;
             return;
         }
         // the section we are leaving keeps running, from its own memory
@@ -350,7 +360,7 @@ public:
         fs_ = fs; f0_ = f0;
     }
     void prepare(double fs) { fs_ = fs; fadeLen_ = std::max(1, int(fs * 0.15)); reset(); }
-    void reset() { a_.reset(); b_.reset(); oldA_.reset(); oldB_.reset(); fading_ = false; fadePos_ = 0; }
+    void reset() { a_.reset(); b_.reset(); oldA_.reset(); oldB_.reset(); fading_ = false; fadePos_ = 0; seeded_ = false; }
     // the four sections it remembers: both halves of a crossfade
     double stateEnergy() const {
         return std::abs(a_.z1) + std::abs(a_.z2) + std::abs(b_.z1) + std::abs(b_.z2)
@@ -373,6 +383,7 @@ private:
     bool fading_ = false;
     int fadePos_ = 0, fadeLen_ = kFadeLen;
     double fs_ = 48000.0, f0_ = 20.0, oldFs_ = 48000.0;
+    bool seeded_ = false;          // has this filter been given a corner at all?
 };
 
 } // namespace aeq
