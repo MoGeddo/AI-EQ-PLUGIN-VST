@@ -1292,8 +1292,21 @@ int runReport(const juce::File& dir) {
                   + juce::String(box.getWidth(), 1) + " px box");
             check(w <= box.getWidth() - 8.0f,
                   "listen delta: the banner's words fit inside its own box");
-            check(! box.isEmpty() && box.getY() > 0 && box.getBottom() < ed->getHeight(),
-                  "listen delta: the banner is on the panel, not off the top of it");
+            // ... and "fits its box" is not "is in the right place": the 1.4.0 render had a
+            // banner with a correct box drawn over the header's own row.  So it is measured
+            // against the rows that already exist, not against the window.
+            check(box.getY() >= ed->heroBlock().getY() && box.getBottom() <= ed->heroBlock().getBottom(),
+                  "listen delta: the banner is inside the hero block, not over the header");
+            check(! box.intersects(ed->autoReadout().toFloat()),
+                  "listen delta: the banner does not cover the line readout");
+            check(! box.intersects(ed->drySentenceRow().toFloat()),
+                  "listen delta: the banner does not cover the dry-signal sentence");
+            check(! box.intersects(ed->legendInk()),
+                  "listen delta: the banner does not cover the legend");
+            // The ribbon is the take; a banner on it would be a banner on the take.
+            check(box.getBottom() <= ed->heroBlock().getY() + 0.0f
+                  || ! box.intersects(ed->controlBounds(AeqAudioProcessorEditor::Control::Clamp).toFloat()),
+                  "listen delta: the banner does not sit on the clamp");
         }
 
         // A band solo names its number, so "which band am I hearing" has an answer on screen.
@@ -1338,6 +1351,12 @@ int runReport(const juce::File& dir) {
               "the delta key's centre hits the delta key");
         check(ed->controlAt(k2.getCentre()) == AeqAudioProcessorEditor::Control::ListenOff,
               "the off key's centre hits the off key");
+        // The keys share the caption row with the legend, and the 1.4.0 render shows the
+        // legend's last two entries behind the last two keys.  Measured, not eyeballed.
+        check(! k0.toFloat().intersects(ed->legendInk())
+              && ! k1.toFloat().intersects(ed->legendInk())
+              && ! k2.toFloat().intersects(ed->legendInk()),
+              "the listen keys do not cover the legend");
 
         // The picture, for a human: the panel with the banner up, so the render of a warning
         // that only exists in a boolean is caught by an eye as well as by this stage.

@@ -710,7 +710,12 @@ Rectangle<int> AeqAudioProcessorEditor::drySentenceRow() const {
     const float sy = float (getHeight()) / kDesignH;
     const auto pill = sealPill();
     const auto ink = aeq::ui::measure (t, kCap * 0.82f * sy);
-    return { pill.getX(), pill.getBottom() + roundToInt (3.0f * sy),
+    // Starts at the hero block's left edge rather than the pill's.  The pill rides right as
+    // the state word grows, so anchoring to it dragged this sentence into the header's right
+    // end - where it printed through "SCANS UNTIL YOU STOP IT" in the 1.4.0 render.
+    const auto hero = heroBlock().toFloat();
+    return { roundToInt (hero.getX() + kWellInset * float (getWidth()) / kDesignW),
+             pill.getBottom() + roundToInt (3.0f * sy),
              roundToInt (ink + 2.0f), roundToInt (kCap * sy) };
 }
 
@@ -875,7 +880,11 @@ Rectangle<int> AeqAudioProcessorEditor::listenKey (int i) const {
     const float w = kListenKeyW * sc;
     const float h = kListenKeyH * sc;
     const float gap = kListenGap * sx;
-    const float right = caption.getRight() - kWellInset * sx;
+    // Anchored to the LEGEND, not to the row's right edge.  The legend ends at the same
+    // right edge and used to be drawn under these keys - the 1.4.0 CI render shows
+    // "problem / refe / OFF / BAND / DELTA", i.e. the legend's last two entries covered by
+    // the last two keys.  One anchor for both, computed by the function that owns the key.
+    const float right = legendInk().getX() - 14.0f * sx;
     const float x = right - w - float (i) * (w + gap);
     const float y = caption.getCentreY() - h * 0.5f;
     return { roundToInt (x), roundToInt (y), roundToInt (w), roundToInt (h) };
@@ -904,12 +913,16 @@ Rectangle<int> AeqAudioProcessorEditor::listenBanner() const {
     const float sx = float (getWidth()) / kDesignW;
     const float sy = float (getHeight()) / kDesignH;
     const float sc = jmin (sx, sy);
-    const auto caption = heroRow (kCaptionTop, kCaptionBottom).toFloat();
-    const float h = 26.0f * sc;
-    const float y = caption.getY() - h - 3.0f * sy;
-    const float gapx = (kWellInset + 2.0f) * sx;
-    return { roundToInt (caption.getX() + gapx), roundToInt (y),
-             roundToInt (caption.getWidth() - 2.0f * gapx), roundToInt (h) };
+    // A band of its own between the stop label and the ribbon, inside the hero block.
+    // The first version put it above the caption row - which is inside the header, where it
+    // was drawn over "SCANS UNTIL YOU STOP IT" and the dry sentence.  Found in the 1.4.0 CI
+    // render, not by a gate: the banner had a box, the box had a size, and the size was on
+    // top of another row.  "Fits its box" is not "is in the right place".
+    const auto hero = heroBlock().toFloat();
+    const float h = 22.0f * sc;
+    const float y = hero.getCentreY() + 2.0f * sy;   // between the stop row and the ribbon
+    return { roundToInt (hero.getX() + 2.0f * kWellInset * sx), roundToInt (y),
+             roundToInt (hero.getWidth() - 4.0f * kWellInset * sx), roundToInt (h) };
 }
 
 String AeqAudioProcessorEditor::listenBannerText() const {
