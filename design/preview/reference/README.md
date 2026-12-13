@@ -52,3 +52,9 @@ hundred pixels" is not a review; "it is one strip where the new line is" is.
   The 1.5.14 render is checked against 1.5.7 - the last image where the curve area is right -
   so the diff is the readout's arrival and nothing else. If it does not cluster to one strip
   clear of x 51, the fix did not work.
+- **1.5.17** - replaced by the 1.5.17 render. Diff **0.236% / mean 43.8**, two strips:
+  y 72..95 (the dry sentence, moved right off the dB-label column) and y 96..119 (the measured
+  pitch line, in its correct place). Checked with a magnified crop of x 0..230, y 88..130 before
+  promoting: "+30" and "190 Hz  ·  100%" are separate, with 10 px between them. That check is now
+  part of promoting - 1.5.12 promoted a render whose crop clearly showed the overlap, and the
+  numbers were green.
