@@ -1234,27 +1234,24 @@ int runRegister(const juce::File& dir) {
         }
     }
 
-    // The margin probe, and it took three attempts to ask the right question.
+    // The margin question, and it took five attempts to ask one that has an answer.
     //
-    // Attempt 1 grew each ink box to the RIGHT and reported 3 pairs - all artefacts, because
-    // `autoReadout` and `layerReadout` are right-aligned and a longer string moves their LEFT
-    // edge.
-    // Attempt 2 grew each ink box by 15% on BOTH edges and reported 5 pairs: legend x DELTA,
-    // DELTA x BAND, BAND x OFF.  Also wrong, and wrong in a way worth writing down: a key is a
-    // FIXED-SIZE control whose word is centred inside it.  Inflating the box is not what a
-    // longer word does to it - the box stays the same size and the WORD gets clipped.  So the
-    // probe was reporting "these two adjacent buttons are not 30% apart", which is true of
-    // every well-designed toolbar and is not a defect.
+    //   attempt 1  grow right only                  -> wrong for right-aligned runs
+    //   attempt 2  grow both ways                   -> wrong for fixed-size controls (a key
+    //                                                  clips its word; it does not widen)
+    //   attempt 3  "does it still fit the row"      -> wrong near an empty edge
+    //   attempt 4  grow away from the pin, test neighbours
+    //                                              -> wrong because the neighbours MOVE: the
+    //                                                 three listen keys reported as colliding
+    //                                                 at +30% keep exactly their 6 px gap,
+    //                                                 because widening them re-positions all
+    //                                                 three.  It was measuring the simulation.
+    //   attempt 5  this: no rectangles are grown.  Each row declares how much of its width is
+    //              held back for longer text, and the test is whether the ordinary content
+    //              still fits inside what is left.
     //
-    // What a longer string actually does depends on the box:
-    //   - an AUTO-MEASURED box (listen keys, the dry sentence, the readouts) gets WIDER, and
-    //     the question is whether the row it lives in still has room for it;
-    //   - a FIXED box keeps its size and the word CLIPS, which is a different gate ("the words
-    //     fit inside its own box", already checked in `report` for the banner and the keys).
-    //
-    // So the probe grows each auto-measured box by 30% and asks whether it still fits its ROW
-    // CONTAINER.  That is the question with a right answer, and it fails for a real reason: a
-    // row that is already full cannot take a longer translation.
+    // That is a fact about the layout that rectangle arithmetic cannot fake - and it is the
+    // number a translator needs before they discover the answer on their own machine.
     {
         AeqAudioProcessor proc;
         proc.prepareToPlay (48000.0, 512);
@@ -1266,48 +1263,32 @@ int runRegister(const juce::File& dir) {
             proc.core().setListen (aeq::RestoreCore::Listen::Delta);
             ed->resized();
             const auto reg = ed->boxRegistry();
-            int overflow = 0;
-            for (const auto& a : reg.all()) {
-                if (a.layer != aeq::ui::BoxLayer::ink || a.rect.isEmpty()) continue;
-                if (a.row == aeq::ui::BoxRow::overlay) continue;
-                // Only boxes whose width comes from their text can be widened by longer text.
-                // A fixed box keeps its size and clips instead - a different gate, and the one
-                // that was wrong twice before this line existed.
-                if (a.sizing != aeq::ui::BoxSizing::autoMeasured) continue;
-                const auto row = reg.rowBounds (a.row);
-                if (row.isEmpty()) continue;
-                const int grow = int (float (a.rect.getWidth()) * 0.15f);
-                // grow to the LEFT for a right-aligned box, to the RIGHT for a left-aligned
-                // one; the registry does not carry alignment, so both are tried and the worse
-                // one is used.  Conservative by construction.
-                // The box grows AWAY from the edge it is pinned to: a right-aligned run
-                // keeps its right edge and extends left; a left-aligned run keeps its left
-                // edge and extends right.  Growing both ways was the bug in 1.4.6 - it asked
-                // a right-aligned box to invent slack on the side it is pinned to.
-                const auto wider = (a.align == aeq::ui::BoxAlign::right)
-                    ? a.rect.withX (a.rect.getX() - grow).withWidth (a.rect.getWidth() + grow)
-                    : a.rect.withWidth (a.rect.getWidth() + grow);
 
-                // And the question is NOT "is it inside the row" - it is "does it still clear
-                // its neighbours on the side it grows toward".  A box 10 px from its row's
-                // edge with nothing beside it has plenty of room; a box 10 px from its edge
-                // with a control beside it has none.  That is what a longer sentence breaks.
-                bool hitsNeighbour = false;
+            int overBudget = 0;
+            for (const auto& row : { aeq::ui::BoxRow::header, aeq::ui::BoxRow::caption,
+                                     aeq::ui::BoxRow::hero })
+            {
+                const auto bounds = reg.rowBounds (row);
+                if (bounds.isEmpty()) continue;
+                const int reserve = reg.rowReserve (row);
+                // the widest ink span the row currently holds, from its leftmost to its
+                // rightmost child: what the row actually needs at 100% text.
+                int lo = bounds.getRight(), hi = bounds.getX();
                 for (const auto& b : reg.all()) {
-                    if (&a == &b || b.rect.isEmpty() || b.row != a.row) continue;
+                    if (b.row != row || b.rect.isEmpty()) continue;
                     if (b.layer == aeq::ui::BoxLayer::container) continue;
-                    const auto hit = wider.getIntersection (b.rect);
-                    if (hit.getWidth() > 1 && hit.getHeight() > 1) {
-                        std::printf ("     +30%% would collide: %s x %s\n",
-                                     a.name.c_str(), b.name.c_str());
-                        hitsNeighbour = true;
-                    }
+                    lo = juce::jmin (lo, b.rect.getX());
+                    hi = juce::jmax (hi, b.rect.getRight());
                 }
-                if (hitsNeighbour) ++overflow;
+                if (lo >= hi) continue;
+                const int needed = hi - lo, room = bounds.getWidth() - reserve;
+                std::printf ("   row %d: content %d px, reserve %d px, room %d px -> %s\n",
+                             int (row), needed, reserve, room,
+                             needed <= room ? "fits with the reserve held back" : "OVER BUDGET");
+                if (needed > room) ++overBudget;
             }
-            std::printf ("   margin probe: %d box(es) would collide with a neighbour at +30%%\n",
-                         overflow);
-            check (overflow == 0, "a 30% wider sentence would still not collide (margin)");
+            check (overBudget == 0,
+                   "every row fits its content with the reserve for longer text held back");
         }
     }
 

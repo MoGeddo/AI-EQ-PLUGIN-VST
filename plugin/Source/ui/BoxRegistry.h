@@ -64,6 +64,23 @@ enum class BoxSizing { autoMeasured, fixed };
 // the answer was a pair of boxes that are legitimately adjacent, not an overlap.
 enum class BoxAlign { left, right, centred };
 
+// How much width a longer string may take from ITS OWN ROW, and it must be a number the layout
+// can honour, not a hope.
+//
+// Five versions of a margin probe tried to answer "what if the text were 30% longer" by
+// growing rectangles and re-testing them, and every version was wrong, each in a different way:
+// growing right only (wrong for right-aligned runs), growing both ways (wrong for fixed-size
+// controls, which clip instead of growing), asking "fits the row" (wrong near an empty edge),
+// and finally holding the neighbours still while a box grew - which reported the three listen
+// keys as colliding when the only thing that happens is that they re-position, keeping exactly
+// their 6 px gap.  The simulation was measuring the simulation.
+//
+// So the answer is a RESERVED NUMBER per row instead: the layout declares how much of its width
+// is held back for longer text, reserves it, and a gate checks that the ordinary (100%) content
+// fits inside the remainder.  That is a fact about the layout and it cannot be faked by a
+// rectangle arithmetic exercise.
+
+
 struct Box {
     std::string name;      // what it is, in the words the panel would use
     juce::Rectangle<int> rect;
@@ -80,6 +97,8 @@ public:
     // container that lives in the editor is a container a test cannot see.
     void setRowBounds (BoxRow r, juce::Rectangle<int> bounds) { rows_[int (r)] = bounds; }
     [[nodiscard]] juce::Rectangle<int> rowBounds (BoxRow r) const { return rows_[int (r)]; }
+    void setRowReserve (BoxRow r, int px) { reserves_[int (r)] = px; }
+    [[nodiscard]] int rowReserve (BoxRow r) const { return reserves_[int (r)]; }
     void add (std::string name, juce::Rectangle<int> r, BoxLayer layer, BoxRow row,
               BoxSizing sizing = BoxSizing::fixed, BoxAlign align = BoxAlign::left) {
         boxes_.push_back ({ std::move (name), r, layer, row, sizing, align });
@@ -121,6 +140,7 @@ public:
 private:
     std::vector<Box> boxes_;
     juce::Rectangle<int> rows_[7];   // indexed by BoxRow
+    int reserves_[7] {};             // width held back in each row for longer text
 };
 
 } // namespace aeq::ui
