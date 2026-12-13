@@ -292,7 +292,11 @@ foreach ($g in $sourceGates) {
 # drawn all pass a rectangle test.  This compares the render to a stored reference with a
 # stated tolerance, and a missing reference is a FAILURE rather than a skip.
 Write-Host "-> render vs reference" -ForegroundColor Cyan
-$refPng = Join-Path $root "design/preview/reference/ui-product.png"
+# $root is the PLUGIN directory (this script's home); the reference lives in the repository.
+# The first version used $root and the gate reported "is missing - a comparison that cannot run
+# is not a pass" - which is the gate behaving correctly on my path, not on the render.
+$repoRoot = Split-Path $root -Parent
+$refPng = Join-Path $repoRoot "design/preview/reference/ui-product.png"
 $actPng = Get-ChildItem -Path $shotDir -Filter "ui-product.png" -ErrorAction SilentlyContinue |
           Select-Object -First 1
 if (-not $actPng) {
