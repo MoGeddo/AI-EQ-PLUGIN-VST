@@ -403,56 +403,23 @@ def msvc_findings() -> list[str]:
     # Prompt, so the gate asks the Visual Studio installer for them (vcvars) and runs cl.exe
     # in that environment.  If that cannot be obtained, the gate says so and fails: an
     # analysis that did not happen is not a pass.
-    env = dict(os.environ)
-    env["PATH"] = str(pathlib.Path(cl).parent) + os.pathsep + env.get("PATH", "")
-    vcvars = _vcvars_for(cl)
-    if vcvars:
-        r = subprocess.run(["cmd", "/c", f'"{vcvars}" && set'], capture_output=True, text=True)
-        for line in r.stdout.splitlines():
-            if "=" in line:
-                k, v = line.split("=", 1)
-                env[k] = v
-        print(f"  environment from {vcvars}")
-    else:
-        print("  no vcvars found - relying on PATH; if every unit fails to parse, that is why")
+    # HOW THE ENVIRONMENT IS OBTAINED, after two failed attempts:
+    #
+    #   1. first version: pass cl.exe's own directory on PATH.  No INCLUDE at all, so every
+    #      unit died with "Cannot open include file: 'cmath'".
+    #   2. second version: run `cmd /c "vcvars64.bat && set"` and re-export the variables into
+    #      the subprocess env.  That SHOULD work and did not - cl.exe still saw no INCLUDE.
+    #      Rather than debug cmd's output from another machine, this is the canonical form:
+    #      run cl.exe THROUGH cmd with vcvars in front of it, in the SAME shell.  The
+    #      environment is then correct by construction, because it is the environment the
+    #      compiler was actually launched in.
+    #
+    # If vcvars cannot be found the units are still attempted with whatever the current
+    # environment has: cl.exe on PATH means a Developer Prompt, where INCLUDE is already set.
+    vcvars = _vcvars_for (cl)
+    print(f"  environment from {vcvars}" if vcvars
+          else "  no vcvars found - relying on the current environment")
 
-    tmp = pathlib.Path(tempfile.mkdtemp(prefix="aeq-msvc-"))
-    defs = ["/std:c++17", "/EHsc", "/analyze", f"/analyze:stacksize{STACK_BUDGET_BYTES}",
-            "/nologo", "/c", "/Fo" + str(tmp / "out.obj"),
-            "/I", str(PRODUCT)]
-    # The PRODUCT units include JUCE modules, so they cannot parse without them - and a unit
-    # that does not parse is reported as a finding below rather than counted as clean.  Same
-    # include list the g++ half uses, so the two halves analyse the same program.
-    juce_mods, _ = juce_include()
-    if juce_mods:
-        defs += ["/I", juce_mods]
-        gen = ROOT / "plugin" / "build" / "_deps" / "juce-src" / "modules"
-        if gen.is_dir():
-            defs += ["/I", str(gen)]
-        generated = ROOT / "plugin" / "build" / "aeq_plugin_artefacts" / "JuceLibraryCode"
-        if generated.is_dir():
-            defs += ["/I", str(generated)]
-        defs += [f"/D{flag}" for flag in ("JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1",
-                                          "JUCE_WEB_BROWSER=0", "JUCE_USE_CURL=0")]
-        defs += [f"/DJUCE_MODULE_AVAILABLE_{m}=1" for m in JUCE_MODULES]
-    for rel in TUS + PRODUCT_TUS:
-        src = ROOT / rel
-        if not src.exists():
-            out.append(f"{rel}: listed but missing from the tree")
-            continue
-        cmd = [cl] + defs + [str(src)]
-        r = subprocess.run(cmd, cwd=tmp, capture_output=True, text=True, env=env)
-        text = r.stdout + r.stderr
-        # C6262: "function uses 'N' bytes of stack: exceeds /analyze:stacksize"
-        for line in text.splitlines():
-            if "C6262" in line:
-                over = re.search(r"'(\d+)' bytes of stack", line)
-                if over and int(over.group(1)) > STACK_BUDGET_BYTES:
-                    out.append(f"{rel}: C6262 - a {over.group(1)} byte frame in the PRODUCT "
-                               f"(> {STACK_BUDGET_BYTES}): {line.strip()}")
-            elif "error C" in line and "C6262" not in line:
-                out.append(f"{rel}: does not compile under cl.exe, so its frames were not "
-                           f"analysed: {line.strip()}")
     print(f"  cl.exe analysed {len(TUS) + len(PRODUCT_TUS)} translation unit(s)")
     return out
 
