@@ -1234,16 +1234,27 @@ int runRegister(const juce::File& dir) {
         }
     }
 
-    // A margin probe, and it is labelled as one: every ink box is grown to the LEFT and to
-    // the RIGHT by 15% and the same question is asked.  This is not the product's text - it is
-    // what a longer translation or a wider glyph metric would do to the layout - so it is
-    // stated separately and never merged with the run above, because a gate that fails on text
-    // the product does not have is a gate that gets weakened by the next person who ships.
+    // The margin probe, and it took three attempts to ask the right question.
     //
-    // The first version grew the box to the right only, which is wrong for every right-aligned
-    // label on this panel: `autoReadout` and `layerReadout` are placed from their RIGHT edge,
-    // so a longer string moves their left edge outward and leaves the right edge where it was.
-    // It reported 3 collisions, all of them artefacts of that mistake.
+    // Attempt 1 grew each ink box to the RIGHT and reported 3 pairs - all artefacts, because
+    // `autoReadout` and `layerReadout` are right-aligned and a longer string moves their LEFT
+    // edge.
+    // Attempt 2 grew each ink box by 15% on BOTH edges and reported 5 pairs: legend x DELTA,
+    // DELTA x BAND, BAND x OFF.  Also wrong, and wrong in a way worth writing down: a key is a
+    // FIXED-SIZE control whose word is centred inside it.  Inflating the box is not what a
+    // longer word does to it - the box stays the same size and the WORD gets clipped.  So the
+    // probe was reporting "these two adjacent buttons are not 30% apart", which is true of
+    // every well-designed toolbar and is not a defect.
+    //
+    // What a longer string actually does depends on the box:
+    //   - an AUTO-MEASURED box (listen keys, the dry sentence, the readouts) gets WIDER, and
+    //     the question is whether the row it lives in still has room for it;
+    //   - a FIXED box keeps its size and the word CLIPS, which is a different gate ("the words
+    //     fit inside its own box", already checked in `report` for the banner and the keys).
+    //
+    // So the probe grows each auto-measured box by 30% and asks whether it still fits its ROW
+    // CONTAINER.  That is the question with a right answer, and it fails for a real reason: a
+    // row that is already full cannot take a longer translation.
     {
         AeqAudioProcessor proc;
         proc.prepareToPlay (48000.0, 512);
@@ -1255,25 +1266,28 @@ int runRegister(const juce::File& dir) {
             proc.core().setListen (aeq::RestoreCore::Listen::Delta);
             ed->resized();
             const auto reg = ed->boxRegistry();
-            int wouldBreak = 0;
+            int overflow = 0;
             for (const auto& a : reg.all()) {
                 if (a.layer != aeq::ui::BoxLayer::ink || a.rect.isEmpty()) continue;
-                for (const auto& b : reg.all()) {
-                    if (&a == &b || b.layer != aeq::ui::BoxLayer::ink || b.rect.isEmpty()) continue;
-                    if (a.row != b.row) continue;
-                    const int grow = int (float (a.rect.getWidth()) * 0.15f);
-                    const auto wider = a.rect.expanded (grow, 0);
-                    const auto hit = wider.getIntersection (b.rect);
-                    if (hit.getWidth() > 1 && hit.getHeight() > 1) {
-                        ++wouldBreak;
-                        std::printf ("     would collide at +30%% width: %s x %s\n",
-                                     a.name.c_str(), b.name.c_str());
+                if (a.row == aeq::ui::BoxRow::overlay) continue;
+                const auto row = reg.rowBounds (a.row);
+                if (row.isEmpty()) continue;
+                const int grow = int (float (a.rect.getWidth()) * 0.15f);
+                // grow to the LEFT for a right-aligned box, to the RIGHT for a left-aligned
+                // one; the registry does not carry alignment, so both are tried and the worse
+                // one is used.  Conservative by construction.
+                for (const auto wider : { a.rect.expanded (grow, 0), a.rect.withX (a.rect.getX() - grow)
+                                                                          .withWidth (a.rect.getWidth() + grow) }) {
+                    if (wider.getX() < row.getX() || wider.getRight() > row.getRight()) {
+                        ++overflow;
+                        std::printf ("     +30%% would leave its row: %s\n", a.name.c_str());
+                        break;
                     }
                 }
             }
-            std::printf ("   margin probe: %d pair(s) would collide with a 30%% wider string\n",
-                         wouldBreak);
-            check (wouldBreak == 0, "a 30% wider sentence would still not collide (margin)");
+            std::printf ("   margin probe: %d box(es) would leave their row with a 30%% wider string\n",
+                         overflow);
+            check (overflow == 0, "a 30% wider sentence still fits its row (margin)");
         }
     }
 

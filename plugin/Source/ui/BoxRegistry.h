@@ -56,6 +56,11 @@ struct Box {
 
 class BoxRegistry {
 public:
+    // The bounds of each row, so "does this box fit the row it lives in" is a question the
+    // registry can answer about itself.  Kept here rather than in the editor because a
+    // container that lives in the editor is a container a test cannot see.
+    void setRowBounds (BoxRow r, juce::Rectangle<int> bounds) { rows_[int (r)] = bounds; }
+    [[nodiscard]] juce::Rectangle<int> rowBounds (BoxRow r) const { return rows_[int (r)]; }
     void add (std::string name, juce::Rectangle<int> r, BoxLayer layer, BoxRow row) {
         boxes_.push_back ({ std::move (name), r, layer, row });
     }
@@ -95,6 +100,7 @@ public:
 
 private:
     std::vector<Box> boxes_;
+    juce::Rectangle<int> rows_[7];   // indexed by BoxRow
 };
 
 } // namespace aeq::ui

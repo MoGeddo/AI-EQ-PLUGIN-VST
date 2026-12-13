@@ -962,6 +962,15 @@ aeq::ui::BoxRegistry AeqAudioProcessorEditor::boxRegistry() const {
 
     // overlay: painted after everything, so it may sit over any row
     reg.add ("listenBadge", listenBadge(), L::ink, R::overlay);
+
+    // the rows themselves, so a gate can ask whether a box still fits the row that owns it
+    // when its text gets longer - the question a per-box check cannot answer.
+    reg.setRowBounds (R::header, b.header);
+    reg.setRowBounds (R::hero,   b.hero);
+    reg.setRowBounds (R::caption, heroRow (kCaptionTop, kCaptionBottom));
+    reg.setRowBounds (R::ribbon, ribbon());
+    reg.setRowBounds (R::chips,  b.chips);
+    reg.setRowBounds (R::footer, b.footer);
     return reg;
 }
 
