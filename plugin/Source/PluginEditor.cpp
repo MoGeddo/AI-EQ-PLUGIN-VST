@@ -1150,8 +1150,18 @@ Rectangle<int> AeqAudioProcessorEditor::listenBanner() const {
     const auto hero = heroBlock().toFloat();
     const float h = 22.0f * sc;
     const float y = hero.getCentreY() + 2.0f * sy;   // between the stop row and the ribbon
-    return { roundToInt (hero.getX() + 2.0f * kWellInset * sx), roundToInt (y),
-             roundToInt (hero.getWidth() - 4.0f * kWellInset * sx), roundToInt (h) };
+
+    // STARTS AT THE PLOT'S LEFT EDGE, not at the hero's inset.  It used to start 2*kWellInset
+    // from the hero, which is x = 42 - and the dB scale's column runs to 54, so the banner's
+    // plate and border painted over "+30 / +24 / ..." whenever listen mode was on.  The
+    // register stage found it as a 14x23 px intersection the moment the axis column became a
+    // box; before that, nothing knew the column existed and the banner covered it silently.
+    //
+    // A sentence about what you are hearing should not be printed on top of the scale that says
+    // how loud it is.  The banner now spans the plot and stops where the labels stop.
+    const int left = plotAreaPanel().getX();
+    const int right = roundToInt (hero.getRight() - 2.0f * kWellInset * sx);
+    return { left, roundToInt (y), jmax (40, right - left), roundToInt (h) };
 }
 
 String AeqAudioProcessorEditor::listenBannerText() const {
