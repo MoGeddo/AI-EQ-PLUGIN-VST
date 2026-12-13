@@ -1175,11 +1175,19 @@ int runRegister(const juce::File& dir) {
                  "   STATE - the widest real sentence is 'SEALED ANYWAY' in the pill and the\n"
                  "   band banner - so both states are run at every size.\n");
 
+    // THE SIZES ARE THE PRODUCT'S OWN LIMITS, not numbers I chose.  The first version of this
+    // stage used 820x530 as "the minimum" and the margin check then failed on a window the
+    // product does not allow: `setResizeLimits (1000, 660, 1800, 1200)` in the editor's
+    // constructor.  A gate that fails on an impossible window is a gate that gets switched off,
+    // and worse - it hides the fact that the real minimum was never tested at all.
+    //
+    // 1000x660 is the smallest window a user can drag to, 1240x800 is the design size, and
+    // 1800x1200 is the largest.  All three are reachable, so all three are tested.
     struct Size { int w, h; const char* label; };
     const Size sizes[] = {
         { 1240, 800, "design 1240x800" },
-        {  992, 640, "small 992x640" },
-        {  820, 530, "minimum 820x530" }
+        { 1000, 660, "minimum 1000x660" },
+        { 1800, 1200, "maximum 1800x1200" }
     };
 
     // Two states, both reachable by a user, chosen because they produce the widest strings:
@@ -1256,7 +1264,7 @@ int runRegister(const juce::File& dir) {
         AeqAudioProcessor proc;
         proc.prepareToPlay (48000.0, 512);
         std::unique_ptr<juce::AudioProcessorEditor> editor (proc.createEditor());
-        editor->setSize (820, 530);
+        editor->setSize (1000, 660);      // the product's own minimum, not a guess
         juce::MessageManager::getInstance()->runDispatchLoopUntil (200);
         auto* ed = dynamic_cast<AeqAudioProcessorEditor*> (editor.get());
         if (ed != nullptr) {
@@ -1298,7 +1306,7 @@ int runRegister(const juce::File& dir) {
         AeqAudioProcessor proc;
         proc.prepareToPlay (48000.0, 512);
         std::unique_ptr<juce::AudioProcessorEditor> editor (proc.createEditor());
-        editor->setSize (820, 530);
+        editor->setSize (1000, 660);       // the product's minimum
         juce::MessageManager::getInstance()->runDispatchLoopUntil (300);
         if (auto* ed = dynamic_cast<AeqAudioProcessorEditor*> (editor.get())) {
             proc.core().setListen (aeq::RestoreCore::Listen::Delta);
