@@ -719,8 +719,11 @@ Rectangle<int> AeqAudioProcessorEditor::drySentenceRow() const {
     // put this row up beside the wordmark and the tagline.  The 1.4.1 render shows the Arabic
     // sentence printed through "listens to the whole take; you stop it".
     const float y = jmax (pill.getBottom() + 3.0f * sy, hero.getY() + 3.0f * sy);
-    return { roundToInt (hero.getX() + kWellInset * float (getWidth()) / kDesignW),
-             roundToInt (y),
+    // to the right of the curve view's dB-label gutter, for the same reason the pitch line is
+    constexpr float kCurveAxisGutter = 42.0f;
+    const float x = hero.getX() + kWellInset * float (getWidth()) / kDesignW
+                    + kCurveAxisGutter * float (getWidth()) / kDesignW;
+    return { roundToInt (x), roundToInt (y),
              roundToInt (ink + 2.0f), roundToInt (kCap * sy) };
 }
 
@@ -728,6 +731,19 @@ Rectangle<int> AeqAudioProcessorEditor::drySentenceRow() const {
 // place on the header with room (the scan badge and the pill take the centre, the readout and
 // the corner badge the right), and it reads naturally there: it is a fact about the take, like
 // the sentence beside it.
+// The dB scale's label column, as a box.  CurveView draws "+30 / +24 / ..." at its plot's
+// left edge minus 42 px; this is that column, surfaced so the registry can hold readouts clear
+// of it.  A rectangle owned by another file is still a rectangle on this panel.
+Rectangle<int> AeqAudioProcessorEditor::curveAxisGutter() const {
+    const auto hero = heroBlock();
+    const float sy = float (getHeight()) / kDesignH;
+    const float sx = float (getWidth()) / kDesignW;
+    constexpr float kCurveAxisGutter = 42.0f;
+    const int plotLeft = roundToInt (hero.getX() + kWellInset * sx);
+    return { plotLeft - roundToInt (kCurveAxisGutter * sx), hero.getY(),
+             roundToInt (kCurveAxisGutter * sx), hero.getHeight() };
+}
+
 Rectangle<int> AeqAudioProcessorEditor::f0Readout() const {
     const String t = aeq::ui::u8 (aeq::copy::f0Line (panelFacts()).c_str());
     if (t.isEmpty()) return {};
@@ -741,10 +757,19 @@ Rectangle<int> AeqAudioProcessorEditor::f0Readout() const {
     // commit, which is the behaviour that gate exists for.  One line down, and if that would
     // run past the hero the row is dropped rather than drawn over the graph: a pitch readout
     // is a fact, not something worth covering a curve for.
+    // CLEAR OF THE dB SCALE.  CurveView draws its "+30 / +24 / ..." labels in a 42 px gutter
+    // to the LEFT of its plot, inside the hero block - a rectangle that lives in another file
+    // and was therefore invisible to the box registry.  The 1.5.8 render shows the pitch line
+    // printed through "+30": the registry passed because the axis labels are not its boxes.
+    //
+    // The gutter is a constant of the curve view, so it is restated here with the reason, and
+    // the readout starts to the right of it.  Both lines do: the dry sentence above it had the
+    // same problem and only escaped because its ink happened to stop short.
+    constexpr float kCurveAxisGutter = 42.0f;      // CurveView's dB-label column
+    const int x = roundToInt (hero.getX() + kWellInset * sx + kCurveAxisGutter * sx);
     const int y = row.getBottom() + roundToInt (2.0f * sy);
     if (y + row.getHeight() > hero.getBottom()) return {};
-    return { roundToInt (hero.getX() + kWellInset * sx), y,
-             roundToInt (w), row.getHeight() };
+    return { x, y, roundToInt (w), row.getHeight() };
 }
 
 Rectangle<int> AeqAudioProcessorEditor::autoReadout() const {
@@ -983,6 +1008,14 @@ aeq::ui::BoxRegistry AeqAudioProcessorEditor::boxRegistry() const {
     reg.add ("listenBanner", listenBanner(), L::ink, R::hero);
     reg.add ("drySentence", drySentenceRow(), L::ink, R::hero, aeq::ui::BoxSizing::autoMeasured);
     reg.add ("f0Readout", f0Readout(), L::ink, R::hero, aeq::ui::BoxSizing::autoMeasured);
+
+    // The curve view's dB-label gutter.  It is drawn in ANOTHER FILE (ui/CurveView.h) inside
+    // the hero block, so it was invisible to this registry - and the 1.5.8 render shows the
+    // pitch line printed through "+30".  Registering it as a box is what makes the next
+    // readout placed in the hero collide-check against it instead of relying on a constant
+    // restated in two places.  The numbers are CurveView's own: a 42 px column immediately
+    // left of its plot, full height.
+    reg.add ("curveAxisLabels", curveAxisGutter(), L::ink, R::hero);
 
     // the ribbon and its clamp
     reg.add ("ribbon", ribbon(), L::container, R::ribbon);

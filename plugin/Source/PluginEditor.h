@@ -159,6 +159,9 @@ public:
     // The measured pitch of the take, as a box.  Display only - it sits beside the dry
     // sentence and reads like a fact about the take, which is what it is.
     juce::Rectangle<int> f0Readout() const;
+    // The curve view's dB-label column, as a box, so readouts placed in the hero are held clear
+    // of a rectangle that is drawn in another file.
+    juce::Rectangle<int> curveAxisGutter() const;
     // The always-on indicator: a corner badge painted after every other stage, with a colour
     // and a word, at a size that does not shrink below legibility.  Two accessors so the gate
     // can read the geometry and the text separately, and so they cannot disagree.
