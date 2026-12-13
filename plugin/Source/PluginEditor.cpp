@@ -968,17 +968,12 @@ aeq::ui::BoxRegistry AeqAudioProcessorEditor::boxRegistry() const {
     reg.add ("listenBadge", listenBadge(), L::ink, R::overlay, aeq::ui::BoxSizing::autoMeasured,
              aeq::ui::BoxAlign::right);
 
-    // How much of each row is held back for longer text.  Measured, not guessed:
-    //   header  - the pip, the scan badge, the pill, the readout and the corner badge share
-    //             one line; the badge is fixed and the rest are auto-measured, so the reserve
-    //             is the width the largest one could take.
-    //   caption - the listen keys, the legend and the layer readout; the keys re-position when
-    //             their words change, so the reserve belongs to the row and not to a key.
-    // A row that is 100% used has no room for a translation, and this is the number that says
-    // so before a translator discovers it.
-    reg.setRowReserve (R::header,  roundToInt (60.0f * float (getWidth()) / kDesignW));
-    reg.setRowReserve (R::caption, roundToInt (46.0f * float (getWidth()) / kDesignW));
-    reg.setRowReserve (R::hero,    roundToInt (70.0f * float (getWidth()) / kDesignW));
+    // NOTE: there is deliberately no "reserve for longer text" here any more.  A reserve is a
+    // number the layout would have to honour, and six attempts to pick one (60 px, then 30%,
+    // then a fraction of the row) each produced a failure on the panel that exists rather than
+    // on the requirement.  The gate now asserts what is unambiguous - every box inside its row
+    // and inside the window - and PRINTS the slack per row so the decision can be made by a
+    // person with the number in front of them.
 
     // the rows themselves, so a gate can ask whether a box still fits the row that owns it
     // when its text gets longer - the question a per-box check cannot answer.

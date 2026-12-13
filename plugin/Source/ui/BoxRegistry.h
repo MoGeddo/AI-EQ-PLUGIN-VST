@@ -97,8 +97,6 @@ public:
     // container that lives in the editor is a container a test cannot see.
     void setRowBounds (BoxRow r, juce::Rectangle<int> bounds) { rows_[int (r)] = bounds; }
     [[nodiscard]] juce::Rectangle<int> rowBounds (BoxRow r) const { return rows_[int (r)]; }
-    void setRowReserve (BoxRow r, int px) { reserves_[int (r)] = px; }
-    [[nodiscard]] int rowReserve (BoxRow r) const { return reserves_[int (r)]; }
     void add (std::string name, juce::Rectangle<int> r, BoxLayer layer, BoxRow row,
               BoxSizing sizing = BoxSizing::fixed, BoxAlign align = BoxAlign::left) {
         boxes_.push_back ({ std::move (name), r, layer, row, sizing, align });
@@ -140,7 +138,6 @@ public:
 private:
     std::vector<Box> boxes_;
     juce::Rectangle<int> rows_[7];   // indexed by BoxRow
-    int reserves_[7] {};             // width held back in each row for longer text
 };
 
 } // namespace aeq::ui
