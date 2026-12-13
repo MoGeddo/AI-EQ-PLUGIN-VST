@@ -57,9 +57,24 @@ public:
     // test rather than by looking at a screenshot.
     int handleAt (juce::Point<float> p) const { return hitHandle (p); }
     // The plot's own axes, so a test can ask about a pixel the way the drawing does instead
-    // of re-deriving the log scale and getting it subtly wrong.  `plotArea` is the rectangle
-    // paint() last used; empty until the component has been painted once.
-    juce::Rectangle<float> plotArea() const { return plot_; }
+    // of re-deriving the log scale and getting it subtly wrong.
+    //
+    // `plotArea` is a PURE FUNCTION of the component's bounds, not a record of what paint() did.
+    // It used to return the rectangle paint() had last assigned, which is empty until the first
+    // paint - so anything calling it from layout code got a zero rect and silently computed
+    // garbage.  That is not a hypothetical: it is why three releases in a row placed the pitch
+    // readout on top of the "+30" label, each by a different wrong-looking number.
+    //
+    // `plotLayout(area)` is now the single definition; paint() uses it, and so does this.  If
+    // the two ever disagree it is because they cannot.
+    juce::Rectangle<float> plotArea() const { return plotLayout (getLocalBounds().toFloat()); }
+
+    static juce::Rectangle<float> plotLayout (juce::Rectangle<float> area, bool embedded = true) {
+        auto r = area.reduced (1.0f);
+        r.removeFromTop (embedded ? 0.0f : 30.0f);          // legend
+        return embedded ? r.reduced (34.0f, 14.0f).withTrimmedTop (12.0f).withTrimmedBottom (10.0f)
+                        : r.reduced (44.0f, 8.0f).withTrimmedBottom (14.0f);
+    }
     float freqToX (double f) const { return xOf (f); }
     float dbToY (double db) const { return yOf (db); }
     int handleCount() const { return int (data_.bands.size()); }
@@ -100,8 +115,7 @@ public:
 
         auto r = area.reduced (1.0f);
         auto legend = r.removeFromTop (embedded_ ? 0.0f : 30.0f);
-        plot_ = embedded_ ? r.reduced (34.0f, 14.0f).withTrimmedTop (12.0f).withTrimmedBottom (10.0f)
-                          : r.reduced (44.0f, 8.0f).withTrimmedBottom (14.0f);
+        plot_ = plotLayout (area, embedded_);   // ONE definition, shared with plotArea()
 
         drawGrid (g);
         if (! data_.valid || data_.meas.freqs.empty()) {

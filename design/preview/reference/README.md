@@ -43,3 +43,12 @@ hundred pixels" is not a review; "it is one strip where the new line is" is.
   456-pixel strip at x 35..134, y 108..119: the measured-pitch readout from 1.5.8, in the place
   1.5.9 and 1.5.10 moved it to (right of the dB-label gutter, below the dry sentence). Nothing
   else on the panel moved - not the curve, not the cards, not the legend.
+- **1.5.14** - reference REVERTED to the 1.5.7 image on purpose. The 1.5.12 promotion promoted
+  a render that still had the bug: the pitch line overlapping "+30". The diff was clustered and
+  named, the pixel count and mean were both inside tolerance *on the next run*, and it was still
+  wrong, because the thing being compared had already been accepted once. A reference is
+  evidence; promoting a render from a failing build makes it a record of the failure.
+
+  The 1.5.14 render is checked against 1.5.7 - the last image where the curve area is right -
+  so the diff is the readout's arrival and nothing else. If it does not cluster to one strip
+  clear of x 51, the fix did not work.
