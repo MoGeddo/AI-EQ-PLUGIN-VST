@@ -74,7 +74,7 @@ constexpr float kCaptionTop = 506.0f, kCaptionBottom = 524.0f;
 // its own above the caption row, drawn only while a mode is on - a permanent sign, in the
 // place the eye already returns to (the row that ends the graph).
 constexpr float kListenKeyH = 22.0f;
-constexpr float kListenKeyW = 74.0f;
+constexpr float kListenKeyW = 74.0f;   // the floor, not the width: see listenKey()
 constexpr float kListenGap  = 6.0f;
 
 // The copy, in English.  Short enough to stay one line at the larger type, and it still
@@ -882,7 +882,17 @@ Rectangle<int> AeqAudioProcessorEditor::listenKey (int i) const {
     const float sy = float (getHeight()) / kDesignH;
     const float sc = jmin (sx, sy);
     const auto caption = heroRow (kCaptionTop, kCaptionBottom).toFloat();
-    const float w = kListenKeyW * sc;
+    // The width is the WIDER of the designed key and the word it has to hold, plus padding.
+    // It used to be a fixed 54 px box: DELTA and BAND fit, OFF left 30 px of slack, and a
+    // 30% longer word would have run out of its own box - which the margin probe found after
+    // the panel had already shipped (1.4.4).  A key that cannot hold its label is a control
+    // whose text is decoration.  The tracked ink is used, not the plain measure, because the
+    // word is drawn tracked and tracking is most of the difference.
+    const float pad = 14.0f * sc;
+    float w = 0.0f;
+    for (int k = 0; k < 3; ++k)
+        w = jmax (w, jmax (kListenKeyW * sc,
+                 trackedInk (listenKeyWord (k), kMicro * sc * 0.92f, 0.6f, Face::SemiBold) + pad));
     const float h = kListenKeyH * sc;
     const float gap = kListenGap * sx;
     // Anchored to the LEGEND, not to the row's right edge.  The legend ends at the same
