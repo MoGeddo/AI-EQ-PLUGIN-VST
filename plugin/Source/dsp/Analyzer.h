@@ -243,6 +243,24 @@ public:
     double currentF0() const { return f0Pub_.load(std::memory_order_relaxed); }
     bool   voicedNow()  const { return voicedPub_.load(std::memory_order_relaxed) != 0; }
 
+    // How sure the median is: the share of voiced frames that landed in the median's bin and
+    // its two neighbours.  This exists because the F0 readout has to say when it might be an
+    // octave out - a YIN tracker on a breathy or quiet take locks onto the second harmonic, and
+    // a confident-looking wrong number is worse than a hedged one.  0 when nothing was voiced.
+    double f0Confidence() const {
+        double tot = 0;
+        for (int c : f0Hist_) tot += c;
+        if (tot <= 0) return 0.0;
+        const double med = medianF0();
+        if (med <= 0.0) return 0.0;
+        const int last = int (f0Hist_.size()) - 1;
+        const int bin = std::min (std::max (int ((med - 60.0) / 10.0), 0), last);
+        double near = 0;
+        for (int i = std::max (0, bin - 1); i <= std::min (last, bin + 1); ++i)
+            near += f0Hist_[size_t (i)];
+        return near / tot;
+    }
+
     double medianF0() const {
         double tot = 0;
         for (int c : f0Hist_) tot += c;

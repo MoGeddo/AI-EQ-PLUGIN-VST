@@ -325,6 +325,13 @@ AeqAudioProcessor::AutoState AeqAudioProcessor::autoState() const {
     a.needSeconds  = settings_.settleSeconds > 0.0 ? settings_.settleSeconds : 0.0;
     a.hpfHz        = st.hpfHz;
     a.bands        = core_.appliedBandCount();
+    // The voice's pitch, passed through for DISPLAY ONLY.  Nothing in the decision path reads
+    // these two numbers - the low cut, the bands and the report come from the analyser's own
+    // histogram - so showing them cannot change how the take sounds.  That is the user's rule
+    // for 1.4.1: measured F0 with an octave warning, optionally overridden, never a selector
+    // that gates the processing.
+    a.f0Hz         = st.medianF0;
+    a.f0Confidence = st.f0Confidence;
     return a;
 }
 

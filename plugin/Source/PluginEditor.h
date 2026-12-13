@@ -156,6 +156,9 @@ public:
     // collided with the readout beside it in the 1.3.3 CI render and a gate has to be able
     // to measure the two against each other: "it looked fine" is how that shipped.
     juce::Rectangle<int> drySentenceRow() const;
+    // The measured pitch of the take, as a box.  Display only - it sits beside the dry
+    // sentence and reads like a fact about the take, which is what it is.
+    juce::Rectangle<int> f0Readout() const;
     // The always-on indicator: a corner badge painted after every other stage, with a colour
     // and a word, at a size that does not shrink below legibility.  Two accessors so the gate
     // can read the geometry and the text separately, and so they cannot disagree.

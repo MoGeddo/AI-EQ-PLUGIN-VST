@@ -149,6 +149,9 @@ struct RestoreState {
     // specific voice: "never notch a harmonic of the note being sung" is a rule that needs
     // the note, and a test that cannot see it cannot check the rule.
     double medianF0 = 0.0;          // Hz, 0 = not measured (a restored take has no pitch)
+    double f0Confidence = 0.0;      // 0..1: share of voiced frames agreeing with the median.
+                                    // The panel prints medianF0, and a printed pitch with no
+                                    // confidence is a claim the tracker cannot support.
     bool   settled = false;         // enough audio to trust the numbers
     bool   valid = false;
 };
@@ -264,6 +267,7 @@ public:
         restored_.nActive = int (p.frames);
         restored_.activeFraction = 1.0;
         restored_.medianF0 = 0.0;          // not part of a profile; the saved decision
+        restored_.f0Confidence = 0.0;      // measured, not restored
         restoredSeconds_ = analyzedSeconds; // carries the f0 and the low cut it produced
         // The saved curve's bands were already scaled by the strength the project was
         // saved with.  To move them to a new strength the same way the live path does,
@@ -357,6 +361,30 @@ public:
     double trackedLevelDb(int i) const {
         return (i >= 0 && i < kTrackedMax) ? trackedPubLevel_[size_t(i)].load(std::memory_order_relaxed) : -120.0;
     }
+    // What the STATIC band nearest to `hz` is taking off at this instant, via the stabilizer
+    // band that covers it.  This is the number the card's live bar draws, and it is the honest
+    // one: a static band's own gain is fixed and known, so a bar that showed it would be a
+    // decoration.  What MOVES is the stabilizer holding the level under that band, and that is
+    // what a person watching a vocal wants to see - the difference between "this band is 2.5 dB
+    // down" and "this band is 2.5 dB down and 0.8 dB of it is happening right now".
+    //
+    // Returns 0.0 when nothing is moving, which is the truthful answer for a settled take and
+    // the reason the bar disappears instead of sitting at a permanent half-mast.
+    double liveCutDbNear(double hz) const {
+        if (hz <= 0.0) return 0.0;
+        const int n = stabPubCount_.load (std::memory_order_relaxed);
+        double best = 0.0, bestDist = 1e30;
+        for (int i = 0; i < n; ++i) {
+            const double f = stabPubHz_[size_t (i)].load (std::memory_order_relaxed);
+            if (f <= 0.0) continue;
+            // log distance: an octave is an octave at 100 Hz and at 10 kHz
+            const double d = std::abs (std::log2 (f / hz));
+            if (d < bestDist) { bestDist = d; best = stabPubGain_[size_t (i)].load (std::memory_order_relaxed); }
+        }
+        // beyond ~a semitone and a half the nearest band is not "this band" any more
+        return bestDist < 0.16 ? best : 0.0;
+    }
+
     double trackedGainDb(int i) const {
         return (i >= 0 && i < kTrackedMax) ? trackedPubGain_[size_t(i)].load(std::memory_order_relaxed) : 0.0;
     }
@@ -1137,6 +1165,7 @@ public:
                 m.envFrames[i] = analyzer_.envelopeFrames(static_cast<int>(i));
             analyzer_.sibilance(m.sibMed, m.sibP90, m.sibP99);
             m.medianF0 = analyzer_.medianF0();
+            m.f0Confidence = analyzer_.f0Confidence();
             m.dynamicRange = analyzer_.dynamicRangeDb();
             m.peakDbfs = analyzer_.peakDbfs();
             m.dcOffset = analyzer_.dcOffset();
@@ -1550,6 +1579,8 @@ public:
             state_.fixBeforeDb = fixBefore;
             state_.fixAfterDb = fixAfter;
             state_.measuredF0 = m.medianF0;
+            state_.medianF0 = m.medianF0;
+            state_.f0Confidence = m.f0Confidence;
             // how far the take is from the reference, and how far the curve gets it.  The
             // "after" number is the same solver input with the solved bands applied, so it
             // is the distance the user will actually hear - not an estimate from a drawing.

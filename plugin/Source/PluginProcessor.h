@@ -78,6 +78,8 @@ public:
         double needSeconds  = 45.0;     // the safety cap, not the plan
         int    bands        = 0;        // bands in the signal path once applied
         double hpfHz        = 0.0;      // the low cut it decided on
+        double f0Hz         = 0.0;      // the voice's measured pitch, 0 = no pitch measured
+        double f0Confidence = 0.0;      // 0..1: how much of the take agreed with it
     };
     AutoState autoState() const;
     void setLearning(bool on) { learning_ = on; }

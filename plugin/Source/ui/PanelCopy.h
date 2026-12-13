@@ -41,6 +41,11 @@ struct Facts
     int  dynamicLayers = 0;     // layers moving the signal right now (stabilizer + de-esser
                                 // + tracked), 0 when nothing is committed
     double movingDb = 0.0;      // and how much they are taking off, in total, right now
+    // The voice's own pitch, measured - NOT a setting.  See f0Line() below: it is shown with
+    // an octave warning because a YIN tracker on a breathy or quiet take can lock onto the
+    // second harmonic, and a wrong number with no warning is worse than no number.
+    double f0Hz = 0.0;          // median measured F0, 0 when the take has no pitch
+    double f0Confidence = 0.0;  // how much of the take agreed, 0..1
     // Who ended the pass.  The user asked "does it scan all the audio or does it stop by
     // itself?" and the panel could not answer: every sealed pass read "SEALED", whether the
     // person pressed the clamp, the auto-stop dial ran out, or the five-minute cap fired.
@@ -200,6 +205,32 @@ inline std::string bypassSentence (const Facts& f)
     // A sealed pass with no decision is the one case where the panel must be loud: the
     // user stopped it, and nothing was committed.
     return "اتختم بدون قرار — الصوت طالع dry";
+}
+
+// The measured pitch of the take, and the one thing that must accompany it: a warning.
+//
+// The user's rule for 1.4.1 was "show measured F0 + octave warning, optional manual override
+// only" - never a mandatory selector.  So this is a READOUT, it changes no decision, and it
+// says how sure it is.
+//
+// Why the warning is not decoration: YIN on a real vocal take locks onto the fundamental most
+// of the time, but on a breathy attack, a quiet note below the tracker's window, or a take with
+// a strong second harmonic it reports the OCTAVE.  A singer reading "110 Hz" who is actually
+// singing 220 Hz will assume the plugin is broken, or - worse - will trust the number and
+// transpose to it.  Naming the possibility costs one sentence.
+//
+// "N at 196 Hz" without a confidence number would be a claim the code cannot support, so the
+// line carries the share of frames that agreed.  Below 60% the octave warning is explicit.
+inline std::string f0Line (const Facts& f)
+{
+    if (f.f0Hz <= 0.0) return std::string();
+    char buf[64];
+    std::snprintf (buf, sizeof buf, "%d Hz  \xc2\xb7  %d%%",
+                   int (f.f0Hz + 0.5), int (f.f0Confidence * 100.0 + 0.5));
+    std::string s = buf;
+    if (f.f0Confidence < 0.60)
+        s += "  -  OCTAVE?";
+    return s;
 }
 
 inline std::string stateWord (const Facts& f)

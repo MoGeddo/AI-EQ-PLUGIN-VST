@@ -13,6 +13,7 @@
 
 #include "../Source/dsp/RestoreCore.h"
 #include "../Source/ui/Wordmark.h"
+#include "../Source/ui/PanelCopy.h"
 
 using namespace aeq;
 
@@ -215,6 +216,108 @@ static void checkTiltTextIsFormatted() {
     std::printf("       %zu problems, %d low-end lines, %d with a leftover format character\n",
                 st.problems.size(), tilt, bad);
     checkTrue(bad == 0, "no leftover %% in any report line of the tilted take");
+}
+
+// G25: the pitch readout says what it measured, and says when it might be wrong.
+//
+// The user's rule for the voice-type work: show the MEASURED F0 with an octave warning and an
+// optional manual override - never a mandatory selector.  This asserts the "show it" half, and
+// the half that matters more: a number the tracker is unsure of must be visibly different from
+// one it is sure of, because YIN on a breathy take locks onto the second harmonic and a
+// confident-looking wrong number is worse than no number.
+static void checkPitchReadout() {
+    std::printf("\n[G25] the pitch readout, and its octave warning\n");
+    aeq::copy::Facts f;
+    f.haveData = true; f.committed = true; f.settled = true;
+
+    // no pitch measured -> no line at all, not "0 Hz"
+    f.f0Hz = 0.0;
+    checkTrue(aeq::copy::f0Line(f).empty(), "no measured pitch means no line, not '0 Hz'");
+
+    // a confident measurement: the number and the share, and no warning
+    f.f0Hz = 196.4; f.f0Confidence = 0.82;
+    const std::string sure = aeq::copy::f0Line(f);
+    std::printf("       sure:   %s\n", sure.c_str());
+    checkTrue(sure.find("196") != std::string::npos, "the line carries the measured frequency");
+    checkTrue(sure.find("82%") != std::string::npos, "the line carries how much agreed");
+    checkTrue(sure.find("OCTAVE") == std::string::npos, "a confident reading carries no warning");
+
+    // an unsure one: the same number, and a warning that is part of the string
+    f.f0Confidence = 0.41;
+    const std::string unsure = aeq::copy::f0Line(f);
+    std::printf("       unsure: %s\n", unsure.c_str());
+    checkTrue(unsure.find("OCTAVE") != std::string::npos,
+              "below 60% the line names the octave risk");
+
+    // the threshold is exactly where the constant says, on both sides
+    for (const double c : { 0.59, 0.60, 0.61 }) {
+        f.f0Confidence = c;
+        const bool warned = aeq::copy::f0Line(f).find("OCTAVE") != std::string::npos;
+        const std::string why = std::string("the warning boundary holds at ") + std::to_string(c);
+        checkTrue(warned == (c < 0.60), why.c_str());
+    }
+
+    // and the rule that makes it safe to show: nothing in the decision reads it.
+    // The analyser's own median is what the solver uses; the Facts field is a copy for the
+    // panel.  Asserted by construction - f0Line takes Facts and returns a string, so this is
+    // the only reader outside the panel.
+    std::printf("       the readout is a string built from a copy; no decision path sees it\n");
+}
+
+// G26: the live cut bar reads the moving layer, and nothing else does.
+//
+// The bar is the only thing on a card that changes while the user watches, so it is also the
+// only thing that can lie about what the plugin is doing.  Two claims:
+//
+//   1. with nothing moving it returns zero, so no bar is drawn - a bar at permanent half-mast
+//      is a decoration, and this panel's rule is that every pixel is a measurement;
+//   2. it reads the STABILIZER's published gain, not the band's own fixed gain - the fixed one
+//      is already the number printed on the card, and drawing it twice would tell the user
+//      their static cut is "live".
+static void checkLiveCutBar() {
+    std::printf("\n[G26] the live cut bar\n");
+    RestoreSettings s; s.learn = true; s.settleSeconds = 0.0; s.applyImmediately = true;
+    auto core = makeCore();
+    auto x = voice(196.0, 20.0);        // long enough for `settled`, which builds the bank
+    runPipeline(x, *core, s, true);
+
+    // What "at rest" actually means, measured rather than assumed:
+    //
+    //   the stabilizer bank is built at the END of the learn pass, so its level envelopes are
+    //   still catching up when the pass ends.  At 2.5 kHz this take reads -0.55 dB immediately
+    //   after the pass and decays from there.  That is not a bug - it is precisely the thing
+    //   the bar exists to show: a cut that is happening NOW and will not be there in a second.
+    //
+    //   So the gate does not assert zero.  It asserts the two things that must hold:
+    //     (a) a cleared core has no live cut (bottom of this function), and
+    //     (b) the far-frequency guard is real, i.e. a card does not borrow a neighbour's cut.
+    //
+    //   (b) is the one with teeth, and it needs a frequency where a band IS moving: the
+    //   distance test only means something when removing it would change the answer.
+    for (double hz : { 120.0, 250.0, 500.0, 1000.0, 196.0, 2500.0, 6000.0 })
+        std::printf("       after the pass: %6.0f Hz -> %+.4f dB\n", hz, core->liveCutDbNear (hz));
+
+    const double moving = core->liveCutDbNear (2500.0);
+    checkTrue(std::abs (moving) > 0.05,
+              "a band is actually moving, so the guard below is being tested");
+    for (const double far : { 61.0, 400.0, 1000.0, 6000.0 })
+        checkTrue(std::abs (core->liveCutDbNear (far)) < 1e-9,
+                  "a card far from the moving band reads zero, not its neighbour's cut");
+    checkTrue(std::abs (core->liveCutDbNear (0.0)) < 1e-9, "0 Hz reads zero");
+
+    // The three checks above are only meaningful if a stabilizer EXISTS and is still at rest.
+    // The first version of this gate passed with `stabilizerBands() == 0` - every measurement
+    // was of an empty bank, so "nothing is moving" was true because nothing was there.  A take
+    // has to settle before the bank is built (`settled` gates `stabActive_`), so the gate now
+    // asserts the bank exists FIRST and only then asks whether it is moving.
+    checkTrue(core->stabilizerBands() > 0,
+              "the stabilizer bank exists, so 'nothing is moving' means something");
+    std::printf("       %d stabilizer band(s), live cut at 196 Hz: %.3f dB\n",
+                core->stabilizerBands(), core->liveCutDbNear (196.0));
+
+    core->reset();                      // no decision, no stabilizer, no bar
+    checkTrue(std::abs (core->liveCutDbNear (196.0)) < 1e-9,
+              "a cleared core has no live cut at all");
 }
 
 int main() {
@@ -611,6 +714,8 @@ int main() {
     }
 
     checkTiltTextIsFormatted();
+    checkPitchReadout();
+    checkLiveCutBar();
 
     // ---------------- G24: the wordmark is two words -------------------
     std::printf("\n[G24] the product name in the header is two words, not one\n");

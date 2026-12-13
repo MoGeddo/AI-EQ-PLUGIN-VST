@@ -87,6 +87,10 @@ struct Measurements {
     std::vector<double> freqs;
     double sibMed = -60, sibP90 = -60, sibP99 = -60;
     double medianF0 = 0, dynamicRange = 0, peakDbfs = 0;
+    // How much of the take agreed with the median pitch.  Carried beside medianF0 because the
+    // panel now prints the number, and a printed pitch with no confidence is a claim the
+    // tracker cannot support: YIN locks onto the second harmonic on breathy takes.
+    double f0Confidence = 0;
     double dcOffset = 0, clipRate = 0, activeFraction = 0, clipSamples = 0;
     double noiseFloorDb = -120, maxRmsDb = -120;
     int    nActive = 0;

@@ -724,6 +724,29 @@ Rectangle<int> AeqAudioProcessorEditor::drySentenceRow() const {
              roundToInt (ink + 2.0f), roundToInt (kCap * sy) };
 }
 
+// The measured pitch line, to the LEFT of the dry sentence on the same row.  It is the one
+// place on the header with room (the scan badge and the pill take the centre, the readout and
+// the corner badge the right), and it reads naturally there: it is a fact about the take, like
+// the sentence beside it.
+Rectangle<int> AeqAudioProcessorEditor::f0Readout() const {
+    const String t = aeq::ui::u8 (aeq::copy::f0Line (panelFacts()).c_str());
+    if (t.isEmpty()) return {};
+    const float sy = float (getHeight()) / kDesignH;
+    const float sx = float (getWidth()) / kDesignW;
+    const auto hero = heroBlock();
+    const auto row = drySentenceRow();
+    const float w = aeq::ui::measure (t, kCap * 0.82f * sy) + 2.0f;
+    // BELOW the dry sentence, not on it.  The first version put this at the sentence's own y,
+    // which is a collision the moment both exist - caught by the register stage in the same
+    // commit, which is the behaviour that gate exists for.  One line down, and if that would
+    // run past the hero the row is dropped rather than drawn over the graph: a pitch readout
+    // is a fact, not something worth covering a curve for.
+    const int y = row.getBottom() + roundToInt (2.0f * sy);
+    if (y + row.getHeight() > hero.getBottom()) return {};
+    return { roundToInt (hero.getX() + kWellInset * sx), y,
+             roundToInt (w), row.getHeight() };
+}
+
 Rectangle<int> AeqAudioProcessorEditor::autoReadout() const {
     const float sy = float (getHeight()) / kDesignH;
     const auto f = panelFacts();
@@ -959,6 +982,7 @@ aeq::ui::BoxRegistry AeqAudioProcessorEditor::boxRegistry() const {
     // hero: the banner, the sentence, and the two reference lines
     reg.add ("listenBanner", listenBanner(), L::ink, R::hero);
     reg.add ("drySentence", drySentenceRow(), L::ink, R::hero, aeq::ui::BoxSizing::autoMeasured);
+    reg.add ("f0Readout", f0Readout(), L::ink, R::hero, aeq::ui::BoxSizing::autoMeasured);
 
     // the ribbon and its clamp
     reg.add ("ribbon", ribbon(), L::container, R::ribbon);
@@ -1465,6 +1489,22 @@ void AeqAudioProcessorEditor::drawHeader (Graphics& g, Rectangle<int> hd) {
             const auto row = drySentenceRow().toFloat();
             aeq::ui::draw (g, dryText, row, Justification::centredLeft,
                            kCap * 0.82f * sy, Palette::muted().withAlpha (0.85f));
+        }
+
+        // the measured pitch of the take, when there is one
+        {
+            const String f0Text = aeq::ui::u8 (aeq::copy::f0Line (facts).c_str());
+            if (f0Text.isNotEmpty()) {
+                const auto box = f0Readout().toFloat();
+                // The warning is coloured, not just worded: a number the tracker is unsure of
+                // must not look like a number it is sure of.  Same predicate as the text
+                // (f0Confidence < 0.60), so the colour and the word cannot disagree.
+                const bool unsure = facts.f0Confidence < 0.60 && facts.f0Hz > 0.0;
+                aeq::ui::draw (g, f0Text, box, Justification::centredLeft,
+                               kCap * 0.82f * sy,
+                               unsure ? Palette::warn().withAlpha (0.9f)
+                                      : Palette::muted().withAlpha (0.85f));
+            }
         }
     }
 
@@ -2004,6 +2044,38 @@ void AeqAudioProcessorEditor::drawChips (Graphics& g, Rectangle<int>) {
                                             rows.microH),
                     Justification::centredLeft, false);
 
+        // ---- the live cut bar -------------------------------------------------------
+        //
+        // The third piece of 1.4.0: a static band's gain is a number ("-2.5 dB"), but what the
+        // user cannot see is that some of that cut is happening RIGHT NOW - the stabilizer
+        // holding the level under the band - and some of it is simply the curve.  So a thin bar
+        // next to the value shows the moving part, and it is drawn ONLY when there is one:
+        // a bar at permanent half-mast would be a decoration, and this panel's rule is that
+        // every pixel on it is a measurement.
+        //
+        // What it is NOT: a new decision.  `liveCutDbNear` reads the stabilizer's published
+        // gain for the band nearest this card's frequency; nothing in the audio path reads it
+        // back.  The bar cannot change the sound, which is the line the user drew for this
+        // release - display only, no audio change.
+        if (! hot && f0 > 0.0) {
+            const double live = proc_.core().liveCutDbNear (f0);
+            if (std::abs (live) >= 0.05) {
+                // the same 6 dB the bar's full width means; a cut past 6 dB is drawn full and
+                // the number beside it carries the rest
+                const float frac = float (juce::jlimit (0.0, 1.0, std::abs (live) / 6.0));
+                const float barW = r.getWidth() - 2.0f * rows.padX;
+                const float barH = 2.0f * sy;
+                const juce::Rectangle<float> track (r.getX() + rows.padX,
+                                                    r.getY() + rows.microY + rows.microH + 2.0f * sy,
+                                                    barW, barH);
+                g.setColour (Colours::white.withAlpha (0.07f));
+                g.fillRoundedRectangle (track, barH * 0.5f);
+                g.setColour (Palette::warn().withAlpha (0.85f));
+                g.fillRoundedRectangle (track.withWidth (jmax (barH, track.getWidth() * frac)),
+                                        barH * 0.5f);
+            }
+        }
+
         if (! hot) {
             // One space either side of the separator, not two.  "1.25 kHz  ·  Q 1.40" is
             // 114.09 px of ink on Cairo at 15 px and the seven-band card leaves 115.0 px
@@ -2221,6 +2293,11 @@ bool AeqAudioProcessorEditor::hasTrackedLayer() const {
 aeq::copy::Facts AeqAudioProcessorEditor::panelFacts() const {
     const auto st = proc_.autoState();
     aeq::copy::Facts f;
+    // DISPLAY ONLY.  The pitch readout is filled here and read by f0Line(); no decision in the
+    // product reads Facts::f0Hz, which is what makes it safe to show a number the tracker might
+    // be an octave out on - it is accompanied by a warning and it changes nothing.
+    f.f0Hz = st.f0Hz;
+    f.f0Confidence = st.f0Confidence;
     // `haveData_` is refreshed by the editor's own timer, and the clamp can be pressed
     // between two ticks - or, in the control test, before the timer has ever run.  The
     // refusal has to be decided from the engine, not from a cached flag: a seal that
