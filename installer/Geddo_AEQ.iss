@@ -9,7 +9,7 @@
 
 #define AppName "Geddo AEQ"
 #ifndef AppVersion
-  #define AppVersion "1.5.14"
+  #define AppVersion "1.5.15"
 #endif
 #define FileVersion AppVersion + ".0"
 #define AppPublisher "Geddo"

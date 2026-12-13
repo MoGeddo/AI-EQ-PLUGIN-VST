@@ -774,6 +774,19 @@ Rectangle<int> AeqAudioProcessorEditor::curveAxisGutter() const {
     const int x = well().getX() + roundToInt (plot.getX()) - roundToInt (42.0f * sx);
     Rectangle<int> strip (x, roundToInt (hero.getY()),
                           roundToInt (42.0f * sx), roundToInt (plot.getHeight()));
+
+    // CLIPPED TO THE PLOT'S HEIGHT, then to the panel.  The labels are drawn with
+    // `plot_.getY()..plot_.getBottom()`, not with the hero's height, and the register stage
+    // reported the difference the moment the box existed: 303 px tall in a row where the plot
+    // is shorter, and touching the listen banner that sits BELOW the plot inside the hero.
+    //
+    // The banner is an overlay drawn in its own band under the curve, so an overlap there is
+    // two things in two different places as far as the user is concerned - but the register
+    // stage is right that they are the same pixels, and a box that claims 303 px when its
+    // glyphs occupy 259 is a box that will collide with the next thing placed under the plot.
+    // Its true extent is the text's, so that is what it registers.
+    const int plotTop = well().getY() + roundToInt (plot.getY());
+    strip = strip.withY (plotTop).withHeight (roundToInt (plot.getHeight()));
     strip = strip.getIntersection (getLocalBounds());
     juce::ignoreUnused (sy);
     return strip;
