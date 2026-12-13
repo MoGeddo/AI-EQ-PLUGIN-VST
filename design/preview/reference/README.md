@@ -14,6 +14,21 @@ Promoting a new reference is a reviewed act, not a rubber stamp. The rule:
 A reference that gets copied over whenever the build fails is a gate that always passes, which
 is how four releases of overlapping text shipped with green ticks.
 
+## The tolerance, and what it is for
+
+Two numbers, both must hold: at most 0.35% of pixels differing, and mean channel delta at most
+48/255 over those. The first catches a box that MOVED; the second catches the same layout in a
+different COLOUR.
+
+The second one has a known blind spot, and 1.5.11 hit it: **a small additive change scores a high
+mean delta because texture is being added where there was only flat plate.** The mean is taken
+over the differing pixels only, so it does not care how few of them there are. So the pixel-count rule passed 0.046% and the colour rule
+failed at 54. Checked by cluster before promoting, per the rule below: 456 pixels, bounding box
+x 35..134 / y 108..119, one 12 px strip - the new pitch readout, in one place, as intended.
+
+If a future change produces a similar reading, cluster it the same way. "It is only a few
+hundred pixels" is not a review; "it is one strip where the new line is" is.
+
 ## History
 
 - **1.4.2** - the reference. Drawn after the three collision fixes (banner on its own band, keys
@@ -24,3 +39,7 @@ is how four releases of overlapping text shipped with green ticks.
   the panel's largest sentence carrying the count instead of describing itself - and the diff
   size is consistent with re-wrapping two lines of the biggest text on the panel. Nothing else
   moved: the same 2 bands, the same curve, the same keys.
+- **1.5.11** - replaced by the 1.5.11 render. Diff **0.046% / mean 53.8**, clustered to a single
+  456-pixel strip at x 35..134, y 108..119: the measured-pitch readout from 1.5.8, in the place
+  1.5.9 and 1.5.10 moved it to (right of the dB-label gutter, below the dry sentence). Nothing
+  else on the panel moved - not the curve, not the cards, not the legend.
