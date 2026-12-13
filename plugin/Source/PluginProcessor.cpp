@@ -176,6 +176,35 @@ void AeqAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
     juce::ScopedNoDenormals noDenormals;
     if (resetRequested_.exchange(false)) core_.reset();
 
+    // ---- listen mode is a monitoring aid and cannot reach a render -------------------
+    //
+    // The user asked for this specifically, and was right to: `prepareToPlay` alone is not a
+    // guarantee, it is a habit.  A host is free to call `processBlock` in offline/export mode
+    // WITHOUT calling `prepareToPlay` again - bouncing a selection, "apply to file",
+    // Freeze/Bounce-In-Place, an export dialog that reuses the live instance.  The plugin is
+    // told it is rendering through `isNonRealtime()`, and that is the only signal that
+    // arrives at the moment the render happens.
+    //
+    // So there are two layers, and they are deliberately redundant:
+    //   1. prepareToPlay resets listen to Off (the project-open path and the normal render).
+    //   2. every block asks the host whether it is rendering, and if it is, listen is forced
+    //      Off before the core sees a single sample - and it is forced Off in the CORE, not
+    //      merely ignored here, so a solo path cannot keep a stale filter state either.
+    // Off is bit-identical to the feature not existing (R1 in aeq_listen), so a render is
+    // the corrected take whatever the panel was showing.
+    if (isNonRealtime() && core_.listenMode() != aeq::RestoreCore::Listen::Off) {
+        // Message thread only when it can be taken; the audio thread must never block on it.
+        // A miss leaves the mode on for this block, which the next block retries - and it is
+        // logged nothing, because an export must not print.
+        const juce::ScopedTryLock tryListen (listenRenderLock_);
+        if (tryListen.isLocked()) {
+            core_.setListen (aeq::RestoreCore::Listen::Off);
+            // The panel has to be told, or the export finishes and the keys still say DELTA
+            // while the audio is the take.  One store; the editor's timer reads it.
+            listenForcedOffByRender_.store (true, std::memory_order_release);
+        }
+    }
+
     // parameters -> settings (cheap, no allocation)
     settingsFromParams();
     // only touch the core when something actually moved: setSettings rebuilds
@@ -205,6 +234,27 @@ void AeqAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
             }
         }
         core_.setTransport (playing, hasHead);
+
+        // ---- a stop puts the monitoring back to the take --------------------------
+        //
+        // Transport stop is the moment a user stops listening deliberately, and it is also
+        // the moment they are most likely to hit record or export next.  Leaving DELTA armed
+        // across a stop means the next thing they hear - or render - is a correction with no
+        // voice under it.  So a stop edge clears the mode, and it is the falling edge that
+        // clears it: a project that opens paused must not have its mode cleared before the
+        // user ever presses play, and a loop that stops and starts must not re-arm anything.
+        //
+        // Deliberate: pressing play again does NOT restore the mode.  A monitoring aid that
+        // comes back by itself is a monitoring aid that renders by itself.
+        const bool stopped = hasHead && ! playing && wasPlaying_;
+        wasPlaying_ = playing;
+        if (stopped && core_.listenMode() != aeq::RestoreCore::Listen::Off) {
+            const juce::ScopedTryLock tryListen (listenRenderLock_);
+            if (tryListen.isLocked()) {
+                core_.setListen (aeq::RestoreCore::Listen::Off);
+                listenForcedOffByRender_.store (true, std::memory_order_release);
+            }
+        }
     }
 
     const int n = buffer.getNumSamples();

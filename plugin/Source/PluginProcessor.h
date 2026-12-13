@@ -92,6 +92,17 @@ private:
     aeq::RestoreSettings settings_, lastPushed_;
     juce::AudioProcessorValueTreeState apvts_;
     std::atomic<bool> learning_{true}, resetRequested_{false};
+    // Set when an offline render forced listen mode off (see processBlock).  The editor's
+    // timer reads it to say so in words: "the panel said DELTA and the export was the take"
+    // must be told, not silently corrected, or the next export is trusted for the wrong
+    // reason.  Never cleared by the audio thread - the panel clears it when it has spoken.
+    std::atomic<bool> listenForcedOffByRender_{false};
+    // The transport's previous state, so a STOP is an edge rather than a level: a project
+    // that opens paused must not clear the mode before the user has pressed play.
+    bool wasPlaying_ = false;
+    // Guards the one listen write that can happen off the message thread.  try_lock only;
+    // a miss leaves the mode on for this block and the next block retries.
+    juce::CriticalSection listenRenderLock_;
     bool stateRefused_ = false;      // set on the message thread by setStateInformation
     // The reference profile as text, so it can be written into the project state and read
     // back; the curve itself lives in the core.

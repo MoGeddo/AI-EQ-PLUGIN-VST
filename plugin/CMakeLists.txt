@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(GeddoAEQ VERSION 1.4.2 LANGUAGES CXX)
+project(GeddoAEQ VERSION 1.4.3 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -315,3 +315,27 @@ add_executable(aeq_listen Tests/test_listen.cpp)
 target_include_directories(aeq_listen PRIVATE Source)
 set_target_properties(aeq_listen PROPERTIES CXX_STANDARD 17)
 add_test(NAME listen_mode COMMAND aeq_listen)
+
+# The offline-render harness: the real processor, a real armed listen mode, and a render that
+# must not contain it.  Separate from aeq_listen because it needs JUCE and the processor,
+# and aeq_listen deliberately does not: one gate for the DSP rule, one for the host path.
+juce_add_console_app(aeq_render PRODUCT_NAME "aeq_render")
+target_sources(aeq_render PRIVATE
+    Tests/test_render.cpp
+    Source/PluginProcessor.cpp
+    Source/PluginEditor.cpp
+    Source/ui/ArabicText.cpp)
+target_include_directories(aeq_render PRIVATE Source)
+if (MSVC)
+    target_compile_options(aeq_render PRIVATE /utf-8)
+endif()
+target_compile_definitions(aeq_render PRIVATE
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_DISPLAY_SPLASH_SCREEN=0
+    JUCE_STRICT_REFCOUNTEDPOINTER=1 JUCE_STANDALONE_APPLICATION=1
+    JUCE_MODAL_LOOPS_PERMITTED=0)
+target_link_libraries(aeq_render PRIVATE
+    GeddoAEQFonts
+    juce::juce_audio_utils juce::juce_audio_processors juce::juce_dsp
+    juce::juce_gui_basics juce::juce_gui_extra
+    juce::juce_recommended_config_flags)
+add_test(NAME offline_render COMMAND aeq_render)

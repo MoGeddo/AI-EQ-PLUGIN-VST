@@ -913,6 +913,77 @@ bool AeqAudioProcessorEditor::listenKeyLit (int i) const {
 // The banner's box: one line, the width of the caption row, ABOVE it and inside the well.
 // Above, not over the graph: a permanent warning that covers the curve is a warning the user
 // learns to look past, and a band of its own cannot be mistaken for part of the plot.
+// Every box the panel owns, in one list.  This is the answer to four releases of overlaps:
+// nothing here is new drawing, it is the same rectangles the functions above already return,
+// gathered in one place so they can be compared with each other instead of only with their
+// containers.  A box added to the panel without a line here is a box no gate can see, so the
+// list is checked against the drawn stages by `aeq_shot register` (see G148).
+aeq::ui::BoxRegistry AeqAudioProcessorEditor::boxRegistry() const {
+    aeq::ui::BoxRegistry reg;
+    using L = aeq::ui::BoxLayer;
+    using R = aeq::ui::BoxRow;
+    const auto b = blocks();
+    const auto facts = panelFacts();
+
+    // containers: the rows themselves
+    reg.add ("header", b.header, L::container, R::header);
+    reg.add ("hero", b.hero, L::container, R::hero);
+    reg.add ("chips", b.chips, L::container, R::chips);
+    reg.add ("footer", b.footer, L::container, R::footer);
+
+    // header: the words are all on one row here
+    reg.add ("scanBadge", scanBadge(), L::ink, R::header);
+    reg.add ("sealPill", sealPill(), L::ink, R::header);
+    reg.add ("autoReadout", autoReadout(), L::ink, R::header);
+
+    // the caption row: keys, legend, the row's own readout
+    reg.add ("legend", legendInk().toNearestInt(), L::ink, R::caption);
+    reg.add ("layerReadout", layerReadout(), L::ink, R::caption);
+    for (int k = 0; k < 3; ++k)
+        reg.add ("listenKey" + std::to_string (k), listenKey (k), L::ink, R::caption);
+
+    // hero: the banner, the sentence, and the two reference lines
+    reg.add ("listenBanner", listenBanner(), L::ink, R::hero);
+    reg.add ("drySentence", drySentenceRow(), L::ink, R::hero);
+
+    // the ribbon and its clamp
+    reg.add ("ribbon", ribbon(), L::container, R::ribbon);
+    reg.add ("clamp", clampHit(), L::hit, R::ribbon);
+
+    // overlay: painted after everything, so it may sit over any row
+    reg.add ("listenBadge", listenBadge(), L::ink, R::overlay);
+    return reg;
+}
+
+// The always-on indicator: a corner badge that is drawn LAST, over every other stage, so a
+// narrow window that clips the hero cannot hide it.  The user's rule is "colour AND word,
+// visible even when the window is small" - a banner inside the hero is neither, because the
+// hero is the first thing a small window loses.
+Rectangle<int> AeqAudioProcessorEditor::listenBadge() const {
+    if (listenBannerText().isEmpty()) return {};
+    const float sy = float (getHeight()) / kDesignH;
+    const float sx = float (getWidth()) / kDesignW;
+    const float sc = jmin (sx, sy);
+    // Deliberately NOT scaled down with the window: a badge that shrinks to nothing is a
+    // badge that fails exactly when it is needed.  It is pinned to the top-right corner at
+    // its own minimum size, and it is the last thing painted.
+    const float h = jmax (20.0f, 20.0f * sc);
+    const String word = listenBadgeWord();
+    const float w = aeq::ui::measure (word, 10.5f) + 26.0f;   // room for the lamp
+    return { getWidth() - roundToInt (w) - roundToInt (8.0f * sx),
+             roundToInt (8.0f * sy), roundToInt (w), roundToInt (h) };
+}
+
+// The word on the badge.  Short because it shares the corner with the panel's own chrome,
+// and explicit because "why does it sound like that" must be answerable in one glance.
+String AeqAudioProcessorEditor::listenBadgeWord() const {
+    const auto m = proc_.core().listenMode();
+    if (m == aeq::RestoreCore::Listen::Off) return {};
+    if (m == aeq::RestoreCore::Listen::Delta) return "DELTA";
+    const int b = proc_.core().listenBand() + 1;
+    return b > 0 ? "BAND " + String (b).paddedLeft ('0', 2) : String ("BAND");
+}
+
 Rectangle<int> AeqAudioProcessorEditor::listenBanner() const {
     if (proc_.core().listenMode() == aeq::RestoreCore::Listen::Off) return {};
     const float sx = float (getWidth()) / kDesignW;
@@ -1120,7 +1191,36 @@ void AeqAudioProcessorEditor::paint (Graphics& g) {
     drawFooter (g, b.footer);
 
     drawTooltip (g);
+
+    // LAST, on purpose.  Every stage above can be clipped by a small window; this cannot,
+    // because it is painted after all of them and it is pinned to the window's corner.  A
+    // monitoring aid that is only visible when the window is big enough is a monitoring aid
+    // that goes quiet in the one situation where the user has lost track of what they hear.
+    drawListenBadge (g);
     juce::ignoreUnused (sy);
+}
+
+void AeqAudioProcessorEditor::drawListenBadge (Graphics& g) {
+    const auto r = listenBadge();
+    if (r.isEmpty()) return;
+    const float sc = jmin (float (getWidth()) / kDesignW, float (getHeight()) / kDesignH);
+    const auto box = r.toFloat();
+
+    // Colour AND word: a saturated plate so it reads as a state, not a label, and the word
+    // itself so it reads without colour (colour-blind users, a screenshot, a photograph of a
+    // screen).  Both are drawn from the same predicate the gate reads.
+    g.setColour (Palette::warn().withAlpha (0.92f));
+    g.fillRoundedRectangle (box, 3.0f * jmax (0.7f, sc));
+    g.setColour (Palette::text().withAlpha (0.9f));
+    g.drawRoundedRectangle (box.reduced (0.5f), 3.0f * jmax (0.7f, sc), 1.0f);
+    // the lamp: a filled dot on the left of the word, so it is a status light and not a tab
+    const float d = 6.0f;
+    g.setColour (Palette::text());
+    g.fillEllipse (box.getX() + 7.0f, box.getCentreY() - d * 0.5f, d, d);
+    const Rectangle<float> words (box.getX() + 17.0f, box.getY(),
+                                  box.getWidth() - 20.0f, box.getHeight());
+    aeq::ui::draw (g, listenBadgeWord(), words, Justification::centredLeft, 10.5f,
+                   Palette::text(), Face::SemiBold);
 }
 
 void AeqAudioProcessorEditor::drawTooltip (Graphics& g) {

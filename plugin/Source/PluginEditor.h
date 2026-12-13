@@ -6,6 +6,7 @@
 #include "ui/Access.h"
 #include "ui/PanelCopy.h"
 #include "ui/Theme.h"
+#include "ui/BoxRegistry.h"
 
 // ---------------------------------------------------------------------------
 // Geddo AEQ - the window, v9.
@@ -155,6 +156,16 @@ public:
     // collided with the readout beside it in the 1.3.3 CI render and a gate has to be able
     // to measure the two against each other: "it looked fine" is how that shipped.
     juce::Rectangle<int> drySentenceRow() const;
+    // The always-on indicator: a corner badge painted after every other stage, with a colour
+    // and a word, at a size that does not shrink below legibility.  Two accessors so the gate
+    // can read the geometry and the text separately, and so they cannot disagree.
+    juce::Rectangle<int> listenBadge() const;
+    // Every rectangle this editor draws or hit-tests, in one list.  Built on demand so a
+    // gate can ask "do any two of these share a pixel" at any window size - the question no
+    // per-box check can answer, and the one that four releases shipped past.
+    aeq::ui::BoxRegistry boxRegistry() const;
+    juce::String listenBadgeWord() const;
+    void drawListenBadge (juce::Graphics&);
     // what the footer draws: the long verdict, or the written-short one when the row is tight
     juce::String footerSentence() const;
     // every caption in the band row fits the row it is drawn in (7 bands is the stress case)

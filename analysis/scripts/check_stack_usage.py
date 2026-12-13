@@ -128,7 +128,18 @@ def compilers() -> list[tuple[str, list[str]]]:
         if not exe:
             continue
         # GCC and Clang both accept -fstack-usage and both write .su files beside the .o.
-        out.append((name, [exe, "-std=c++17", "-O2", "-fstack-usage"]))
+        #
+        # -Wframe-larger-than is the OTHER half, and the user asked for it by name: it makes
+        # the COMPILER refuse to emit a function whose frame exceeds the budget, which is a
+        # different claim from reading the .su afterwards.  A .su report can be read wrong -
+        # a frame attributed to a wrapper, a file listed but never compiled, an inlined copy
+        # that never got a symbol.  The warning fires at compile time, on the function that
+        # actually carries the frame, and a warning promoted with -Werror becomes a build
+        # failure.  Both are on.  -fstack-usage answers "how big is every frame"; this one
+        # answers "is any of them over budget", and neither answer implies the other.
+        out.append((name, [exe, "-std=c++17", "-O2", "-fstack-usage",
+                           f"-Wframe-larger-than={STACK_BUDGET_BYTES}",
+                           f"-Werror=frame-larger-than={STACK_BUDGET_BYTES}"]))
     return out
 
 
@@ -221,7 +232,9 @@ def product_findings(juce_mods: str, tmp: pathlib.Path) -> list[str]:
             out.append(f"{rel}: listed but missing from the tree")
             continue
         obj = tmp / (src.stem + ".o")
-        cmd = [cc, "-std=c++17", "-O2", "-fstack-usage", "-I", str(PRODUCT),
+        cmd = [cc, "-std=c++17", "-O2", "-fstack-usage",
+               f"-Wframe-larger-than={STACK_BUDGET_BYTES}",
+               f"-Werror=frame-larger-than={STACK_BUDGET_BYTES}", "-I", str(PRODUCT),
                "-I", str(gen), "-I", juce_mods] + defs + ["-c", str(src), "-o", str(obj)]
         r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
         if r.returncode != 0:
@@ -304,15 +317,130 @@ def emit_msvc() -> int:
     return 0
 
 
+def _vcvars_for(cl: str) -> str | None:
+    """Find vcvars64.bat beside the cl.exe that was located, so /analyze sees real headers."""
+    p = pathlib.Path(cl).resolve()
+    for parent in p.parents:
+        cand = parent / "vcvars64.bat"
+        if cand.exists():
+            return str(cand)
+    return None
+
+
+def find_msvc() -> tuple[str, str] | None:
+    """Locate cl.exe via vswhere, then via PATH.  Windows only; None everywhere else."""
+    if os.name != "nt":
+        return None
+    vswhere = pathlib.Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) \
+        / "Microsoft Visual Studio" / "Installer" / "vswhere.exe"
+    if vswhere.exists():
+        r = subprocess.run([str(vswhere), "-latest", "-property", "installationPath",
+                            "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64"],
+                           capture_output=True, text=True)
+        inst = r.stdout.strip().splitlines()
+        if inst:
+            for cl in (pathlib.Path(inst[0]) / "VC" / "Tools" / "MSVC").glob("*/bin/Hostx64/x64/cl.exe"):
+                return "vswhere", str(cl)
+    found = shutil.which("cl")
+    return ("path", found) if found else None
+
+
+def msvc_findings() -> list[str]:
+    """The Windows half, RUN rather than printed.
+
+    `--emit-msvc` used to print the command and return 0 - which is a comment with a
+    return code.  On Windows CI there is no g++, so the whole Linux half this file is built
+    around (`-fstack-usage`, the 64 KB probe under ASan) simply cannot run, and the gate that
+    is supposed to protect the shipped platform was the one gate that never executed there.
+    Spotted by the user, not by me.
+
+    Now: when cl.exe is present, every test TU and the product TUs are compiled with
+    /analyze /analyze:stacksize65536, and ANY C6262 whose byte count exceeds the budget is a
+    finding.  A C6262 that the compiler reports is authoritative in a way the .su reading is
+    not: it fires on the function that carries the frame, after inlining decisions, with the
+    same 65536 the Linux half uses.
+
+    When cl.exe is NOT present (Linux, or a container without MSVC), this returns a single
+    finding that says the Windows half did not run.  It does not return 0: "I could not
+    check" and "I checked and it is fine" must not look the same.
+    """
+    found = find_msvc()
+    if not found:
+        return ["the MSVC half (/analyze C6262) did not run: no cl.exe on this machine. "
+                "Run `--emit-msvc` for the invocation, or run this gate on Windows CI - "
+                "which is the only place the shipped platform is compiled."]
+
+    how, cl = found
+    out: list[str] = []
+    print(f"  cl.exe via {how}: {cl}")
+
+    # /analyze needs the REAL include paths - the C++ standard library, the SDK, and every
+    # JUCE module - and guessing them is how this half would end up analysing nothing while
+    # reporting success.  On Windows those paths only exist inside a Developer Command
+    # Prompt, so the gate asks the Visual Studio installer for them (vcvars) and runs cl.exe
+    # in that environment.  If that cannot be obtained, the gate says so and fails: an
+    # analysis that did not happen is not a pass.
+    env = dict(os.environ)
+    env["PATH"] = str(pathlib.Path(cl).parent) + os.pathsep + env.get("PATH", "")
+    vcvars = _vcvars_for(cl)
+    if vcvars:
+        r = subprocess.run(["cmd", "/c", f'"{vcvars}" && set'], capture_output=True, text=True)
+        for line in r.stdout.splitlines():
+            if "=" in line:
+                k, v = line.split("=", 1)
+                env[k] = v
+        print(f"  environment from {vcvars}")
+    else:
+        print("  no vcvars found - relying on PATH; if every unit fails to parse, that is why")
+
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix="aeq-msvc-"))
+    defs = ["/std:c++17", "/EHsc", "/analyze", f"/analyze:stacksize{STACK_BUDGET_BYTES}",
+            "/nologo", "/c", "/Fo" + str(tmp / "out.obj"),
+            "/I", str(PRODUCT)]
+    for rel in TUS + PRODUCT_TUS:
+        src = ROOT / rel
+        if not src.exists():
+            out.append(f"{rel}: listed but missing from the tree")
+            continue
+        cmd = [cl] + defs + [str(src)]
+        r = subprocess.run(cmd, cwd=tmp, capture_output=True, text=True, env=env)
+        text = r.stdout + r.stderr
+        # C6262: "function uses 'N' bytes of stack: exceeds /analyze:stacksize"
+        for line in text.splitlines():
+            if "C6262" in line:
+                over = re.search(r"'(\d+)' bytes of stack", line)
+                if over and int(over.group(1)) > STACK_BUDGET_BYTES:
+                    out.append(f"{rel}: C6262 - a {over.group(1)} byte frame in the PRODUCT "
+                               f"(> {STACK_BUDGET_BYTES}): {line.strip()}")
+            elif "error C" in line and "C6262" not in line:
+                out.append(f"{rel}: does not compile under cl.exe, so its frames were not "
+                           f"analysed: {line.strip()}")
+    print(f"  cl.exe analysed {len(TUS) + len(PRODUCT_TUS)} translation unit(s)")
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--quick", action="store_true", help="skip the dynamic probe")
     ap.add_argument("--emit-msvc", action="store_true")
+    ap.add_argument("--msvc", action="store_true",
+                    help="run ONLY the MSVC half (/analyze C6262 /analyze:stacksize65536)")
     ap.add_argument("--juce", help="path to a JUCE checkout (its modules/ folder is used)")
     args = ap.parse_args()
 
     if args.emit_msvc:
         return emit_msvc()
+
+    if args.msvc:
+        print(f"  stack budget: {STACK_BUDGET_BYTES} bytes, MSVC /analyze only")
+        findings = msvc_findings()
+        for f in findings:
+            print("  " + f)
+        if findings:
+            print(f"\nFAIL: {len(findings)} finding(s) from the Windows compiler")
+            return 1
+        print("\nOK: /analyze found no C6262 over the budget and every unit parsed")
+        return 0
 
     print(f"  stack budget: {STACK_BUDGET_BYTES} bytes "
           f"(a sixteenth of the 1 MB Windows main-thread stack)")

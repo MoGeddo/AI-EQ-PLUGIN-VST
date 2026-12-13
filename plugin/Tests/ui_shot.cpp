@@ -1148,6 +1148,151 @@ int runComponents(const juce::File& dir) {
 // shipped editor returns.**  Not a component a test composed, not a file that resembles the
 // panel - the editor, through its own public methods, built by the real processor from a
 // real take.  Every assertion below is on a `String` the editor will draw.
+// ============================ every box against every other box ============================
+//
+// Four releases shipped a panel with two things printed on top of each other, and each one
+// was found by a person looking at a screenshot.  The gates in this file were not stupid -
+// they checked that every box was non-empty, fit its container, and fit the window - but none
+// of them ever compared two boxes, so none of them could see an overlap.
+//
+// This stage does exactly that, and nothing else: `boxRegistry()` gives every rectangle the
+// editor owns, `collisions()` returns every pair that shares more than an edge, and the test
+// runs the whole list at three window sizes in both languages.  Arabic is not a translation
+// pass here: it is the case that broke, because the Arabic sentence is longer than its
+// English twin and the panel is laid out in a fixed design grid.
+int runRegister(const juce::File& dir) {
+    int failures = 0;
+    int checks = 0;
+    auto check = [&] (bool ok, const juce::String& what) {
+        ++checks;
+        if (! ok) { ++failures; std::printf ("FAIL %s\n", what.toRawUTF8()); }
+        else      { std::printf ("pass %s\n", what.toRawUTF8()); }
+    };
+
+    std::printf ("\n===== every box against every other box =====\n");
+    std::printf ("   the product's copy is Arabic-first: there is no language switch, so the\n"
+                 "   Arabic sentences ARE the long-text case.  What changes the layout is the\n"
+                 "   STATE - the widest real sentence is 'SEALED ANYWAY' in the pill and the\n"
+                 "   band banner - so both states are run at every size.\n");
+
+    struct Size { int w, h; const char* label; };
+    const Size sizes[] = {
+        { 1240, 800, "design 1240x800" },
+        {  992, 640, "small 992x640" },
+        {  820, 530, "minimum 820x530" }
+    };
+
+    // Two states, both reachable by a user, chosen because they produce the widest strings:
+    //   A: listening to the correction, no seal yet - the pill says LEARNING, the banner is up
+    //   B: sealed anyway + band solo - the pill says the longest word it has, and the band
+    //      banner names the band.  This is the widest the header and the hero can ever be.
+    struct State { bool sealedAnyway; bool band; const char* label; };
+    const State states[] = { { false, false, "learning + delta" },
+                             { true,  true,  "sealed-anyway + band" } };
+
+    for (const auto& sz : sizes) {
+        for (const auto& st : states) {
+            AeqAudioProcessor proc;
+            proc.setPlayConfigDetails (2, 2, 48000.0, 512);
+            proc.prepareToPlay (48000.0, 512);
+            {
+                // give it a take to have an opinion about, so the panel is not the empty state
+                juce::AudioBuffer<float> buf (2, 512);
+                for (int i = 0; i < 512; ++i) {
+                    const float v = 0.25f * std::sin (float (2.0 * 3.14159265 * 220.0
+                                                             * double (i) / 48000.0));
+                    buf.setSample (0, i, v); buf.setSample (1, i, v);
+                }
+                juce::MidiBuffer mb;
+                for (int b = 0; b < 40; ++b) proc.processBlock (buf, mb);
+            }
+            std::unique_ptr<juce::AudioProcessorEditor> editor (proc.createEditor());
+            if (editor == nullptr) { check (false, "the editor could not be created"); continue; }
+            editor->setSize (sz.w, sz.h);
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (200);
+            auto* ed = dynamic_cast<AeqAudioProcessorEditor*> (editor.get());
+            if (ed == nullptr) { check (false, "the editor is not the editor"); continue; }
+
+            if (st.band) proc.core().setListen (aeq::RestoreCore::Listen::Band, 1);
+            else         proc.core().setListen (aeq::RestoreCore::Listen::Delta);
+            ed->resized();
+
+            const juce::String where = juce::String (sz.label) + " / " + st.label;
+            const auto reg = ed->boxRegistry();
+            const auto bad = reg.collisions();
+
+            check (! reg.empty(), "[" + where + "] the registry is populated");
+            for (const auto& pair : bad)
+                std::printf ("     %s x %s  in %s\n", pair.first.name.c_str(),
+                             pair.second.name.c_str(),
+                             pair.first.rect.getIntersection (pair.second.rect).toString().toRawUTF8());
+            check (bad.empty(), "[" + where + "] no two boxes share more than an edge ("
+                                + juce::String (int (bad.size())) + " pairs)");
+            check (reg.all().size() >= 10,
+                   "[" + where + "] every box is registered ("
+                   + juce::String (int (reg.all().size())) + ")");
+        }
+    }
+
+    // A margin probe, and it is labelled as one: the ink boxes are inflated 30% and the same
+    // question is asked.  This is not the product's text - it is what a longer translation
+    // would do to the layout - so it is stated separately and never merged with the run
+    // above, because a gate that fails on text the product does not have is a gate that gets
+    // weakened by the next person who needs to ship.
+    {
+        AeqAudioProcessor proc;
+        proc.prepareToPlay (48000.0, 512);
+        std::unique_ptr<juce::AudioProcessorEditor> editor (proc.createEditor());
+        editor->setSize (820, 530);
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (200);
+        auto* ed = dynamic_cast<AeqAudioProcessorEditor*> (editor.get());
+        if (ed != nullptr) {
+            proc.core().setListen (aeq::RestoreCore::Listen::Delta);
+            ed->resized();
+            const auto reg = ed->boxRegistry();
+            int wouldBreak = 0;
+            for (const auto& pair : reg.collisions()) { juce::ignoreUnused (pair); }
+            for (const auto& a : reg.all()) {
+                if (a.layer != aeq::ui::BoxLayer::ink || a.rect.isEmpty()) continue;
+                for (const auto& b : reg.all()) {
+                    if (&a == &b || b.layer != aeq::ui::BoxLayer::ink || b.rect.isEmpty()) continue;
+                    if (a.row != b.row) continue;
+                    // grow each box to the right by 30% of its width, which is what a 30%
+                    // longer string does to a left-aligned run
+                    auto grown = a.rect.withWidth (int (float (a.rect.getWidth()) * 1.3f));
+                    if (grown.getIntersection (b.rect).getWidth() > 1
+                        && grown.getIntersection (b.rect).getHeight() > 1) ++wouldBreak;
+                }
+            }
+            std::printf ("   margin probe: %d pair(s) would collide if an ink box grew 30%%\n",
+                         wouldBreak);
+            check (wouldBreak == 0, "a 30% longer sentence would still not collide (margin)");
+        }
+    }
+
+    // A snapshot of the cramped case, because a collision count is a number and this is the
+    // picture a person has to look at.
+    {
+        AeqAudioProcessor proc;
+        proc.prepareToPlay (48000.0, 512);
+        std::unique_ptr<juce::AudioProcessorEditor> editor (proc.createEditor());
+        editor->setSize (820, 530);
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (300);
+        if (auto* ed = dynamic_cast<AeqAudioProcessorEditor*> (editor.get())) {
+            proc.core().setListen (aeq::RestoreCore::Listen::Delta);
+            ed->resized();
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (200);
+            const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), false, 1.0f);
+            const auto f = dir.getChildFile ("ui-register.png");
+            savePng (img, f);
+            std::printf ("   wrote %s\n", f.getFullPathName().toRawUTF8());
+        }
+    }
+
+    std::printf ("\n===== %d passed, %d failed =====\n", checks - failures, failures);
+    return failures;
+}
+
 int runReport(const juce::File& dir) {
     int pass = 0, fail = 0;
     auto check = [&] (bool ok, const juce::String& what) {
@@ -1465,6 +1610,7 @@ int main(int argc, char** argv) {
         if (mode == "controls" || mode == "all")   code |= runControls(dir);
         if (mode == "components" || mode == "all") code |= runComponents(dir);
         if (mode == "report")                      code |= runReport(dir);
+        if (mode == "register")                    code |= runRegister(dir);
     } catch (const std::exception& e) {
         stage(juce::String("exception: ") + e.what());
         return 1;

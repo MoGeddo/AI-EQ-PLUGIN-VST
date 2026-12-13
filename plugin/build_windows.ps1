@@ -122,7 +122,11 @@ New-Item -ItemType Directory -Force -Path $shotDir | Out-Null
 # "report" replaced "cards" in 1.3.3: the cards stage rendered ui/ProblemList.h, a component
 # the product never builds, so its picture proved the test's surface and not the panel's.
 # The report stage reads the five strings the editor actually draws and asserts they fit.
-$stages = @("window", "components", "report", "controls")
+# "register" is the all-pairs box test: every rectangle the editor owns, compared against
+# every other one, at three window sizes and in both reachable states.  It is the stage that
+# answers the question four releases shipped past - not "does this box fit" but "do these two
+# boxes share a pixel".
+$stages = @("window", "components", "report", "controls", "register")
 $failed = @()
 foreach ($st in $stages) {
     Write-Host "   -- $st --"
@@ -131,7 +135,13 @@ foreach ($st in $stages) {
     if ($LASTEXITCODE -ne 0) {
         Write-Host "   aeq_shot $st exited $LASTEXITCODE" -ForegroundColor Yellow
         $failed += "$st ($LASTEXITCODE)"
+        # `controls` proves a control changes the plugin; `register` proves two boxes are not
+        # printed on top of each other.  Both are hard failures.  Before this line, ANY stage
+        # except `controls` could fail and CI stayed green with a yellow note - which is how
+        # five releases of overlapping text reached a release while the gate that would have
+        # caught it reported "NOTE: stages that died".
         if ($st -eq "controls") { Fail "a control on the panel does not change the plugin" }
+        if ($st -eq "register") { Fail "two boxes on the panel share more than an edge - do not ship this" }
     }
 }
 
@@ -199,6 +209,80 @@ Write-Host "   aeq_auto exit: $LASTEXITCODE"
 if ($LASTEXITCODE -ne 0) {
     $last = ($autoOut | Select-Object -Last 16) -join "`n"
     Fail "the plugin does not do the job on its own - do not ship this.`nLast lines:`n$last"
+}
+
+# ------------------------------------------------------------------- the listen gate
+# A listen mode is the one control that can silently ruin a session: it is audible, it is
+# supposed to sound wrong, and every mistake with it ends with a take rendered through a
+# monitoring aid.  The four rules the user stated are asserted one at a time.
+Write-Host "== listen mode ==" -ForegroundColor Cyan
+$lis = Get-ChildItem -Path $buildDir -Recurse -Filter "aeq_listen.exe" | Select-Object -First 1
+if (-not $lis) { Fail "aeq_listen.exe was not built - the listen rules were not checked" }
+& $lis.FullName 2>&1 | Tee-Object -Variable lisOut | Write-Host
+Write-Host "   aeq_listen exit: $LASTEXITCODE"
+if ($LASTEXITCODE -ne 0) {
+    $last = ($lisOut | Select-Object -Last 16) -join "`n"
+    Fail "a listen rule is broken - do not load this build in a DAW.`nLast lines:`n$last"
+}
+
+# ------------------------------------------------------- the offline render harness
+# The gate the DSP test could not be: it drives the REAL processor, arms DELTA, tells the
+# host "this is a bounce" via setNonRealtime(true), and processes a block WITHOUT a
+# re-prepare.  The output must be bit-identical to the same take rendered with listen never
+# armed.  If a build gets this wrong, an export is a monitoring aid.
+Write-Host "== offline render with listen armed ==" -ForegroundColor Cyan
+$rnd = Get-ChildItem -Path $buildDir -Recurse -Filter "aeq_render.exe" | Select-Object -First 1
+if (-not $rnd) { Fail "aeq_render.exe was not built - the export path was not tested" }
+& $rnd.FullName 2>&1 | Tee-Object -Variable rndOut | Write-Host
+Write-Host "   aeq_render exit: $LASTEXITCODE"
+if ($LASTEXITCODE -ne 0) {
+    $last = ($rndOut | Select-Object -Last 16) -join "`n"
+    Fail "an offline render can contain a listen mode - DO NOT SHIP.`nLast lines:`n$last"
+}
+
+# --------------------------------------------------- the gates that read the source
+#
+# These were written, reviewed and FALSIFIED, and then never ran in CI - because the
+# PowerShell script did not call them and no workflow called them either.  A gate that is
+# green because nobody runs it is the failure mode this whole ledger exists to prevent, so
+# they run here, in the same script CI runs, and a missing Python is a failure rather than
+# a skip: the machine that builds the installer is not allowed to be less strict than a
+# laptop.
+Write-Host "== source gates ==" -ForegroundColor Cyan
+$py = $null
+foreach ($cand in @("python", "python3", "py")) {
+    if (Get-Command $cand -ErrorAction SilentlyContinue) { $py = $cand; break }
+}
+if (-not $py) { Fail "no Python on this machine, so the source gates (stack, a11y, user-sees, dead-ui) were not run" }
+
+# The stack gate must measure the PRODUCT, and the product is JUCE.  CMake fetched it to
+# plugin/build/_deps/juce-src; passing it explicitly means the gate compiles the panel and
+# the processor rather than only the test files.  If the tree is not there the gate says so
+# and exits non-zero - which is the correct outcome, not a reason to skip it.
+$juceSrc = Join-Path $buildDir "_deps/juce-src"
+# On Windows the half that can actually run is /analyze C6262 - there is no g++, so the
+# -fstack-usage half cannot.  Asking for the wrong half is how this gate ended up green on
+# the platform it protects nothing on.  --msvc exits non-zero if cl.exe is absent, so this
+# line cannot silently become a no-op.
+$stackArgs = if ($IsWindows) { @("--msvc") } else { @("--juce", $juceSrc) }
+$sourceGates = @(
+    @{ name = "stack usage";  script = "analysis/scripts/check_stack_usage.py";
+       args = $stackArgs; why = "a large object landed on the stack" },
+    @{ name = "a11y funnel";  script = "analysis/scripts/check_a11y_funnel.py";
+       args = @(); why = "Arabic reached the screen without passing through ui::u8" },
+    @{ name = "user sees it"; script = "analysis/scripts/check_user_sees.py";
+       args = @(); why = "a string on screen is not reachable from the shipped editor" },
+    @{ name = "dead UI";      script = "analysis/scripts/check_dead_ui.py";
+       args = @(); why = "a UI file looks like the product and is not the product" }
+)
+foreach ($g in $sourceGates) {
+    Write-Host "-> $($g.name)" -ForegroundColor Cyan
+    & $py $g.script @($g.args) 2>&1 | Tee-Object -Variable gOut | Write-Host
+    Write-Host "   $($g.name) exit: $LASTEXITCODE"
+    if ($LASTEXITCODE -ne 0) {
+        $last = ($gOut | Select-Object -Last 20) -join "`n"
+        Fail "$($g.name): $($g.why).`nLast lines:`n$last"
+    }
 }
 
 # ----------------------------------------------------------------------- output
