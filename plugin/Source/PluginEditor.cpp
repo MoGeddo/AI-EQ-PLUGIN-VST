@@ -719,8 +719,14 @@ Rectangle<int> AeqAudioProcessorEditor::drySentenceRow() const {
     // put this row up beside the wordmark and the tagline.  The 1.4.1 render shows the Arabic
     // sentence printed through "listens to the whole take; you stop it".
     const float y = jmax (pill.getBottom() + 3.0f * sy, hero.getY() + 3.0f * sy);
-    // to the right of the curve view's dB-label gutter, for the same reason the pitch line is
-    const float x = curve_.plotArea().getX() + 4.0f;
+    // The dry sentence starts at the HERO's left edge, not at the plot's.
+    //
+    // `plotArea()` is in PANEL coordinates and the hero's left edge is inside them, so the
+    // plot edge sits LEFT of the hero - the register stage caught the sentence at x = 4 in a
+    // row that starts at 19.  The dry sentence is a caption that belongs to the hero; the dB
+    // labels are above it, not beside it, because the header block pushes the sentence down
+    // past the label column.  So this one goes back to the hero edge and stays there.
+    const float x = hero.getX() + kWellInset * float (getWidth()) / kDesignW;
     return { roundToInt (x), roundToInt (y),
              roundToInt (ink + 2.0f), roundToInt (kCap * sy) };
 }
