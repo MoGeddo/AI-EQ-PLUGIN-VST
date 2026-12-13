@@ -318,9 +318,32 @@ def emit_msvc() -> int:
 
 
 def _vcvars_for(cl: str) -> str | None:
-    """Find vcvars64.bat beside the cl.exe that was located, so /analyze sees real headers."""
-    p = pathlib.Path(cl).resolve()
-    for parent in p.parents:
+    """Find vcvars64.bat for the cl.exe that was located, so /analyze sees real headers.
+
+    The first version looked only at cl.exe's ANCESTORS - <VS>/VC/Tools/MSVC/<ver>/bin/Hostx64/
+    x64/cl.exe - and vcvars64.bat lives in <VS>/VC/Auxiliary/Build/, which is a SIBLING of the
+    version folder, not a parent.  So the search could never succeed and CI got
+
+        fatal error C1083: Cannot open include file: 'cmath': No such file or directory
+
+    for all eight units, with the honest message "no vcvars found - relying on PATH".  A test
+    whose environment is never set up does not measure the code; it measures the absence.
+
+    So: ask vswhere (which knows where Visual Studio is), then look in the layout it actually
+    ships.  Both the BuildTools and the Community/Professional/Enterprise layouts are the same
+    shape, so one path list covers them.
+    """
+    vswhere = pathlib.Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) \
+        / "Microsoft Visual Studio" / "Installer" / "vswhere.exe"
+    if vswhere.exists():
+        r = subprocess.run([str(vswhere), "-latest", "-property", "installationPath"],
+                           capture_output=True, text=True)
+        for line in r.stdout.strip().splitlines():
+            cand = pathlib.Path(line.strip()) / "VC" / "Auxiliary" / "Build" / "vcvars64.bat"
+            if cand.exists():
+                return str(cand)
+    # fall back to the ancestors, which covers a cl.exe picked up from a Developer Prompt
+    for parent in pathlib.Path(cl).resolve().parents:
         cand = parent / "vcvars64.bat"
         if cand.exists():
             return str(cand)
@@ -397,6 +420,21 @@ def msvc_findings() -> list[str]:
     defs = ["/std:c++17", "/EHsc", "/analyze", f"/analyze:stacksize{STACK_BUDGET_BYTES}",
             "/nologo", "/c", "/Fo" + str(tmp / "out.obj"),
             "/I", str(PRODUCT)]
+    # The PRODUCT units include JUCE modules, so they cannot parse without them - and a unit
+    # that does not parse is reported as a finding below rather than counted as clean.  Same
+    # include list the g++ half uses, so the two halves analyse the same program.
+    juce_mods, _ = juce_include()
+    if juce_mods:
+        defs += ["/I", juce_mods]
+        gen = ROOT / "plugin" / "build" / "_deps" / "juce-src" / "modules"
+        if gen.is_dir():
+            defs += ["/I", str(gen)]
+        generated = ROOT / "plugin" / "build" / "aeq_plugin_artefacts" / "JuceLibraryCode"
+        if generated.is_dir():
+            defs += ["/I", str(generated)]
+        defs += [f"/D{flag}" for flag in ("JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1",
+                                          "JUCE_WEB_BROWSER=0", "JUCE_USE_CURL=0")]
+        defs += [f"/DJUCE_MODULE_AVAILABLE_{m}=1" for m in JUCE_MODULES]
     for rel in TUS + PRODUCT_TUS:
         src = ROOT / rel
         if not src.exists():
