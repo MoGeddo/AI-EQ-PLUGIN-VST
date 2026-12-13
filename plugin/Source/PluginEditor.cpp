@@ -771,9 +771,15 @@ Rectangle<int> AeqAudioProcessorEditor::curveAxisGutter() const {
     // 36 px box - so the column they occupy runs from 42 px left of the plot to 6 px left of it.
     // In panel space that is `origin + plot.getX() - 42`.
     const auto plot = curve_.plotArea();
-    const int x = well().getX() + roundToInt (plot.getX()) - roundToInt (42.0f * sx);
+    // x clamped into the row: the labels are drawn slightly LEFT of the hero's edge (the plot's
+    // own inset minus the 42 px column lands at 18 px in a row that starts at 19), and they are
+    // clipped by the window there.  A box outside its row is a box the register stage cannot
+    // reason about, so it registers the part that is inside the row - which is the part a
+    // neighbour could ever touch.
+    const int rawX = well().getX() + roundToInt (plot.getX()) - roundToInt (42.0f * sx);
+    const int x = jmax (hero.getX(), rawX);
     Rectangle<int> strip (x, roundToInt (hero.getY()),
-                          roundToInt (42.0f * sx), roundToInt (plot.getHeight()));
+                          roundToInt (42.0f * sx) - (x - rawX), roundToInt (plot.getHeight()));
 
     // CLIPPED TO THE PLOT'S HEIGHT, then to the panel.  The labels are drawn with
     // `plot_.getY()..plot_.getBottom()`, not with the hero's height, and the register stage
@@ -786,6 +792,10 @@ Rectangle<int> AeqAudioProcessorEditor::curveAxisGutter() const {
     // glyphs occupy 259 is a box that will collide with the next thing placed under the plot.
     // Its true extent is the text's, so that is what it registers.
     const int plotTop = well().getY() + roundToInt (plot.getY());
+    // Stop at the PLOT's bottom, not the view's.  The listen banner is drawn in the band
+    // between the stop row and the ribbon, which is BELOW the plot - so a label box that runs
+    // to the hero's bottom claims pixels the banner will paint over.  The labels themselves are
+    // drawn `plot_.getY()..plot_.getBottom()`, so this is also where they actually stop.
     strip = strip.withY (plotTop).withHeight (roundToInt (plot.getHeight()));
     strip = strip.getIntersection (getLocalBounds());
     juce::ignoreUnused (sy);
