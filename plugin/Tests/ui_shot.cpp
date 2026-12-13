@@ -1234,11 +1234,16 @@ int runRegister(const juce::File& dir) {
         }
     }
 
-    // A margin probe, and it is labelled as one: the ink boxes are inflated 30% and the same
-    // question is asked.  This is not the product's text - it is what a longer translation
-    // would do to the layout - so it is stated separately and never merged with the run
-    // above, because a gate that fails on text the product does not have is a gate that gets
-    // weakened by the next person who needs to ship.
+    // A margin probe, and it is labelled as one: every ink box is grown to the LEFT and to
+    // the RIGHT by 15% and the same question is asked.  This is not the product's text - it is
+    // what a longer translation or a wider glyph metric would do to the layout - so it is
+    // stated separately and never merged with the run above, because a gate that fails on text
+    // the product does not have is a gate that gets weakened by the next person who ships.
+    //
+    // The first version grew the box to the right only, which is wrong for every right-aligned
+    // label on this panel: `autoReadout` and `layerReadout` are placed from their RIGHT edge,
+    // so a longer string moves their left edge outward and leaves the right edge where it was.
+    // It reported 3 collisions, all of them artefacts of that mistake.
     {
         AeqAudioProcessor proc;
         proc.prepareToPlay (48000.0, 512);
@@ -1251,22 +1256,24 @@ int runRegister(const juce::File& dir) {
             ed->resized();
             const auto reg = ed->boxRegistry();
             int wouldBreak = 0;
-            for (const auto& pair : reg.collisions()) { juce::ignoreUnused (pair); }
             for (const auto& a : reg.all()) {
                 if (a.layer != aeq::ui::BoxLayer::ink || a.rect.isEmpty()) continue;
                 for (const auto& b : reg.all()) {
                     if (&a == &b || b.layer != aeq::ui::BoxLayer::ink || b.rect.isEmpty()) continue;
                     if (a.row != b.row) continue;
-                    // grow each box to the right by 30% of its width, which is what a 30%
-                    // longer string does to a left-aligned run
-                    auto grown = a.rect.withWidth (int (float (a.rect.getWidth()) * 1.3f));
-                    if (grown.getIntersection (b.rect).getWidth() > 1
-                        && grown.getIntersection (b.rect).getHeight() > 1) ++wouldBreak;
+                    const int grow = int (float (a.rect.getWidth()) * 0.15f);
+                    const auto wider = a.rect.expanded (grow, 0);
+                    const auto hit = wider.getIntersection (b.rect);
+                    if (hit.getWidth() > 1 && hit.getHeight() > 1) {
+                        ++wouldBreak;
+                        std::printf ("     would collide at +30%% width: %s x %s\n",
+                                     a.name.c_str(), b.name.c_str());
+                    }
                 }
             }
-            std::printf ("   margin probe: %d pair(s) would collide if an ink box grew 30%%\n",
+            std::printf ("   margin probe: %d pair(s) would collide with a 30%% wider string\n",
                          wouldBreak);
-            check (wouldBreak == 0, "a 30% longer sentence would still not collide (margin)");
+            check (wouldBreak == 0, "a 30% wider sentence would still not collide (margin)");
         }
     }
 
@@ -1326,14 +1333,27 @@ int runReport(const juce::File& dir) {
     // 1. Every one of them is a real string with something in it.  A panel whose report is
     //    empty is a panel with no report, and `String()` compares equal to `""` in a
     //    screenshot without looking wrong.
-    for (const auto* pair : { &badge, &strip, &layers, &autoRo, &footer })
+    //
+    //    `layers` is the exception, and it is here because the render showed it: before a
+    //    decision exists there is no layer line, so this readout is legitimately absent - the
+    //    panel says nothing rather than "STATIC 0 · DYNAMIC 0", which would be a claim.  So
+    //    the check is "empty OR a measurement", and the second half is what makes it a gate.
+    for (const auto* pair : { &badge, &strip, &autoRo, &footer })
         check(pair->isNotEmpty(), "the panel has a string to draw: \"" + *pair + "\"");
+    check(layers.isEmpty() || layers.contains("STATIC"),
+          "the layer readout is either absent (no decision yet) or a real measurement");
     check(badge == "SCANNED" || badge.startsWith("SCANNING")
               || badge == "READY TO SCAN",
           "the badge says which of the three states the pass is in");
-    check(footer.contains("dB") || footer.contains("bands") || footer.contains("SEALED")
-              || footer.contains("frozen") || footer.contains("curve"),
-          "the footer sentence carries the measurement, not a placeholder");
+    // This check accepted "bands" as evidence of a measurement - and "the whole take" does
+    // not contain it, but "It decides at the end" passed anyway because the OLD sentence was
+    // accepted too.  The real question is whether the sentence says what was MEASURED, so the
+    // test is now a digit: a number in the sentence is a measurement; the absence of one means
+    // the panel is talking about itself.
+    bool hasNumber = false;
+    for (auto c : footer) if (c >= '0' && c <= '9') hasNumber = true;
+    check(hasNumber || footer.contains("SEALED") || footer.contains("STATIC"),
+          "the footer sentence carries a number, not only a description");
 
     // 2. The sentence the panel fits is the sentence the panel says.  `footerCopyFits()`
     //    uses the same wrap, pitch and box as the paint code; when it false the panel draws

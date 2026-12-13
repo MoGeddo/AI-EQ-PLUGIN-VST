@@ -150,10 +150,19 @@ inline std::string verdictCompact (const Facts& f)
         return "Open again: " + count + " in the path, still counting.";
     }
 
+    // During a learn pass the footer used to say only what the pass is doing - "Hearing the
+    // whole take. It decides at the end." - which is true and contains no measurement at all.
+    // On screen that is the panel's largest sentence and its only free space; spending it on
+    // a sentence the badge above already says ("LEARNING") left the user with a take being
+    // analysed and nothing to show for it.  So the count goes in the sentence, and it is the
+    // same count the badge and the strip are reading, so the three cannot disagree.
+    const std::string scanned = f.bands <= 0 ? std::string ("nothing yet")
+                               : std::to_string (f.bands) + (f.bands == 1 ? " band" : " bands");
     if (! f.settled)
-        return f.trustSeconds <= 0.0 ? "Hearing the whole take. It decides at the end."
-                                     : "Hearing the take. Press the clamp to decide now.";
-    return "Heard the whole take. Press the clamp to seal it.";
+        return f.trustSeconds <= 0.0
+            ? "Hearing the whole take - " + scanned + " so far. It decides at the end."
+            : "Hearing the take - " + scanned + " so far. The clamp decides now.";
+    return "Heard the whole take - " + scanned + ". The clamp seals it.";
 }
 
 // The header's one-word state.  "SEALED" alone cannot answer the user's question - "does it

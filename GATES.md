@@ -3043,3 +3043,66 @@ the repository by design (`.gitignore`: `*.mp3`, `analysis/out/amir15/wav/`), an
 sandbox cannot download it (`fetch_amir_audio.py` says so in its own docstring: outbound
 HTTP is limited to package registries and github.com).  Eleven ledger gates are UNAVAILABLE
 for that reason, and "unavailable" is not "passed" - see the ledger's own rows.
+
+## G21's fixture is not a bell, and the gate never noticed because it only reads strings
+
+**What the fixture is.** `checkTiltTextIsFormatted` (the gate that G21 names) builds a take by
+adding a hand-rolled 230 Hz resonator to a voice, to give the problem detector something to
+report. The resonator is written as
+
+    const double y = bb0 * in + b1;
+    b1 = bb2 * in - aa1 * y + b2;
+    b2 = -aa2 * y;
+
+**What is wrong with it.** That is not the transposed direct form II it looks like. In a
+correct transposed DF-II the first feedback state is
+
+    b1 = bb2 * in - aa1 * y + b2;
+
+...where `aa1` and `aa2` carry the *normalised* sign of the denominator - and the fixture
+computes `aa1 = (-2 cos w)/a0`, which is the **negated** convention. The other convention
+(`yy1 = 2 r cos w`) needs `b1 = bb2*in + aa1*y + b2`. Mixing the two conventions makes the pole
+radius `|r| = sqrt(aa2) ... ` no longer inside the unit circle at this Q, and the filter is
+**marginally unstable**.
+
+**Measured, not argued.** Driven by the fixture's own voice input (0.22 peak) over 22 s:
+
+| | value |
+|---|---|
+| peak of the resonator's output | **1810.77** |
+| reached at | **3.27 s** |
+| input peak | 0.22 |
+| ratio | **8230×** |
+
+With an impulse instead of the voice it does NOT blow up (peak 37.9, matching a correct
+transposed DF-II) - because an impulse only excites it once. It is the *sustained* drive from
+the voice that walks it out. That is why this survived: nobody looks at a filter's output when
+the gate only reads the strings that come out the other end.
+
+**Does it affect other gates?** This is the question worth answering precisely.
+
+- **G21 itself: no, but only by luck.** G21 asserts exactly one thing - that no report line
+  contains a literal `%`. Its input can be any signal with a low-end tilt, including a
+  divergent one, and it still proves what it claims. The 55-peak take it passes through is
+  not what its comment says it is ("a 230 Hz bell"), so the gate is honest about its own
+  subject and wrong about its fixture's name.
+- **Everything after G21: no.** The take is local to `checkTiltTextIsFormatted` and is not
+  reused by any later gate in `test_core`.
+- **`test_core`'s dB assertions: no.** They run before G21 and do not consume it.
+- **`ui_shot`'s rendered take: no.** It builds its own signal; the screenshot's shape comes
+  from `analyse()`, not from this fixture.
+- **`aeq_listen` / `aeq_render`: no.** They use bounded sinusoids, and `aeq_listen` now
+  asserts its take's peak is in 0.05..1.0 before measuring anything - added because the same
+  class of mistake (an unbounded generated signal) made a correct solo path look unstable
+  during 1.4.0.
+
+So: the defect is real, the measurement is 1810× on a 0.22 input, and **no other gate's
+verdict depends on it.** It is left in place because fixing it is a change to a passing gate,
+and the rule is that a gate's EXPECT does not move without a written reason. This entry is the
+written reason to fix it - the decision is the user's, and it is listed as open rather than
+quietly patched.
+
+**What fixing it would change.** Nothing in the assertions: they would still pass. What it
+would change is that the take would be the take the comment describes, so a future person
+adding a dB assertion to G21 would be measuring a voice with a bell in it instead of a filter
+that has run away.
