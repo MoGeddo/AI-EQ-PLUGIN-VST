@@ -1286,6 +1286,12 @@ int runRegister(const juce::File& dir) {
             for (const auto& b : reg.all()) {
                 if (b.rect.isEmpty()) continue;
                 if (b.layer == aeq::ui::BoxLayer::container) continue;
+                // A HIT TARGET is deliberately larger than what it represents: the clamp is a
+                // 40 px thumb target on a 25 px ribbon, and holding it to the ribbon's box
+                // would make the control unclickable - which is the bug that box was built to
+                // prevent.  So hit targets are exempt BY LAYER, not by a tolerance, and the
+                // exemption is the same one the overlap rule already uses.
+                if (b.layer == aeq::ui::BoxLayer::hit) continue;
                 const auto row = reg.rowBounds (b.row);
                 if (row.isEmpty()) continue;                      // the overlay: no row
                 if (! row.contains (b.rect)) {

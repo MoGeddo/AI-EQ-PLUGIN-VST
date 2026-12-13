@@ -979,7 +979,13 @@ aeq::ui::BoxRegistry AeqAudioProcessorEditor::boxRegistry() const {
     // when its text gets longer - the question a per-box check cannot answer.
     reg.setRowBounds (R::header, b.header);
     reg.setRowBounds (R::hero,   b.hero);
-    reg.setRowBounds (R::caption, heroRow (kCaptionTop, kCaptionBottom));
+    // The caption row is the TEXT band UNION the plates drawn on it: a listen key is 22 px
+    // tall and the text band is 17, so the keys hang 1 px over the band on each side by
+    // design.  Registering only the band made a legitimate affordance look like a defect -
+    // the register gate caught it, which is the gate doing its job on the ROW's definition
+    // rather than on the panel.
+    reg.setRowBounds (R::caption, heroRow (kCaptionTop, kCaptionBottom)
+                                    .getUnion (listenKey (0)).getUnion (listenKey (2)));
     reg.setRowBounds (R::ribbon, ribbon());
     reg.setRowBounds (R::chips,  b.chips);
     reg.setRowBounds (R::footer, b.footer);
