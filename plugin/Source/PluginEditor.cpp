@@ -720,9 +720,7 @@ Rectangle<int> AeqAudioProcessorEditor::drySentenceRow() const {
     // sentence printed through "listens to the whole take; you stop it".
     const float y = jmax (pill.getBottom() + 3.0f * sy, hero.getY() + 3.0f * sy);
     // to the right of the curve view's dB-label gutter, for the same reason the pitch line is
-    constexpr float kCurveAxisGutter = 42.0f;
-    const float x = hero.getX() + kWellInset * float (getWidth()) / kDesignW
-                    + kCurveAxisGutter * float (getWidth()) / kDesignW;
+    const float x = curve_.plotArea().getX() + 4.0f;
     return { roundToInt (x), roundToInt (y),
              roundToInt (ink + 2.0f), roundToInt (kCap * sy) };
 }
@@ -738,10 +736,27 @@ Rectangle<int> AeqAudioProcessorEditor::curveAxisGutter() const {
     const auto hero = heroBlock();
     const float sy = float (getHeight()) / kDesignH;
     const float sx = float (getWidth()) / kDesignW;
-    constexpr float kCurveAxisGutter = 42.0f;
-    const int plotLeft = roundToInt (hero.getX() + kWellInset * sx);
-    return { plotLeft - roundToInt (kCurveAxisGutter * sx), hero.getY(),
-             roundToInt (kCurveAxisGutter * sx), hero.getHeight() };
+    // ASKED, NOT RECOMPUTED.  This function has now been wrong twice, and both times the
+    // mistake was the same: rebuilding another file's geometry from a constant.
+    //
+    //   attempt 1  `hero.getX() + kWellInset - 42`  -> x = -9, outside the window.  The register
+    //              stage said so, which is what it is for.
+    //   attempt 2  (this)  the plot's own box, from `curve_.plotArea()`.
+    //
+    // The 42 came from reading the label offset inside CurveView.  The actual plot is
+    // `r.reduced (34, 14)` - 34 px, not 42 - so the column I was protecting did not exist where
+    // I drew it.  `plotArea()` is public precisely so nobody has to do that arithmetic in a
+    // second place, and this is the second place.
+    //
+    // The labels sit in the 34 px strip immediately LEFT of the plot, drawn right-aligned.  The
+    // gutter is that strip, in panel coordinates, clipped to the panel's visible area.
+    const auto plot = curve_.plotArea();          // hero-relative? no: panel-relative
+    const int gutter = roundToInt (34.0f * sx);
+    Rectangle<int> strip (roundToInt (plot.getX()) - gutter, roundToInt (plot.getY()),
+                          gutter, roundToInt (plot.getHeight()));
+    strip = strip.getIntersection (getLocalBounds());
+    juce::ignoreUnused (sy, hero);
+    return strip;
 }
 
 Rectangle<int> AeqAudioProcessorEditor::f0Readout() const {
@@ -765,8 +780,9 @@ Rectangle<int> AeqAudioProcessorEditor::f0Readout() const {
     // The gutter is a constant of the curve view, so it is restated here with the reason, and
     // the readout starts to the right of it.  Both lines do: the dry sentence above it had the
     // same problem and only escaped because its ink happened to stop short.
-    constexpr float kCurveAxisGutter = 42.0f;      // CurveView's dB-label column
-    const int x = roundToInt (hero.getX() + kWellInset * sx + kCurveAxisGutter * sx);
+    // Starts at the PLOT's left edge, which is where the dB labels stop.  Asked from the curve
+    // view rather than recomputed - see curveAxisGutter().
+    const int x = roundToInt (curve_.plotArea().getX()) + 4;
     const int y = row.getBottom() + roundToInt (2.0f * sy);
     if (y + row.getHeight() > hero.getBottom()) return {};
     return { x, y, roundToInt (w), row.getHeight() };
