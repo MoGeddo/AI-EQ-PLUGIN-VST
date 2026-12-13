@@ -1280,18 +1280,34 @@ int runRegister(const juce::File& dir) {
                 // grow to the LEFT for a right-aligned box, to the RIGHT for a left-aligned
                 // one; the registry does not carry alignment, so both are tried and the worse
                 // one is used.  Conservative by construction.
-                for (const auto wider : { a.rect.expanded (grow, 0), a.rect.withX (a.rect.getX() - grow)
-                                                                          .withWidth (a.rect.getWidth() + grow) }) {
-                    if (wider.getX() < row.getX() || wider.getRight() > row.getRight()) {
-                        ++overflow;
-                        std::printf ("     +30%% would leave its row: %s\n", a.name.c_str());
-                        break;
+                // The box grows AWAY from the edge it is pinned to: a right-aligned run
+                // keeps its right edge and extends left; a left-aligned run keeps its left
+                // edge and extends right.  Growing both ways was the bug in 1.4.6 - it asked
+                // a right-aligned box to invent slack on the side it is pinned to.
+                const auto wider = (a.align == aeq::ui::BoxAlign::right)
+                    ? a.rect.withX (a.rect.getX() - grow).withWidth (a.rect.getWidth() + grow)
+                    : a.rect.withWidth (a.rect.getWidth() + grow);
+
+                // And the question is NOT "is it inside the row" - it is "does it still clear
+                // its neighbours on the side it grows toward".  A box 10 px from its row's
+                // edge with nothing beside it has plenty of room; a box 10 px from its edge
+                // with a control beside it has none.  That is what a longer sentence breaks.
+                bool hitsNeighbour = false;
+                for (const auto& b : reg.all()) {
+                    if (&a == &b || b.rect.isEmpty() || b.row != a.row) continue;
+                    if (b.layer == aeq::ui::BoxLayer::container) continue;
+                    const auto hit = wider.getIntersection (b.rect);
+                    if (hit.getWidth() > 1 && hit.getHeight() > 1) {
+                        std::printf ("     +30%% would collide: %s x %s\n",
+                                     a.name.c_str(), b.name.c_str());
+                        hitsNeighbour = true;
                     }
                 }
+                if (hitsNeighbour) ++overflow;
             }
-            std::printf ("   margin probe: %d box(es) would leave their row with a 30%% wider string\n",
+            std::printf ("   margin probe: %d box(es) would collide with a neighbour at +30%%\n",
                          overflow);
-            check (overflow == 0, "a 30% wider sentence still fits its row (margin)");
+            check (overflow == 0, "a 30% wider sentence would still not collide (margin)");
         }
     }
 

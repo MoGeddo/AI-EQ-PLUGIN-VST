@@ -944,14 +944,17 @@ aeq::ui::BoxRegistry AeqAudioProcessorEditor::boxRegistry() const {
     // header: the words are all on one row here
     reg.add ("scanBadge", scanBadge(), L::ink, R::header, aeq::ui::BoxSizing::autoMeasured);
     reg.add ("sealPill", sealPill(), L::ink, R::header, aeq::ui::BoxSizing::autoMeasured);
-    reg.add ("autoReadout", autoReadout(), L::ink, R::header, aeq::ui::BoxSizing::autoMeasured);
+    reg.add ("autoReadout", autoReadout(), L::ink, R::header, aeq::ui::BoxSizing::autoMeasured,
+             aeq::ui::BoxAlign::right);
 
     // the caption row: keys, legend, the row's own readout
-    reg.add ("legend", legendInk().toNearestInt(), L::ink, R::caption, aeq::ui::BoxSizing::autoMeasured);
-    reg.add ("layerReadout", layerReadout(), L::ink, R::caption, aeq::ui::BoxSizing::autoMeasured);
+    reg.add ("legend", legendInk().toNearestInt(), L::ink, R::caption, aeq::ui::BoxSizing::autoMeasured,
+             aeq::ui::BoxAlign::right);
+    reg.add ("layerReadout", layerReadout(), L::ink, R::caption, aeq::ui::BoxSizing::autoMeasured,
+             aeq::ui::BoxAlign::right);
     for (int k = 0; k < 3; ++k)
         reg.add ("listenKey" + std::to_string (k), listenKey (k), L::ink, R::caption,
-                 aeq::ui::BoxSizing::autoMeasured);
+                 aeq::ui::BoxSizing::autoMeasured, aeq::ui::BoxAlign::right);
 
     // hero: the banner, the sentence, and the two reference lines
     reg.add ("listenBanner", listenBanner(), L::ink, R::hero);
@@ -962,7 +965,8 @@ aeq::ui::BoxRegistry AeqAudioProcessorEditor::boxRegistry() const {
     reg.add ("clamp", clampHit(), L::hit, R::ribbon);
 
     // overlay: painted after everything, so it may sit over any row
-    reg.add ("listenBadge", listenBadge(), L::ink, R::overlay, aeq::ui::BoxSizing::autoMeasured);
+    reg.add ("listenBadge", listenBadge(), L::ink, R::overlay, aeq::ui::BoxSizing::autoMeasured,
+             aeq::ui::BoxAlign::right);
 
     // the rows themselves, so a gate can ask whether a box still fits the row that owns it
     // when its text gets longer - the question a per-box check cannot answer.

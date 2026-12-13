@@ -58,12 +58,19 @@ enum class BoxRow {
 //                  which `report` already asks - NOT a row-margin question.
 enum class BoxSizing { autoMeasured, fixed };
 
+// Which edge a box is pinned to.  A right-aligned box cannot grow to the right when its text
+// gets longer - the text is laid out from the same right edge, so the box extends LEFT.  This
+// is the fact four probes in a row (1.4.4, 1.4.5, 1.4.6, 1.4.7) failed to ask, and each time
+// the answer was a pair of boxes that are legitimately adjacent, not an overlap.
+enum class BoxAlign { left, right, centred };
+
 struct Box {
     std::string name;      // what it is, in the words the panel would use
     juce::Rectangle<int> rect;
     BoxLayer layer = BoxLayer::ink;
     BoxRow row = BoxRow::hero;
     BoxSizing sizing = BoxSizing::fixed;
+    BoxAlign align = BoxAlign::left;
 };
 
 class BoxRegistry {
@@ -74,8 +81,8 @@ public:
     void setRowBounds (BoxRow r, juce::Rectangle<int> bounds) { rows_[int (r)] = bounds; }
     [[nodiscard]] juce::Rectangle<int> rowBounds (BoxRow r) const { return rows_[int (r)]; }
     void add (std::string name, juce::Rectangle<int> r, BoxLayer layer, BoxRow row,
-              BoxSizing sizing = BoxSizing::fixed) {
-        boxes_.push_back ({ std::move (name), r, layer, row, sizing });
+              BoxSizing sizing = BoxSizing::fixed, BoxAlign align = BoxAlign::left) {
+        boxes_.push_back ({ std::move (name), r, layer, row, sizing, align });
     }
 
     void clear() { boxes_.clear(); }
