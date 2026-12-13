@@ -47,11 +47,23 @@ enum class BoxRow {
     overlay     // painted above everything; compared only against other overlays
 };
 
+// How the box reacts to longer text.  This is a property of the CODE, not of the string, and
+// it is the thing three versions of a margin probe got wrong by assuming every box grows:
+//
+//   autoMeasured - the width comes from the text (a pill sized around its word, a sentence
+//                  sized around its ink).  A longer string WIDENS it, so the question is
+//                  whether the row still has room.
+//   fixed        - the width is a constant (a key, a banner spanning its column).  A longer
+//                  string CLIPS inside the same box, so the question is "does the word fit",
+//                  which `report` already asks - NOT a row-margin question.
+enum class BoxSizing { autoMeasured, fixed };
+
 struct Box {
     std::string name;      // what it is, in the words the panel would use
     juce::Rectangle<int> rect;
     BoxLayer layer = BoxLayer::ink;
     BoxRow row = BoxRow::hero;
+    BoxSizing sizing = BoxSizing::fixed;
 };
 
 class BoxRegistry {
@@ -61,8 +73,9 @@ public:
     // container that lives in the editor is a container a test cannot see.
     void setRowBounds (BoxRow r, juce::Rectangle<int> bounds) { rows_[int (r)] = bounds; }
     [[nodiscard]] juce::Rectangle<int> rowBounds (BoxRow r) const { return rows_[int (r)]; }
-    void add (std::string name, juce::Rectangle<int> r, BoxLayer layer, BoxRow row) {
-        boxes_.push_back ({ std::move (name), r, layer, row });
+    void add (std::string name, juce::Rectangle<int> r, BoxLayer layer, BoxRow row,
+              BoxSizing sizing = BoxSizing::fixed) {
+        boxes_.push_back ({ std::move (name), r, layer, row, sizing });
     }
 
     void clear() { boxes_.clear(); }

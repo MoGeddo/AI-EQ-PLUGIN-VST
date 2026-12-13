@@ -942,26 +942,27 @@ aeq::ui::BoxRegistry AeqAudioProcessorEditor::boxRegistry() const {
     reg.add ("footer", b.footer, L::container, R::footer);
 
     // header: the words are all on one row here
-    reg.add ("scanBadge", scanBadge(), L::ink, R::header);
-    reg.add ("sealPill", sealPill(), L::ink, R::header);
-    reg.add ("autoReadout", autoReadout(), L::ink, R::header);
+    reg.add ("scanBadge", scanBadge(), L::ink, R::header, aeq::ui::BoxSizing::autoMeasured);
+    reg.add ("sealPill", sealPill(), L::ink, R::header, aeq::ui::BoxSizing::autoMeasured);
+    reg.add ("autoReadout", autoReadout(), L::ink, R::header, aeq::ui::BoxSizing::autoMeasured);
 
     // the caption row: keys, legend, the row's own readout
-    reg.add ("legend", legendInk().toNearestInt(), L::ink, R::caption);
-    reg.add ("layerReadout", layerReadout(), L::ink, R::caption);
+    reg.add ("legend", legendInk().toNearestInt(), L::ink, R::caption, aeq::ui::BoxSizing::autoMeasured);
+    reg.add ("layerReadout", layerReadout(), L::ink, R::caption, aeq::ui::BoxSizing::autoMeasured);
     for (int k = 0; k < 3; ++k)
-        reg.add ("listenKey" + std::to_string (k), listenKey (k), L::ink, R::caption);
+        reg.add ("listenKey" + std::to_string (k), listenKey (k), L::ink, R::caption,
+                 aeq::ui::BoxSizing::autoMeasured);
 
     // hero: the banner, the sentence, and the two reference lines
     reg.add ("listenBanner", listenBanner(), L::ink, R::hero);
-    reg.add ("drySentence", drySentenceRow(), L::ink, R::hero);
+    reg.add ("drySentence", drySentenceRow(), L::ink, R::hero, aeq::ui::BoxSizing::autoMeasured);
 
     // the ribbon and its clamp
     reg.add ("ribbon", ribbon(), L::container, R::ribbon);
     reg.add ("clamp", clampHit(), L::hit, R::ribbon);
 
     // overlay: painted after everything, so it may sit over any row
-    reg.add ("listenBadge", listenBadge(), L::ink, R::overlay);
+    reg.add ("listenBadge", listenBadge(), L::ink, R::overlay, aeq::ui::BoxSizing::autoMeasured);
 
     // the rows themselves, so a gate can ask whether a box still fits the row that owns it
     // when its text gets longer - the question a per-box check cannot answer.

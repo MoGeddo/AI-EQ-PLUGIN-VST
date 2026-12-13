@@ -1270,6 +1270,10 @@ int runRegister(const juce::File& dir) {
             for (const auto& a : reg.all()) {
                 if (a.layer != aeq::ui::BoxLayer::ink || a.rect.isEmpty()) continue;
                 if (a.row == aeq::ui::BoxRow::overlay) continue;
+                // Only boxes whose width comes from their text can be widened by longer text.
+                // A fixed box keeps its size and clips instead - a different gate, and the one
+                // that was wrong twice before this line existed.
+                if (a.sizing != aeq::ui::BoxSizing::autoMeasured) continue;
                 const auto row = reg.rowBounds (a.row);
                 if (row.isEmpty()) continue;
                 const int grow = int (float (a.rect.getWidth()) * 0.15f);

@@ -285,6 +285,29 @@ foreach ($g in $sourceGates) {
     }
 }
 
+# ------------------------------------------------- the render against its reference
+#
+# The register stage proves two boxes are not on top of each other.  It cannot prove the panel
+# still LOOKS like the panel - a weight, a lamp that stopped lighting, a band that stopped being
+# drawn all pass a rectangle test.  This compares the render to a stored reference with a
+# stated tolerance, and a missing reference is a FAILURE rather than a skip.
+Write-Host "-> render vs reference" -ForegroundColor Cyan
+$refPng = Join-Path $root "design/preview/reference/ui-product.png"
+$actPng = Get-ChildItem -Path $shotDir -Filter "ui-product.png" -ErrorAction SilentlyContinue |
+          Select-Object -First 1
+if (-not $actPng) {
+    Write-Host "   no ui-product.png was rendered, so there is nothing to compare" -ForegroundColor Yellow
+} else {
+    & $py "analysis/scripts/check_ui_regression.py" `
+        --reference $refPng --actual $actPng.FullName 2>&1 |
+        Tee-Object -Variable regOut | Write-Host
+    Write-Host "   render-vs-reference exit: $LASTEXITCODE"
+    if ($LASTEXITCODE -ne 0) {
+        $last = ($regOut | Select-Object -Last 12) -join "`n"
+        Fail "the rendered panel no longer matches its reference.`nLast lines:`n$last"
+    }
+}
+
 # ----------------------------------------------------------------------- output
 $vst3 = Get-ChildItem -Path $buildDir -Recurse -Filter "Geddo AEQ.vst3" | Select-Object -First 1
 $exe  = Get-ChildItem -Path $buildDir -Recurse -Filter "Geddo AEQ.exe" | Select-Object -First 1
