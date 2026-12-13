@@ -162,6 +162,9 @@ public:
     // The curve view's dB-label column, as a box, so readouts placed in the hero are held clear
     // of a rectangle that is drawn in another file.
     juce::Rectangle<int> curveAxisGutter() const;
+    // The curve's plot area in PANEL coordinates.  `CurveView::plotArea()` is local to that
+    // component; this is the single conversion, so no caller has to know the difference.
+    juce::Rectangle<int> plotAreaPanel() const;
     // The always-on indicator: a corner badge painted after every other stage, with a colour
     // and a word, at a size that does not shrink below legibility.  Two accessors so the gate
     // can read the geometry and the text separately, and so they cannot disagree.

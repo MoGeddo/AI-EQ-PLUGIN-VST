@@ -719,14 +719,10 @@ Rectangle<int> AeqAudioProcessorEditor::drySentenceRow() const {
     // put this row up beside the wordmark and the tagline.  The 1.4.1 render shows the Arabic
     // sentence printed through "listens to the whole take; you stop it".
     const float y = jmax (pill.getBottom() + 3.0f * sy, hero.getY() + 3.0f * sy);
-    // The dry sentence starts at the HERO's left edge, not at the plot's.
-    //
-    // `plotArea()` is in PANEL coordinates and the hero's left edge is inside them, so the
-    // plot edge sits LEFT of the hero - the register stage caught the sentence at x = 4 in a
-    // row that starts at 19.  The dry sentence is a caption that belongs to the hero; the dB
-    // labels are above it, not beside it, because the header block pushes the sentence down
-    // past the label column.  So this one goes back to the hero edge and stays there.
-    const float x = hero.getX() + kWellInset * float (getWidth()) / kDesignW;
+    // The dry sentence starts at the PLOT's left edge (in panel space), not the hero's: it sits
+    // on the same line as the dB labels, so starting at the hero edge put it through "+30" -
+    // visible in the 1.5.11 render.  `plotAreaPanel()` is the only place that converts.
+    const float x = float (plotAreaPanel().getX()) + 4.0f;
     return { roundToInt (x), roundToInt (y),
              roundToInt (ink + 2.0f), roundToInt (kCap * sy) };
 }
@@ -738,6 +734,21 @@ Rectangle<int> AeqAudioProcessorEditor::drySentenceRow() const {
 // The dB scale's label column, as a box.  CurveView draws "+30 / +24 / ..." at its plot's
 // left edge minus 42 px; this is that column, surfaced so the registry can hold readouts clear
 // of it.  A rectangle owned by another file is still a rectangle on this panel.
+// The curve's plot area in PANEL coordinates - the one conversion between the two spaces.
+//
+// `CurveView::plotArea()` is in the curve view's LOCAL coordinates (`plot_ = area.reduced(...)`
+// inside its paint), and the view is bounded by `well()`. So panel = well.topLeft + plot. Three
+// releases in a row (1.5.9, 1.5.10, 1.5.11) used the local numbers as if they were panel numbers,
+// which put the readouts at x = -9, x = 4 and x = 35 in a panel where the labels live at 11..47.
+// Each was caught by the register stage or by eye in a render. This function exists so there is
+// exactly one place that knows the difference.
+Rectangle<int> AeqAudioProcessorEditor::plotAreaPanel() const {
+    const auto local = curve_.plotArea();
+    const auto origin = well().getTopLeft();
+    return { origin.x + roundToInt (local.getX()), origin.y + roundToInt (local.getY()),
+             roundToInt (local.getWidth()), roundToInt (local.getHeight()) };
+}
+
 Rectangle<int> AeqAudioProcessorEditor::curveAxisGutter() const {
     const auto hero = heroBlock();
     const float sy = float (getHeight()) / kDesignH;
@@ -756,12 +767,15 @@ Rectangle<int> AeqAudioProcessorEditor::curveAxisGutter() const {
     //
     // The labels sit in the 34 px strip immediately LEFT of the plot, drawn right-aligned.  The
     // gutter is that strip, in panel coordinates, clipped to the panel's visible area.
-    const auto plot = curve_.plotArea();          // hero-relative? no: panel-relative
-    const int gutter = roundToInt (34.0f * sx);
-    Rectangle<int> strip (roundToInt (plot.getX()) - gutter, roundToInt (plot.getY()),
-                          gutter, roundToInt (plot.getHeight()));
+    // The labels are drawn at `plot_.getX() - 42` in the view's LOCAL space, right-aligned in a
+    // 36 px box - so the column they occupy runs from 42 px left of the plot to 6 px left of it.
+    // In panel space that is `origin + plot.getX() - 42`.
+    const auto plot = curve_.plotArea();
+    const int x = well().getX() + roundToInt (plot.getX()) - roundToInt (42.0f * sx);
+    Rectangle<int> strip (x, roundToInt (hero.getY()),
+                          roundToInt (42.0f * sx), roundToInt (plot.getHeight()));
     strip = strip.getIntersection (getLocalBounds());
-    juce::ignoreUnused (sy, hero);
+    juce::ignoreUnused (sy);
     return strip;
 }
 
@@ -788,7 +802,7 @@ Rectangle<int> AeqAudioProcessorEditor::f0Readout() const {
     // same problem and only escaped because its ink happened to stop short.
     // Starts at the PLOT's left edge, which is where the dB labels stop.  Asked from the curve
     // view rather than recomputed - see curveAxisGutter().
-    const int x = roundToInt (curve_.plotArea().getX()) + 4;
+    const int x = plotAreaPanel().getX() + 4;
     const int y = row.getBottom() + roundToInt (2.0f * sy);
     if (y + row.getHeight() > hero.getBottom()) return {};
     return { x, y, roundToInt (w), row.getHeight() };
