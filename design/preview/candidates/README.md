@@ -37,3 +37,10 @@ It proves: the panel no longer matches the stored reference image, by a measured
 It does NOT prove: that the panel is correct, that a newly drawn element is readable, that
 text which collides is legible, or that new text fits. Every overlap this project shipped
 was caught by a person reading a render, not by the gate.
+
+
+## Files here
+
+- `ui-1.5.19.png` - the 1.5.19 render (corrected bell fixture). **Awaiting a decision**;
+  see `1.5.19-notes.md`. It shows a bidi defect in the 1208 Hz marker that needs fixing before
+  the picture can be promoted.
