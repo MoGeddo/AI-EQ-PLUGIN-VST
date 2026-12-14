@@ -3044,65 +3044,102 @@ sandbox cannot download it (`fetch_amir_audio.py` says so in its own docstring: 
 HTTP is limited to package registries and github.com).  Eleven ledger gates are UNAVAILABLE
 for that reason, and "unavailable" is not "passed" - see the ledger's own rows.
 
-## G21's fixture is not a bell, and the gate never noticed because it only reads strings
+## G21's fixture was not a bell - and the earlier entry saying so was itself wrong
 
-**What the fixture is.** `checkTiltTextIsFormatted` (the gate that G21 names) builds a take by
-adding a hand-rolled 230 Hz resonator to a voice, to give the problem detector something to
-report. The resonator is written as
+This entry replaces one that said the hand-rolled "230 Hz bell" in `test_core.cpp` was
+"marginally unstable" and that its pole left the unit circle.  **That was wrong**, and it is
+corrected here rather than quietly deleted, because a wrong note in this file is how the next
+person gets sent down the wrong path.
 
+**The resonator, as four test files wrote it:**
+
+    const double alpha = std::sin (w) / (2 * q), a0 = 1.0 + alpha;
+    const double bb0 = (1.0 + 1.4 * alpha) / a0, bb2 = (1.0 - 1.4 * alpha) / a0;
+    const double aa1 = (-2.0 * std::cos (w)) / a0, aa2 = (1.0 - alpha) / a0;
+    ...
     const double y = bb0 * in + b1;
     b1 = bb2 * in - aa1 * y + b2;
     b2 = -aa2 * y;
 
-**What is wrong with it.** That is not the transposed direct form II it looks like. In a
-correct transposed DF-II the first feedback state is
-
-    b1 = bb2 * in - aa1 * y + b2;
-
-...where `aa1` and `aa2` carry the *normalised* sign of the denominator - and the fixture
-computes `aa1 = (-2 cos w)/a0`, which is the **negated** convention. The other convention
-(`yy1 = 2 r cos w`) needs `b1 = bb2*in + aa1*y + b2`. Mixing the two conventions makes the pole
-radius `|r| = sqrt(aa2) ... ` no longer inside the unit circle at this Q, and the filter is
-**marginally unstable**.
-
-**Measured, not argued.** Driven by the fixture's own voice input (0.22 peak) over 22 s:
+**What is actually wrong.**  RBJ's peaking EQ has three numerator terms -
+`b0 = 1 + alpha*A`, `b1 = -2 cos w`, `b2 = 1 - alpha*A` - and this recursion has only two.
+The `b1` term is simply missing, so the numerator does not cancel the poles it was built
+with.  Measured on the constants above:
 
 | | value |
 |---|---|
-| peak of the resonator's output | **1810.77** |
-| reached at | **3.27 s** |
-| input peak | 0.22 |
-| ratio | **8230×** |
+| pole radius | **0.986409** - INSIDE the unit circle; the filter is stable |
+| impulse response peak | 37.9159 (a correct direct form II gives the same) |
+| max \|H\| | **2724.72** at **176.1 Hz** - not 230 Hz, and not the +3 dB the 1.4 suggests |
+| take peak, 22 s voice + boom + bell | **100.35** (a normal take peaks near 0.3) |
+| samples above 1.5, `ui_shot`'s 26 s take | **77.2%** |
 
-With an impulse instead of the voice it does NOT blow up (peak 37.9, matching a correct
-transposed DF-II) - because an impulse only excites it once. It is the *sustained* drive from
-the voice that walks it out. That is why this survived: nobody looks at a filter's output when
-the gate only reads the strings that come out the other end.
+So the old entry had the sign of the problem backwards: the filter never runs away on an
+impulse (which is why the mistake survived review), it is stable and enormous at the wrong
+frequency.  Everything downstream of it in those takes was measured through a 2,724x gain at
+176 Hz.
 
-**Does it affect other gates?** This is the question worth answering precisely.
+**Where it was.**  Four files: `test_core.cpp`, `test_auto.cpp`, `ui_shot.cpp`, and
+`test_listen.cpp` (which had already noticed and used a sinusoid instead - see its comment).
+Three of them were unfixed.
 
-- **G21 itself: no, but only by luck.** G21 asserts exactly one thing - that no report line
-  contains a literal `%`. Its input can be any signal with a low-end tilt, including a
-  divergent one, and it still proves what it claims. The 55-peak take it passes through is
-  not what its comment says it is ("a 230 Hz bell"), so the gate is honest about its own
-  subject and wrong about its fixture's name.
-- **Everything after G21: no.** The take is local to `checkTiltTextIsFormatted` and is not
-  reused by any later gate in `test_core`.
-- **`test_core`'s dB assertions: no.** They run before G21 and do not consume it.
-- **`ui_shot`'s rendered take: no.** It builds its own signal; the screenshot's shape comes
-  from `analyse()`, not from this fixture.
-- **`aeq_listen` / `aeq_render`: no.** They use bounded sinusoids, and `aeq_listen` now
-  asserts its take's peak is in 0.05..1.0 before measuring anything - added because the same
-  class of mistake (an unbounded generated signal) made a correct solo path look unstable
-  during 1.4.0.
+**The fix.**  `plugin/Tests/TestBell.h`: an RBJ peaking biquad in direct form I
+(`y = b0*x + b1*x1 + b2*x2 - a1*y1 - a2*y2`), where the difference equation is written out in
+full and `b1` cannot go missing.  Measured after: **+12.00 dB at 230.00 Hz, pole radius
+0.9932, take peak 1.414** for `test_core`'s 22 s take and 1.413 for `test_auto`'s.
 
-So: the defect is real, the measurement is 1810× on a 0.22 input, and **no other gate's
-verdict depends on it.** It is left in place because fixing it is a change to a passing gate,
-and the rule is that a gate's EXPECT does not move without a written reason. This entry is the
-written reason to fix it - the decision is the user's, and it is listed as open rather than
-quietly patched.
+**The gate.**  `Bell::isStable()` returns the pole radius; `bellGainDb()` returns the measured
+gain at a frequency; `takePeak()` returns the peak.  `test_core` G27 asserts all three, and
+`test_auto` and `ui_shot` assert the take's peak before using it.  Falsified twice:
 
-**What fixing it would change.** Nothing in the assertions: they would still pass. What it
-would change is that the take would be the take the comment describes, so a future person
-adding a dB assertion to G21 would be measuring a voice with a bell in it instead of a filter
-that has run away.
+| falsification | result |
+|---|---|
+| drop RBJ's `b1` (restore the old numerator) | 73.70 dB at 230 Hz, take peak 148.99 -> **2 FAIL** |
+| shrink `a2` to push the poles outside | pole radius 1.8836, take peak -1.0 (non-finite) -> **3 FAIL** |
+
+`test_listen` keeps its decaying sinusoid, which is what a room mode does to a voice and cannot
+diverge; its comment now points at `TestBell.h` instead of describing the defect as live.
+
+**Does it affect other gates?**  It did, and this is the part the old entry got wrong.  It said
+"no other gate's verdict depends on it".  In fact the faulty fixture was in `test_auto`'s
+`dryVocal` (take peak 96.5) and in `ui_shot`'s take, so the RMS and dB figures those gates
+compared were computed through it.  Those gates still pass on the corrected take (16/0) - the
+verdicts did not change - but the entry that said the fixture was local to one function was
+false.
+
+**What fixing it changed.**  No assertion's verdict: 56/0, 16/0, 94/0, 7/0, 24/0 after the
+change.  What changed is that the takes are the takes their comments describe.
+
+## G148 - the render comparison detects CHANGE, not correctness
+
+The gate (`analysis/scripts/check_ui_regression.py`) compares the render of the built panel
+against `design/preview/reference/ui-product.png` and fails when they differ by more than
+0.35% of pixels OR a mean channel delta of 48/255 over the differing pixels.
+
+**What it proves.**  The panel no longer matches the stored image, by a measured amount: how
+much area moved (pixel count) and how different the moved area looks (mean colour delta).
+
+**What it does NOT prove.**  That the panel is correct.  That new text is readable.  That
+something drawn on top of something else is legible.  That new text fits its box.  Every
+overlap this project shipped was found by a person reading a render, not by this gate.
+
+The proof is 1.5.12: a render went into `reference/` whose magnified crop plainly showed the
+pitch readout printed through "+30".  The pixel count was 0.046% and the mean 53.8, both
+inside tolerance after a re-run, the diff was clustered to a 456-px strip, every number was
+green - and the picture was wrong.  The gate had done its job exactly: it detected that
+something changed.  It cannot tell you the change is right, because "right" is not a property
+of an image diff.
+
+**So the workflow now has three steps, not two:**
+
+1. `design/preview/candidates/README.md` - a failing render is copied there, NOT over the
+   reference.  It stays there while the question "is this change intended?" is open.
+2. A person opens the candidate and the reference **side by side** and names the change.
+   The gate never reads `candidates/`.
+3. Only after that does the reference move, in its own commit, with the change named in
+   `reference/README.md`'s history and the cluster numbers recorded.
+
+**Falsified by the sequence itself:** 1.5.12 -> 1.5.14 reverted the reference because the
+promotion was wrong, and 1.5.14 -> 1.5.17 proved the fix by a crop read before promoting.
+Two promotions, one wrong, both green - which is the whole point of this entry.
+

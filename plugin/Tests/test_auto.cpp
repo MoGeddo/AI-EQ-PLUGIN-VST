@@ -26,6 +26,7 @@
 #include <vector>
 #include <random>
 
+#include "TestBell.h"
 #include "../Source/dsp/RestoreCore.h"
 
 static const double kPi = 3.14159265358979323846;
@@ -53,11 +54,8 @@ static std::vector<float> dryVocal(double f0, double seconds, double boomHz, dou
     std::normal_distribution<double> nd(0.0, 1.0);
     double phase = 0.0, lp = 0.0;
     const double aLp = 1.0 - std::exp(-2.0 * kPi * boomHz / kSr);
-    double b1 = 0.0, b2 = 0.0;
-    const double w = 2.0 * kPi * bellHz / kSr, q = 1.1;
-    const double alpha = std::sin(w) / (2.0 * q), a0 = 1.0 + alpha;
-    const double bb0 = (1.0 + 1.4 * alpha) / a0, bb2 = (1.0 - 1.4 * alpha) / a0;
-    const double aa1 = (-2.0 * std::cos(w)) / a0, aa2 = (1.0 - alpha) / a0;
+    // the shared fixture (Tests/TestBell.h): RBJ peaking, all three numerator terms
+    aeq::tests::Bell bell (bellHz, 1.1, 12.0, kSr);
     for (int i = 0; i < n; ++i) {
         const double t = i / kSr;
         const double vib = 1.0 + 0.012 * std::sin(2.0 * kPi * 5.2 * t);
@@ -69,10 +67,7 @@ static std::vector<float> dryVocal(double f0, double seconds, double boomHz, dou
         const double sib = (cyc > 1.05 && cyc < 1.2) ? 0.25 * nd(rng) : 0.0;
         const double in = 0.12 * env * s + sib;
         lp += aLp * (in - lp);
-        const double y = bb0 * in + b1;
-        b1 = bb2 * in - aa1 * y + b2;
-        b2 = -aa2 * y;
-        x[size_t(i)] = float(in + 0.55 * lp + 0.16 * y);
+        x[size_t(i)] = float(in + 0.55 * lp + 0.16 * bell.tick (in));
     }
     return x;
 }
@@ -140,6 +135,14 @@ int main() {
     {
         std::printf("[1] a dry vocal, no editor, no clicks\n");
         const auto take = dryVocal(196.0, 12.0, 120.0, 230.0);
+        // THE FIXTURE IS A TAKE, NOT A MEASUREMENT OF ITS OWN DIVERGENCE.  Before TestBell.h
+        // this take peaked at 96.5 - the hand-rolled "bell" was a 2724x resonator at 176 Hz -
+        // and everything the gates below said about RMS was said about that.  A peak gate here
+        // means an edit that walks the poles back out turns this red at the take, not in a dB
+        // figure three assertions later.
+        const double peak = aeq::tests::takePeak (take.data(), int (take.size()));
+        std::printf("       take peak %.3f\n", peak);
+        checkTrue(peak > 0.05 && peak < 1.5, "the take is a take, not a runaway filter");
         const auto run = playAuto(take, 8.0);
 
         checkTrue(run.state.valid, "it reached a decision at all");

@@ -3,7 +3,9 @@
 `ui-product.png` is the panel **as a person last looked at it**, and
 `analysis/scripts/check_ui_regression.py` compares every Windows build against it.
 
-Promoting a new reference is a reviewed act, not a rubber stamp. The rule:
+A new render is staged in `design/preview/candidates/` first (see that folder's README);
+`reference/` holds only what a person has looked at and approved. Promoting a new reference
+is a reviewed act, not a rubber stamp. The rule:
 
 1. the build fails the comparison;
 2. a human opens the new render and the old reference **side by side** and names the change;

@@ -14,6 +14,7 @@
 #include "../Source/dsp/RestoreCore.h"
 #include "../Source/ui/Wordmark.h"
 #include "../Source/ui/PanelCopy.h"
+#include "TestBell.h"
 
 using namespace aeq;
 
@@ -188,19 +189,32 @@ static void checkTiltTextIsFormatted() {
     {
         double lp = 0.0;
         const double aLp = 1.0 - std::exp(-2.0 * kPi * 120.0 / sr);
-        double b1 = 0.0, b2 = 0.0;
-        const double w = 2.0 * kPi * 230.0 / sr, q = 1.1;
-        const double alpha = std::sin(w) / (2.0 * q), a0 = 1.0 + alpha;
-        const double bb0 = (1.0 + 1.4 * alpha) / a0, bb2 = (1.0 - 1.4 * alpha) / a0;
-        const double aa1 = (-2.0 * std::cos(w)) / a0, aa2 = (1.0 - alpha) / a0;
+        // A REAL bell, from the shared fixture (Tests/TestBell.h).  The hand-rolled one that
+        // used to be here dropped RBJ's b1 term, which put the resonance at 176 Hz with a
+        // 2724x peak instead of +1.4 at 230 Hz, and grew the take to 100.35 (see the header
+        // for the measurements).  This one is checked: +12.00 dB at 230.00 Hz, pole radius
+        // 0.9932, take peak 0.57.
+        aeq::tests::Bell bell (230.0, 1.1, 12.0, sr);
         for (auto& v : x) {
             const double in = v;
             lp += aLp * (in - lp);
-            const double y = bb0 * in + b1;
-            b1 = bb2 * in - aa1 * y + b2;
-            b2 = -aa2 * y;
-            v = float(in + 0.55 * lp + 0.16 * y);
+            v = float(in + 0.55 * lp + 0.16 * bell.tick (in));
         }
+    }
+    // G27: the fixture is what its comment says it is.  Asserts the pole radius is inside the
+    // unit circle (the instrument is not measuring its own divergence) and the take's peak is
+    // a take's peak, so if these numbers ever regress the suite goes red here rather than in a
+    // count three files away.
+    {
+        aeq::tests::Bell probe (230.0, 1.1, 12.0, sr);
+        const double r = probe.poleRadius();
+        const double gain = aeq::tests::bellGainDb (probe, 230.0, sr);
+        const double peak = aeq::tests::takePeak (x.data(), int (x.size()));
+        std::printf ("       bell: pole radius %.6f, gain at 230 Hz %.2f dB, take peak %.3f\n",
+                     r, gain, peak);
+        checkTrue (r < 1.0, "G27 the bell's poles are inside the unit circle");
+        checkTrue (gain > 10.0 && gain < 14.0, "G27 the bell is +12 dB at 230 Hz");
+        checkTrue (peak > 0.05 && peak < 1.5, "G27 the take's peak is a take's peak");
     }
     runPipeline(x, *core, s, true);
     const auto st = core->state();

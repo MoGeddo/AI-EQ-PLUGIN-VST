@@ -86,17 +86,19 @@ std::vector<float> voice (double f0, double seconds, unsigned seed = 7)
 
 // A take with two faults the solver has to answer: a low boom and a 230 Hz ring.
 //
-// The bell is added with `std::sin` at the fault frequency, not with a resonator.  The
-// resonator form used elsewhere in this project's tests -
+// The bell is added with `std::sin` at the fault frequency, not with a resonator.  This file
+// was the one place that did it right, and it was right for the wrong reason: the resonator
+// form used elsewhere -
 //
 //   y = bb0*in + b1;  b1 = bb2*in - aa1*y + b2;  b2 = -aa2*y;
 //
-// - is NOT the transposed direct form II the project's own `Biquad` implements, and its
-// `-aa1*y` is a sign error away from being unstable: over the 16 s this test renders, that
-// fixture grows to a peak of **55.5** on a take that starts at 0.2.  It was measured here
-// (see the take's peak assertion in main) and it is a real defect in a shared fixture, not
-// in the product - the product's cascades are stable at every band this test produces.  A
-// direct sinusoid cannot diverge, so the question this file asks stays about listen mode.
+// - dropped RBJ's `b1` term, so its resonance landed at 176 Hz with a 2724x peak instead of
+// +1.4 at 230 Hz, and grew a take to a peak of 100.35 (test_core's, 22 s) or 96.5
+// (test_auto's, 12 s).  This file avoided it by using a sinusoid, which cannot diverge.
+//
+// The three files that carried the resonator now use the shared `Tests/TestBell.h`.  The
+// sinusoid stays here: a decaying partial is what a room mode does to a voice, and this
+// gate is about listen mode, not about the fixture.
 std::vector<float> faultedTake()
 {
     auto x = voice (196.0, 16.0);
