@@ -41,6 +41,6 @@ was caught by a person reading a render, not by the gate.
 
 ## Files here
 
-- `ui-1.5.19.png` - the 1.5.19 render (corrected bell fixture). **Awaiting a decision**;
-  see `1.5.19-notes.md`. It shows a bidi defect in the 1208 Hz marker that needs fixing before
-  the picture can be promoted.
+- `ui-1.5.19.png` - the 1.5.19 render with the corrected bell fixture. **WITHDRAWN** during the
+  visual freeze: `ui_shot.cpp` was restored so the screenshot does not move. Kept as evidence -
+  it is how the bidi defect in the 1208 Hz marker was found. See `1.5.19-notes.md`.

@@ -3072,7 +3072,7 @@ with.  Measured on the constants above:
 | impulse response peak | 37.9159 (a correct direct form II gives the same) |
 | max \|H\| | **2724.72** at **176.1 Hz** - not 230 Hz, and not the +3 dB the 1.4 suggests |
 | take peak, 22 s voice + boom + bell | **100.35** (a normal take peaks near 0.3) |
-| samples above 1.5, `ui_shot`'s 26 s take | **77.2%** |
+| samples above 1.5, `ui_shot`'s 26 s take | **77.2%** (unchanged - see below) |
 
 So the old entry had the sign of the problem backwards: the filter never runs away on an
 impulse (which is why the mistake survived review), it is stable and enormous at the wrong
@@ -3081,7 +3081,15 @@ frequency.  Everything downstream of it in those takes was measured through a 2,
 
 **Where it was.**  Four files: `test_core.cpp`, `test_auto.cpp`, `ui_shot.cpp`, and
 `test_listen.cpp` (which had already noticed and used a sinusoid instead - see its comment).
-Three of them were unfixed.
+Two were fixed: `test_core` and `test_auto`.
+
+**`ui_shot.cpp` is NOT fixed, and that is deliberate.**  It carries the same resonator, and
+loading `TestBell.h` into it is one line - but `ui_shot` renders the screenshot the reference
+image is compared against, so fixing its bell changes the picture (measured: 17.333% of pixels).
+The feature freeze in force says no visual change, so `ui_shot.cpp` was restored to its
+1.5.18 state and the corrected render is parked as a withdrawn candidate in
+`design/preview/candidates/ui-1.5.19.png`.  Its take still peaks at 100.35, and the screenshot
+still shows what it showed.  This is recorded so the next person sees it is known, not missed.
 
 **The fix.**  `plugin/Tests/TestBell.h`: an RBJ peaking biquad in direct form I
 (`y = b0*x + b1*x1 + b2*x2 - a1*y1 - a2*y2`), where the difference equation is written out in
@@ -3103,9 +3111,8 @@ diverge; its comment now points at `TestBell.h` instead of describing the defect
 **Does it affect other gates?**  It did, and this is the part the old entry got wrong.  It said
 "no other gate's verdict depends on it".  In fact the faulty fixture was in `test_auto`'s
 `dryVocal` (take peak 96.5) and in `ui_shot`'s take, so the RMS and dB figures those gates
-compared were computed through it.  Those gates still pass on the corrected take (16/0) - the
-verdicts did not change - but the entry that said the fixture was local to one function was
-false.
+compared were computed through it.  `test_auto` was fixed and still passes (16/0) - the verdicts
+did not change.  `ui_shot`'s take is unchanged for the reason above.
 
 **What fixing it changed.**  No assertion's verdict: 56/0, 16/0, 94/0, 7/0, 24/0 after the
 change.  What changed is that the takes are the takes their comments describe.
@@ -3142,4 +3149,25 @@ of an image diff.
 **Falsified by the sequence itself:** 1.5.12 -> 1.5.14 reverted the reference because the
 promotion was wrong, and 1.5.14 -> 1.5.17 proved the fix by a crop read before promoting.
 Two promotions, one wrong, both green - which is the whole point of this entry.
+
+### The bidi defect the withdrawn candidate found (open, blocked by the freeze)
+
+Looking at `design/preview/candidates/ui-1.5.19.png` before deciding showed the 1208 Hz
+marker rendering as
+
+    not corrected)) (غرفة/مايك) رنين ثابت Hz 1208
+
+`markerCaption()` (ProblemDetector.h:62) builds `"1208 Hz  " + name + "  (not corrected)"`.
+`name` is `problemLabelLatin(id)`, which knows only `boom`, `mud`, `box`. `reso` has no Latin
+name, so the Arabic `رنين ثابت (غرفة/مايك)` goes in. The string then starts with a figure and
+contains Arabic - so `wantsRtlMark()` (ui/BidiBase.h) prefixes an RLM, which gives the whole
+line an RTL base, and the trailing Latin `(not corrected)` renders at the LEFT, backwards.
+
+It is latent, not new: the 1.5.18 reference's one unfixed marker was `665 Hz  Box  (not
+corrected)`, and `Box` is one of the three with a Latin name. The reso label only reaches
+`markerCaption` when it is a SeenNotCorrected problem, which the corrected take happens to
+produce.
+
+**Not fixed here** - the freeze forbids changing what the panel draws, and the fix is a visible
+one (a Latin name for `reso`, or a bidi-aware caption). Recorded as open.
 
