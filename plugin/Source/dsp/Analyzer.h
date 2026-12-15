@@ -139,7 +139,7 @@ public:
     // ---------------- results ----------------
     bool   ready() const { return nActive_ >= 40; }
     // The display may start with the very first frame.  ready() means "enough to
-    // trust a decision", which is 1.7 s of sung audio - correct for the solver, far
+    // trust a decision", which is 1.7 s of activity-gated VOICE proxy - correct for the solver, far
     // too long to leave the analyser flat when someone presses play.
     long   framesSeen() const { return framesSeen_; }
     bool   hasSpectrum() const { return framesSeen_ > 0; }   // nFrames_ is reset-only

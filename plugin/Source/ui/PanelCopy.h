@@ -407,7 +407,7 @@ inline std::string scanLine (const Facts& f)
     }
     const int p = scanPercent (f);
     // The header already says whether the pass ends by the user or by a dial. This strip
-    // labels the other metric: active audio seconds accepted by the analyser.
+    // labels the other metric: VOICE-proxy seconds accepted by Analyzer's activity gate.
     if (p < 0) return "VOICE " + secs;
     return "SCAN " + std::to_string (p) + "%  \xc2\xb7  VOICE " + secs;
 }

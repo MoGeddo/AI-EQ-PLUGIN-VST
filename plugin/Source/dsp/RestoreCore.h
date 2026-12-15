@@ -54,11 +54,11 @@ struct RestoreSettings {
     // not only one that draws a curve once; this is that layer's amount.
     double stabilizer = 1.0;
 
-    // How much sung audio to collect before the decision is *trusted* - it sets
-    // `state().settled`, and the solver keeps refining until it is true.  0 means "trust
-    // at once", which is what the CLI and the offline gates want.
-    // 0 = wait for the end of the take (the product default).  > 0 = decide after that many
-    // seconds of sung audio.
+    // How much VOICE-gated audio to collect before the decision is *trusted* - it sets
+    // `state().settled`, and the solver keeps refining until it is true. The count is
+    // Analyzer's adaptive frame gate, not source-classified singing (see Analyzer::activeSeconds).
+    // 0 means "trust at once" for the CLI/offline gates; in the product it means wait for
+    // the end of the take. > 0 decides after that many VOICE-proxy seconds.
     double settleSeconds = 0.0;
     // Apply the moment a decision exists, with no fade - what a measurement harness wants
     // and what a person never does.  Separate from `settleSeconds` because the two used to
@@ -144,7 +144,7 @@ struct RestoreState {
 
     double measuredF0 = 0.0;
     int    trackedLayers = 0;       // bands in the path that follow the pitch
-    double analyzedSeconds = 0.0;   // sung audio analysed so far
+    double analyzedSeconds = 0.0;   // VOICE proxy: Analyzer frames accepted by its activity gate
     // The take's own pitch.  Published because the card's numbers are claims about a
     // specific voice: "never notch a harmonic of the note being sung" is a rule that needs
     // the note, and a test that cannot see it cannot check the rule.
@@ -1597,7 +1597,8 @@ public:
             // honest answer to "does it scan everything?" - yes, and it is still scanning.
             //
             // A non-zero `settleSeconds` is the older promise and it is unchanged: decide
-            // after N seconds of sung audio, and keep refining while the take goes on.
+            // after N seconds of VOICE-proxy frames accepted by Analyzer's activity gate,
+            // and keep refining while the take goes on.
             if (settings_.settleSeconds > 0.0)
                 state_.settled = state_.analyzedSeconds >= settings_.settleSeconds;
             else

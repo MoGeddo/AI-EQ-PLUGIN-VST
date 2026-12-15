@@ -1851,17 +1851,20 @@ at any vocal stem first; the other gates need nothing but the source tree.
       audio path keyed off `settleSeconds <= 0` (the old shared meaning) rather than the
       new flag, and the CLI set the flag on the stems path instead of the render path.
     * **the panel tells the truth while it listens**: `SCANNING ALL` (no threshold) rather
-      than a fake percentage, and `HEARD 21 s · TO THE END` rather than `SCAN 43%`.
-      Settling is still not sealing - a settled pass keeps counting what it is handed
-      until a hand commits, and the panel says which of the two it is.
+      than a fake percentage, and `VOICE 21 s` rather than a percentage when there is no
+      threshold. The stop-rule line labels its separate block-time counter `TAKE`. Settling
+      is still not sealing - a settled pass keeps counting what it is handed until a hand
+      commits, and the panel says which of the two it is.
   CHECK: ./build/aeq_when_it_stops
   EXPECT: when_it_stops: 30 passed, 0 failed
-  EVIDENCE: VERIFIED - `aeq_when_it_stops` 28/0 (a 430 s take is not cut off at five minutes
-  and keeps its own clock past 395 s; the transport stopping is what settles it, and it does
+  EVIDENCE: VERIFIED - `aeq_when_it_stops` 30/0, including all-zero-block exclusion and
+  whole mixed-block TAKE accounting (a 430 s take is not cut off at five minutes and keeps its
+  clock past 395 s; the transport stopping is what settles it, and it does
   not call that "stopped by itself"; a settled pass still counts input and still has not
   decided; a hand-sealed pass stops counting; a hand-set 120 s cap still fires at its own
-  second and still says so; no play head means no decision, 120 s fed).  `aeq_commit` 46/0,
-  `aeq_auto` 15/0, `aeq_tests` 37/0, `aeq_layout` 17/0, the rest of the ledger unchanged.
+  second and still says so; no play head means no decision, 120 s fed). `aeq_commit` is now
+  49/0 and `aeq_layout` 46/0; the broader ledger run is 89/10/16, with the outstanding
+  failures and unavailable inputs listed in this turn's report.
   The gate was shown to fail: restoring the old `analyzedSeconds >= 45.0` rule fails 6a and
   6f, and putting the 5-minute ceiling back fails section 0.
 

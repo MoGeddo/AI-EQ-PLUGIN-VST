@@ -74,7 +74,7 @@ public:
     struct AutoState {
         enum Stage { Listening = 0, Applied = 1 };
         int    stage = Listening;
-        double heardSeconds = 0.0;      // sung audio analysed so far
+        double heardSeconds = 0.0;      // VOICE proxy: activity-gated Analyzer frames
         double needSeconds  = 45.0;     // the safety cap, not the plan
         int    bands        = 0;        // bands in the signal path once applied
         double hpfHz        = 0.0;      // the low cut it decided on
