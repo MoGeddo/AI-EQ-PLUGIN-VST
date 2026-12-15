@@ -41,6 +41,5 @@ was caught by a person reading a render, not by the gate.
 
 ## Files here
 
-- `ui-1.5.19.png` - the 1.5.19 render with the corrected bell fixture. **WITHDRAWN** during the
-  visual freeze: `ui_shot.cpp` was restored so the screenshot does not move. Kept as evidence -
-  it is how the bidi defect in the 1208 Hz marker was found. See `1.5.19-notes.md`.
+- `ui-1.5.19.png` - CI run 49430996184, with corrected `ui_shot` bell and the bidi fix.
+  **Awaiting the user's side-by-side review; not promoted.** See `1.5.19-notes.md`.
