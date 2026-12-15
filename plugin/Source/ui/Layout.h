@@ -419,16 +419,27 @@ struct StripRow
 {
     float textLeft, textRight;   // where the sentence may be drawn
     float legendLeft;            // where the legend starts
+    float listenKeysLeft;        // left edge of OFF/BAND/DELTA; text must stop before it
     bool  fits;                  // the sentence's two facts have room
 };
 
+// Left edge of the three listen controls, anchored to the legend. Shared by the editor
+// geometry and this JUCE-free layout gate so a sentence cannot reserve the legend's space
+// while forgetting that the controls occupy the gap before it.
+inline float listenKeysLeft (float legendLeft, float keyWidthPx, float gapPx,
+                             float insetPx) noexcept
+{
+    return legendLeft - insetPx - 3.0f * keyWidthPx - 2.0f * gapPx;
+}
+
 inline StripRow stripLine (float rowLeft, float rowRight, float stripInk, float legendInk,
-                           float scale = 1.0f) noexcept
+                           float keysLeft, float scale = 1.0f) noexcept
 {
     StripRow r {};
     r.legendLeft = rowRight - legendInk;
+    r.listenKeysLeft = keysLeft;
     r.textLeft   = rowLeft + stripInk + 20.0f * scale;
-    r.textRight  = r.legendLeft - 12.0f * scale;
+    r.textRight  = std::min (r.legendLeft, r.listenKeysLeft) - 12.0f * scale;
     r.fits       = r.textRight - r.textLeft >= 150.0f * scale;
     return r;
 }

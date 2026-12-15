@@ -36,7 +36,7 @@ struct Facts
     bool committed = false;     // a decision exists and is in the signal path
     bool settled = false;       // enough audio to trust the numbers
     int  bands = 0;             // bands in that decision (the frozen ones)
-    double heardSeconds = 0.0;  // how much of the take was analysed
+    double heardSeconds = 0.0;  // VOICE frames above the analyser's adaptive activity gate
     double trustSeconds = 0.0;  // how much the solver wants before it calls it settled
     int  dynamicLayers = 0;     // layers moving the signal right now (stabilizer + de-esser
                                 // + tracked), 0 when nothing is committed
@@ -387,24 +387,29 @@ inline std::string scanWord (const Facts& f)
                  : ("SCANNING " + std::to_string (p) + "%");
 }
 
-// The strip inside the take bar.  While it runs it says how far and how much; once the
-// user stops it, it says what was scanned - and says "COARSE" if it was stopped early,
-// because that is the one thing the number must never hide.
+// The strip inside the take bar. VOICE seconds are Analyzer frames accepted by its adaptive
+// activity gate (rmsDb > max(p10 + 9 dB, p95 - 42 dB) and > -70 dB, after 30 history frames),
+// not source-classified singing. Frames below that gate (including settled exact-zero frames)
+// do not count; quiet noise above the gate can, and an overlapping window at a voice-to-silence
+// boundary may still pass. TAKE instead counts each whole, open/unfrozen learning block unless
+// bypassed, when either channel has any nonzero sample: it includes quiet nonzero noise and the
+// zero samples inside a mixed block, but excludes all-zero blocks and time with no callback.
+// A short pass says COARSE if it did not reach trust.
 inline std::string scanLine (const Facts& f)
 {
     const std::string secs = std::to_string ((long long) std::llround (f.heardSeconds)) + " s";
     if (sealed (f))
     {
         if (f.trustSeconds > 0.0 && f.heardSeconds + 0.5 < f.trustSeconds)
-            return "SCANNED " + secs + " OF " + std::to_string ((long long) std::llround (f.trustSeconds))
+            return "VOICE " + secs + " OF " + std::to_string ((long long) std::llround (f.trustSeconds))
                  + " s  \xc2\xb7  COARSE";
-        return "SCANNED " + secs;
+        return "VOICE " + secs;
     }
     const int p = scanPercent (f);
-    // No threshold: the bar cannot say "how far", only "how much so far", and it says which
-    // finish line it is aimed at so the number is not left hanging.
-    if (p < 0) return "HEARD " + secs + "  \xc2\xb7  TO THE END";
-    return "SCAN " + std::to_string (p) + "%  \xc2\xb7  " + secs;
+    // The header already says whether the pass ends by the user or by a dial. This strip
+    // labels the other metric: active audio seconds accepted by the analyser.
+    if (p < 0) return "VOICE " + secs;
+    return "SCAN " + std::to_string (p) + "%  \xc2\xb7  VOICE " + secs;
 }
 
 // How much of the decision is frozen and how much moves - the answer to "static or
@@ -450,17 +455,20 @@ inline std::string layerLine (const Facts& f)
 // The three states are now the three states the core actually has:
 //
 //   dial set     SCANS TO 21 s, THEN STOPS ITSELF  ·  6 s LEFT
-//   no dial      SCANS UNTIL YOU STOP IT  ·  84 s HEARD
+//   no dial      SCANS UNTIL YOU STOP IT  ·  84 s TAKE
 //   already past it  (dial set, clock over) SCANS TO 21 s, THEN STOPS ITSELF  ·  0 s LEFT
 //
-// The count is against the *pass clock* (every second of input, gaps included), not the
-// sung-audio meter: a stop promised in seconds has to be seconds.
-inline std::string stopRuleLine (double stopAtSeconds, bool dialled, double clockSeconds)
+// TAKE seconds are whole processBlock durations for learning blocks with at least one
+// nonzero sample across either channel. All-zero blocks and host time without callbacks do
+// not advance it; a mixed block counts in full, including its zero samples. Quiet nonzero
+// noise and gaps represented by nonzero samples count. This is not VOICE: VOICE is analyzer
+// frames passing the adaptive activity gate described above.
+inline std::string stopRuleLine (double stopAtSeconds, bool dialled, double takeSeconds)
 {
-    const std::string heard = std::to_string ((long long) std::llround (clockSeconds));
+    const std::string take = std::to_string ((long long) std::llround (takeSeconds));
     if (! dialled)
-        return "SCANS UNTIL YOU STOP IT  \xc2\xb7  " + heard + " s HEARD";
-    const double left = std::max (0.0, stopAtSeconds - clockSeconds);
+        return "SCANS UNTIL YOU STOP IT  \xc2\xb7  " + take + " s TAKE";
+    const double left = std::max (0.0, stopAtSeconds - takeSeconds);
     const std::string at   = std::to_string ((long long) std::llround (stopAtSeconds));
     const std::string rest = std::to_string ((long long) std::llround (left));
     return "SCANS TO " + at + " s, THEN STOPS ITSELF  \xc2\xb7  " + rest + " s LEFT";

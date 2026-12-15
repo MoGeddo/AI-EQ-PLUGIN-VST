@@ -1855,7 +1855,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
       Settling is still not sealing - a settled pass keeps counting what it is handed
       until a hand commits, and the panel says which of the two it is.
   CHECK: ./build/aeq_when_it_stops
-  EXPECT: when_it_stops: 28 passed, 0 failed
+  EXPECT: when_it_stops: 30 passed, 0 failed
   EVIDENCE: VERIFIED - `aeq_when_it_stops` 28/0 (a 430 s take is not cut off at five minutes
   and keeps its own clock past 395 s; the transport stopping is what settles it, and it does
   not call that "stopped by itself"; a settled pass still counts input and still has not
@@ -1891,39 +1891,37 @@ at any vocal stem first; the other gates need nothing but the source tree.
   through JUCE's real font stack ("and so do all six states the copy module can be in, in
   one of its two forms"), so the two agree by construction rather than by coincidence.
 
-- [x] G112: text is placed knowing what else is in its row - the strip's sentence and its
-  legend are one measurement, and the dials are three, not two.
-  The 1.2.70 screenshot of the seven-band window printed `7 BANDS · 13-TAKE CONSENSUS`
-  **through** `• reference`, with a legend dot on top of the word.  The cause was not
-  spacing: the legend was placed right-to-left from the well's edge *after* the sentence had
-  already been given the whole row, and nothing measured the two against each other.
-    * `legendInk()` (PluginEditor) is now the one place the legend's box comes from, and the
-      sentence is given `legend.getX() - 12` as its right edge.  Both are measured with the
-      same advances the drawer uses.
-    * the strip's type follows `min(sx, sy)`, like the dial group and the footer's sentence:
-      the row's *width* scales with sx, and 15 px at sy in an sx-wide row left 16 px between
-      the two at 1000x1160 (a tall window, which the resize range allows).
-    * the sentence degrades in whole **facts** - the auto gain, then the match distance - and
-      never mid-word or mid-number.  The two facts that answer "did it scan" always show.
-  `stripLine()` in `ui/Layout.h` is the arithmetic, and `aeq_layout` walks 7 window sizes
-  against the legend's own measured width - **not** against `stripLine()`'s output, so a
-  stripLine that hands the sentence the whole row fails it (it does: 12/1 when the old
-  geometry is put back).
-  While reading those rows, the same class of defect turned up in three gates: each had a
-  default screenshot from an old release, a ring radius from a dial anatomy that was replaced
-  in 1.2.59, a two-dial footer where the panel ships three, and a "bare field" probe whose
-  band now covered the leftmost dial.  All four are fixed at the source, and `check_knobs` /
-  `check_wordmark` / `check_match` / `check_modern` are green against the shipped window.
-  CHECK: ./build/aeq_layout && .venv/bin/python design/preview/check_knobs.py && .venv/bin/python design/preview/check_match.py && .venv/bin/python design/preview/check_wordmark.py && .venv/bin/python design/preview/check_modern.py
-  EXPECT: layout: 19 passed, 0 failed
-  EVIDENCE: VERIFIED - `aeq_layout` 13/0 (worst room for the strip sentence 465 px at
-  1000x660); `check_knobs` "stabiliser 100 % of the ring; strength 100 %; auto-stop 0 %";
-  `check_match` 6 edges within 1 px; `check_wordmark` two words 16 px apart; `check_modern`
-  field flat (bottom hf 0.14).  The window in `docs/ui-1.2.71-window.png` is CI's own
-  screenshot of the real editor.
-  FALSIFY: restore the old stripLine geometry (`r.textRight = rowRight`) -> `aeq_layout` 12/1
-  "the strip's sentence fits between the scan readout and the legend"; and
-  `check_knobs --shot docs/ui-1.2.34-window.png` -> 4 problems (the ring was clipped then).
+- [ ] G112: the caption sentence is measured against every control in its row, not just the
+  legend. The current reference and 1.5.19 candidate both show `13-TAKE CONSENSUS` reaching
+  under the OFF/BAND/DELTA keys. The old geometry stopped at the legend, while `boxRegistry()`
+  omitted the sentence itself; the pairwise collision gate therefore had no sentence/key pair
+  to compare.
+    * `stripLine()` now receives the left edge of the listen-key group as well as the legend,
+      and sets the text edge before whichever boundary is nearer.
+    * the editor measures the exact text it draws, registers `stripSummary`, and exposes a
+      fit predicate; `ui_shot register` checks non-empty text, measured fit, and an air gap
+      before OFF. The shared layout test walks seven reachable window sizes and includes the
+      real long `7 BANDS · 13-TAKE CONSENSUS` form.
+    * Counter definitions: **TAKE** adds a whole processBlock's sample count only while the
+      pass is open, learning is enabled, and bypass is off, when either channel contains any
+      nonzero sample. Thus an all-exact-zero block and time without callbacks count zero; a
+      mixed block counts in full, including its zero samples; quiet nonzero noise counts.
+      **VOICE** adds one analysis hop only when the overlapping analysis frame passes the
+      adaptive gate (`rmsDb > max(p10 + 9 dB, p95 - 42 dB)` and `rmsDb > -70 dB`, after more
+      than 30 history frames). Sustained exact-zero and quiet-below-gate frames do not count;
+      a boundary frame can still contain preceding voice, and quiet noise above the gate can
+      count. VOICE is the activity proxy, not source-classified singing.
+  CHECK: ./build/aeq_layout
+  EXPECT: layout: 46 passed, 0 failed
+  EVIDENCE: source arithmetic and fit tests pass (46/0); editor, processor, and screenshot
+  harness syntax-check against JUCE 8.0.4. The updated Windows register/render stage has not
+  run yet, so pixel clearance in the regenerated image remains unverified.
+  FALSIFY (run): copied `Layout.h` to `/tmp/aeq-layout-regression/ui/Layout.h`, restored
+  `r.textRight = r.legendLeft - 12 * scale`, compiled with the copied header first on the
+  include path, and ran the same test: **45 passed, 1 failed** (the summary/listen-key
+  boundary assertion). The unmodified header returns **46 passed, 0 failed**. Removing the
+  `stripSummary` registry entry makes the screenshot harness's explicit registration assertion fail.
+  The existing 1.5.19 images are diagnostic evidence only and remain unapproved.
 
 - [x] G113: a pill holds its word with the tracking it is drawn with, and with air on both
   sides.  The 1.2.71 window drew `SCANNED` with its last letter touching the pill's own
@@ -2177,7 +2175,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
   Windows crash and a report that read backwards - and it is now applied only to strings
   that contain Arabic (`wantsRtlMark`, ui/BidiBase.h).
   CHECK: ./build/aeq_arabic
-  EXPECT: 16 passed, 0 failed
+  EXPECT: 68 passed, 0 failed
   EVIDENCE: VERIFIED - 16 passed, 0 failed.
   FALSIFY: make wantsRtlMark return the old rule (`givenRtlBase` alone) -> 2 checks FAIL,
   "a Latin caption gets NO right-to-left mark" and "nor does a bare figure".  Restored.

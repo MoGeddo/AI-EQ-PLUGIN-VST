@@ -79,6 +79,28 @@ static void feed (aeq::RestoreCore& core, const std::vector<float>& x, double fr
 }
 
 int main() {
+    // TAKE is block-time, not exact transport time: an all-zero block is ignored, but one
+    // nonzero sample makes the whole block count, including its zero samples. The editor
+    // labels this TAKE; VOICE is the separate analyzer activity-gated frame count.
+    {
+        aeq::RestoreCore core;
+        aeq::RestoreSettings s;
+        s.learn = true;
+        s.bypass = false;
+        s.settleSeconds = 0.0;
+        s.autoStopSeconds = 0.0;
+        core.prepare (kSr, 512);
+        core.setSettings (s);
+        float l[512] {}, r[512] {};
+        core.processBlock (l, r, 512);
+        checkTrue (core.heardPassSeconds() == 0.0,
+                   "TAKE excludes a block whose samples are all exactly zero");
+        l[0] = 1.0e-5f;                 // quiet but nonzero; the other 511 samples are zero
+        core.processBlock (l, r, 512);
+        checkTrue (std::abs (core.heardPassSeconds() - 512.0 / kSr) < 1.0e-9,
+                   "TAKE counts the whole mixed block, including its zero samples");
+    }
+
     // ---- 0. the default pass has no ceiling ------------------------------------
     // This section used to prove the opposite: that a pass nobody stops ends itself at
     // five minutes.  That ceiling was the thing standing between the product and "scan

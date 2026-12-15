@@ -386,14 +386,14 @@ int main() {
         // stopped early: the receipt says what was scanned and that it was coarse
         f.heardSeconds = 9.0; f.frozen = true; f.committed = true; f.bands = 3;
         const std::string early = aeq::copy::scanLine (f);
-        checkTrue (has (early, "SCANNED 9 s") && has (early, "COARSE") && has (early, "21 s"),
-                   "8f. a pass stopped early says what it scanned, and calls the numbers coarse");
+        checkTrue (has (early, "VOICE 9 s") && has (early, "COARSE") && has (early, "21 s"),
+                   "8f. a pass stopped early labels gate-active VOICE time and calls the result coarse");
         checkTrue (! has (early, "%"),
                    "8g. and a finished pass does not print a percentage as if it were running");
 
         f.heardSeconds = 21.4;
         checkTrue (! has (aeq::copy::scanLine (f), "COARSE"),
-                   "8h. a full pass says SCANNED without the caveat");
+                   "8h. a full pass labels active audio without the short-pass caveat");
 
         // ---- static or dynamic: two counts, never summed into one lie -------------
         aeq::copy::Facts g;
@@ -426,8 +426,18 @@ int main() {
                    "is ended by the person, so a cap is a sentence about a stopper that "
                    "is not there");
         checkTrue (has (aeq::copy::stopRuleLine (300.0, false, 240.0), "UNTIL YOU STOP IT")
-                     && has (aeq::copy::stopRuleLine (300.0, false, 240.0), "240 s HEARD"),
-                   "8l2. ... it names the real stopper and how much it has heard so far");
+                     && has (aeq::copy::stopRuleLine (300.0, false, 240.0), "240 s TAKE"),
+                   "8l2. ... it names the real stopper and TAKE block-time");
+        {
+            aeq::copy::Facts counters;
+            counters.haveData = true;
+            counters.heardSeconds = 21.0; // analyser-active audio, gaps excluded
+            const auto takeLine = aeq::copy::stopRuleLine (300.0, false, 25.0);
+            const auto voiceLine = aeq::copy::scanLine (counters);
+            checkTrue (has (takeLine, "25 s TAKE") && ! has (takeLine, "VOICE")
+                           && has (voiceLine, "VOICE 21 s") && ! has (voiceLine, "TAKE"),
+                       "8l2a. deliberately different TAKE and VOICE durations have distinct labels");
+        }
         checkTrue (has (aeq::copy::stopRuleLine (21.0, true, 15.0), "SCANS TO 21 s")
                      && has (aeq::copy::stopRuleLine (21.0, true, 15.0), "6 s LEFT"),
                    "8l3. with a dial set the line names the dial and the seconds left on it");

@@ -564,16 +564,14 @@ int runControls(const juce::File& dir) {
               ("while it listens the header says it is scanning, with a number: "
                + badgeRun).toRawUTF8());
         // Two honest shapes, and which one is right depends on the rule in force: with no
-        // threshold the strip cannot print a percentage of a total it does not know, so it
-        // says how much has been heard and that the end is the finish line; with a threshold
-        // it prints the fraction.  The check demanded `SCAN ` and so went red on the default
-        // state - it was asserting the *timed* rule while the panel correctly followed the
-        // untimed one.
-        const bool stripSaysHeardToEnd = stripRun.startsWith("HEARD ") && stripRun.contains(" s")
-                                      && stripRun.contains("TO THE END");
-        const bool stripSaysFraction   = stripRun.startsWith("SCAN ") && stripRun.contains(" s");
-        check(stripSaysHeardToEnd || stripSaysFraction,
-              ("and the take bar says how far and how much: " + stripRun).toRawUTF8());
+        // Without a threshold the strip shows VOICE-gated seconds; with a threshold it adds
+        // the progress fraction. TAKE block-time lives in the header, as a separate metric.
+        const bool stripSaysVoiceTime = stripRun.startsWith("VOICE ") && stripRun.contains(" s");
+        const bool stripSaysFraction  = stripRun.startsWith("SCAN ") && stripRun.contains(" s")
+                                        && stripRun.contains("VOICE ");
+        check(stripSaysVoiceTime || stripSaysFraction,
+              ("and the take bar labels analyzer-gated VOICE seconds distinctly: "
+               + stripRun).toRawUTF8());
         check(ed->layerReadoutText().isEmpty(),
               "nothing is committed yet, so there is no layer line to read");
 
@@ -595,8 +593,9 @@ int runControls(const juce::File& dir) {
         check(ed->scanBadgeText() == "SCANNED",
               ("so the header says SCANNED, not SCANNING: "
                + ed->scanBadgeText()).toRawUTF8());
-        check(ed->scanStripText().startsWith("SCANNED "),
-              ("and how much of the pass it kept: " + ed->scanStripText()).toRawUTF8());
+        check(ed->scanStripText().startsWith("VOICE ")
+                  && ed->scanStripText().contains(" s"),
+              ("and how much VOICE-gated audio it kept: " + ed->scanStripText()).toRawUTF8());
         const auto layer = ed->layerReadoutText();
         check(layer.contains("STATIC") && layer.contains("DYNAMIC"),
               ("the panel answers static-or-dynamic in one line: " + layer).toRawUTF8());
@@ -1239,6 +1238,15 @@ int runRegister(const juce::File& dir) {
             const auto reg = ed->boxRegistry();
             const auto bad = reg.collisions();
 
+            bool summaryIsRegistered = false;
+            for (const auto& box : reg.all())
+                if (box.name == "stripSummary") summaryIsRegistered = true;
+            check (! ed->stripSummaryText().isEmpty() && ed->stripReadoutFits(),
+                   "[" + where + "] the exact take-summary text fits its measured lane");
+            check (summaryIsRegistered,
+                   "[" + where + "] the take-summary ink has its own registry box");
+            check (ed->stripSummary().getRight() <= ed->listenKey (2).getX() - 1,
+                   "[" + where + "] the take-summary stops before OFF, with a pixel of air");
             check (! reg.empty(), "[" + where + "] the registry is populated");
             for (const auto& pair : bad)
                 std::printf ("     %s x %s  in %s\n", pair.first.name.c_str(),

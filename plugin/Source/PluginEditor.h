@@ -189,7 +189,11 @@ public:
     void setClampFractionForTest (double f) { sealedAt_ = f; resized(); }
     // the strip's legend (decision / measured / reference), as the box it occupies
     juce::Rectangle<float> legendInk() const;
-    // the strip's sentence fits between the scan strip and the legend
+    // the summary lane is bounded by the scan readout, listen keys, and legend; its ink is
+    // measured and registered so no sentence can run under OFF/BAND/DELTA.
+    juce::Rectangle<float> stripSummaryLane() const;
+    juce::Rectangle<int> stripSummary() const;
+    juce::String stripSummaryText() const;
     bool stripReadoutFits() const;
     juce::Rectangle<int> autoReadout() const;
     // The ink of the two things the badge has to clear: the name, and the tagline under

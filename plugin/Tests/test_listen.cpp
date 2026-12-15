@@ -27,6 +27,7 @@
 //   ./build/aeq_listen
 
 #include "dsp/RestoreCore.h"
+#include "Platform.h"
 
 #include <cmath>
 #include <cstdio>
@@ -447,8 +448,9 @@ int main()
 
         // Reset on open and on render: the source, read as text, because the rule lives in
         // a JUCE class this binary cannot link.  Two occurrences, in two named functions.
-        std::FILE* f = std::fopen ("plugin/Source/PluginProcessor.cpp", "rb");
-        if (f == nullptr) f = std::fopen ("../Source/PluginProcessor.cpp", "rb");
+        std::FILE* f = aeq::openRead (aeq::pathFromUtf8 ("plugin/Source/PluginProcessor.cpp"));
+        if (f == nullptr)
+            f = aeq::openRead (aeq::pathFromUtf8 ("../Source/PluginProcessor.cpp"));
         if (f == nullptr)
         {
             std::printf ("  FAIL could not open PluginProcessor.cpp - the reset rule was not checked\n");

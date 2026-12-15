@@ -12,6 +12,12 @@ on:
       - 'docs/**'
       - '**.md'
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Publish a GitHub release after a successful build (explicit opt-in)"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -123,14 +129,16 @@ jobs:
 
 
       # ---------------------------------------------------------------- release
-      # Every green build tries to publish its version under Releases, so the user
-      # downloads the .exe from one place and sees the versions pile up one after
-      # another.  A version is published exactly once: if v1.1.0 already exists and
-      # the code changed, this step says so instead of silently replacing the file
-      # under a version number people have already downloaded (bump
-      # installer/Geddo_AEQ.iss and CMakeLists.txt to cut a new release).
+      # Publishing is an explicit opt-in, never a side effect of an ordinary push:
+      # push commits must include [release], or a manual workflow_dispatch must set
+      # its `release` input to true. Builds without that intent still run gates and
+      # upload the UI screenshot/installer artifacts, but this step is skipped. A
+      # version is published exactly once; an existing tag is never overwritten.
       - name: Publish the release
-        if: success()
+        if: >-
+          success() &&
+          ((github.event_name == 'push' && contains(github.event.head_commit.message, '[release]')) ||
+           (github.event_name == 'workflow_dispatch' && inputs.release == true))
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

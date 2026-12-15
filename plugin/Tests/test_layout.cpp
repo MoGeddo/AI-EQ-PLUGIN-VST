@@ -419,33 +419,34 @@ int main() {
             const float sx = win.w / kDesignW, sy = win.h / kDesignH;
             const float ds = std::min (sx, sy);
             const float rowL = kMargin * sx, rowR = win.w - kMargin * sx;
-            // what the strip and the legend actually measure (SemiBold for the strip,
-            // the 17 px cap for the legend words)
-            const float stripInk = aeq::ui::metrics::advance ("SCANNED 21 s OF 45 s  \xc2\xb7  COARSE",
-                                                     15.0f * ds) * 1.10f;
+            // Long VOICE-time form of the left readout; the dynamic UI measures these
+            // same words, and TAKE/VOICE meanings are defined in PanelCopy.h.
+            const float stripInk = aeq::ui::metrics::advance (
+                "VOICE 21 s OF 45 s  \xc2\xb7  COARSE", 15.0f * ds) * 1.10f;
+            // Match legendInk() exactly: four keys, four inter-key/pad advances.
             const float legendInk = (aeq::ui::metrics::advance ("reference", 17.0f * ds)
                                      + aeq::ui::metrics::advance ("measured", 17.0f * ds)
-                                     + aeq::ui::metrics::advance ("decision", 17.0f * ds))
-                                    + 3.0f * 30.0f * ds + 16.0f * ds;
-            const auto row = stripLine (rowL, rowR, stripInk, legendInk, ds);
+                                     + aeq::ui::metrics::advance ("decision", 17.0f * ds)
+                                     + aeq::ui::metrics::advance ("problem", 17.0f * ds))
+                                    + 4.0f * 30.0f * sx;
+            const float legendLeft = rowR - legendInk;
+            const float keyLeft = listenKeysLeft (legendLeft, 74.0f * ds,
+                                                   6.0f * sx, 14.0f * sx);
+            const auto row = stripLine (rowL, rowR, stripInk, legendInk, keyLeft, sx);
             const float room = row.textRight - row.textLeft;
             if (room < worst) worst = room;
-            // two facts always have to fit: "7 BANDS  ·  13-TAKE CONSENSUS"
-            const float need = aeq::ui::metrics::advance ("7 BANDS  \xc2\xb7  13-TAKE CONSENSUS", 15.0f * ds)
-                               * 1.10f;
-            // The legend's left edge, worked out here from the row's own right edge and the
-            // legend's measured ink - NOT read back from stripLine().  Without this the gate
-            // passed against a stripLine() that gave the sentence the whole row and let it
-            // run under the legend, which is exactly the bug the screenshot showed.
-            const float legendLeft = rowR - legendInk;
-            ok = ok && row.legendLeft <= legendLeft + 0.5f          // the legend fits the row
-                    && row.textRight <= legendLeft - 11.0f * ds     // and the sentence stops first
-                    && need <= room + 0.5f                          // the two facts still fit
-                    && row.textLeft >= rowL + stripInk;             // and start after the readout
+            // Both facts must fit before the leftmost OFF key, not merely before the legend.
+            const float need = aeq::ui::metrics::advance (
+                "7 BANDS  \xc2\xb7  13-TAKE CONSENSUS", 15.0f * ds) * 1.10f;
+            ok = ok && row.legendLeft <= legendLeft + 0.5f
+                    && row.listenKeysLeft <= keyLeft + 0.5f
+                    && row.textRight <= keyLeft - 11.0f * ds
+                    && need <= room + 0.5f
+                    && row.textLeft >= rowL + stripInk;
         }
         std::printf ("        worst room for the strip sentence %.0f px\n", worst);
-        check (ok, "the strip's sentence fits between the scan readout and the legend, and "
-                   "the legend never starts left of it - at every window size");
+        check (ok, "the summary text fits between VOICE time and OFF/BAND/DELTA, "
+                   "and never overlaps the listen keys or legend at every window size");
     }
 
     // ---- the graph's window: a curve off the scale must be *sayable* -------------

@@ -452,27 +452,76 @@ Rectangle<int> AeqAudioProcessorEditor::well() const {
 // The strip's legend, as one box: three keys, each a word and a dot, placed right to left
 // from the well's own right edge.  A function and not a loop inside the paint code, because
 // the sentence beside it has to know where the legend starts.
-// Does the strip's sentence fit between the scan strip and the legend?  The paint code
-// chooses between three lengths of it (with the match distance, with the automatic gain, and
-// the two facts that always show); this asks the same question with the same measurement, so
-// a gate can hold it at every window size instead of trusting the screenshot.
-bool AeqAudioProcessorEditor::stripReadoutFits() const {
-    const float sy = float (getHeight()) / kDesignH;
+// The available sentence lane ends before BOTH the legend and the leftmost listen key.
+// Previously it ended only before the legend, so the registered key boxes covered the last
+// letters of "13-TAKE CONSENSUS".  stripLine() is shared with test_layout; use actual editor
+// rectangles here so the arithmetic and the registry describe the same row.
+Rectangle<float> AeqAudioProcessorEditor::stripSummaryLane() const {
     const float sx = float (getWidth()) / kDesignW;
+    const float sy = float (getHeight()) / kDesignH;
     const auto caption = heroRow (kCaptionTop, kCaptionBottom).toFloat();
     const float rowScale = jmin (sx, sy);
     const float stripW = trackedInk (scanStripText(), kMicro * rowScale, kReadoutTrack,
-                                     Face::SemiBold) + 2.0f * rowScale;
-    const float left  = caption.getX() + stripW + 20.0f * sx;
-    const float right = legendInk().getX() - 12.0f * sx;
+                                     Face::SemiBold) + 2.0f * sy;
+    const auto legend = legendInk();
+    const float keyLeft = float (listenKey (2).getX());
+    const auto row = aeq::ui::layout::stripLine (caption.getX(), caption.getRight(), stripW,
+                                                 caption.getRight() - legend.getX(), keyLeft, sx);
+    return { row.textLeft, caption.getY(), jmax (0.0f, row.textRight - row.textLeft),
+             caption.getHeight() };
+}
+
+juce::String AeqAudioProcessorEditor::stripSummaryText() const {
+    const float rowScale = jmin (float (getWidth()) / kDesignW,
+                                 float (getHeight()) / kDesignH);
+    const auto lane = stripSummaryLane();
+    auto fits = [&] (const String& s) {
+        return s.isNotEmpty()
+            && trackedInk (s, kMicro * rowScale, 1.1f, Face::Regular) <= lane.getWidth();
+    };
     String target = String (proc_.core().targetName());
     if (proc_.core().hasReference()) {
         const String n = String (proc_.core().referenceName());
         target = n.isNotEmpty() ? ("REFERENCE " + n.toUpperCase()) : String ("REFERENCE");
     }
-    const String base = String (int (bands_.size())) + " BANDS"
-                        + String::fromUTF8 (kMidDot) + target;
-    return trackedInk (base, kMicro * rowScale, 1.1f, Face::Regular) <= right - left;
+    const String dot = String::fromUTF8 (kMidDot);
+    const String base = String (int (bands_.size())) + " BANDS" + dot + target;
+    const String gainPart = (proc_.isFrozen() || proc_.isCommitted())
+        ? dot + "AUTO GAIN " + aeq::ui::num (proc_.core().levelMatchDb(), 1, 4) + " DB"
+        : String();
+    String matchPart;
+    const auto st = proc_.core().state();
+    if (st.gapValid)
+        matchPart = dot + "MATCH " + aeq::ui::num (st.gapBeforeDb, 1, 4) + ">"
+                    + aeq::ui::num (st.gapAfterDb, 1, 4) + " DB";
+    if (fits (base + gainPart + matchPart)) return base + gainPart + matchPart;
+    if (fits (base + gainPart)) return base + gainPart;
+    if (fits (base)) return base;
+    // A long host/reference name cannot be printed through the listen keys.  Keep the
+    // fixed-band count and an explicit, short target identity instead of clipping a word.
+    if (! proc_.core().hasReference() && fits (String (int (bands_.size())) + " BANDS" + dot + "13-TAKE"))
+        return String (int (bands_.size())) + " BANDS" + dot + "13-TAKE";
+    return {};
+}
+
+juce::Rectangle<int> AeqAudioProcessorEditor::stripSummary() const {
+    const auto text = stripSummaryText();
+    if (text.isEmpty()) return {};
+    const float sx = float (getWidth()) / kDesignW;
+    const float rowScale = jmin (sx, float (getHeight()) / kDesignH);
+    const auto lane = stripSummaryLane();
+    const float width = trackedInk (text, kMicro * rowScale, 1.1f, Face::Regular) + 2.0f * sx;
+    return { roundToInt (lane.getX()), roundToInt (lane.getY()), roundToInt (width),
+             roundToInt (lane.getHeight()) };
+}
+
+// A hard, measured guarantee that the exact sentence drawn has room before the keys.
+bool AeqAudioProcessorEditor::stripReadoutFits() const {
+    const auto text = stripSummaryText();
+    if (text.isEmpty()) return false;
+    const auto ink = stripSummary().toFloat();
+    const auto lane = stripSummaryLane();
+    return ink.getX() >= lane.getX() - 0.5f && ink.getRight() <= lane.getRight() + 0.5f;
 }
 
 Rectangle<float> AeqAudioProcessorEditor::legendInk() const {
@@ -693,7 +742,7 @@ String AeqAudioProcessorEditor::autoReadoutText() const {
         const double stopAt = dialled ? jmin (dial, double (aeq::RestoreSettings::kHardCapSeconds))
                                       : double (aeq::RestoreSettings::kHardCapSeconds);
         return String (aeq::copy::stopRuleLine (stopAt, dialled,
-                                                proc_.core().passClock().heardSeconds));
+                                                proc_.core().passClock().takeSeconds));
     }
     return String (aeq::copy::autoLine (f));
 }
@@ -1006,8 +1055,9 @@ Rectangle<int> AeqAudioProcessorEditor::listenKey (int i) const {
     // right edge and used to be drawn under these keys - the 1.4.0 CI render shows
     // "problem / refe / OFF / BAND / DELTA", i.e. the legend's last two entries covered by
     // the last two keys.  One anchor for both, computed by the function that owns the key.
-    const float right = legendInk().getX() - 14.0f * sx;
-    const float x = right - w - float (i) * (w + gap);
+    const float legendLeft = legendInk().getX();
+    const float groupLeft = aeq::ui::layout::listenKeysLeft (legendLeft, w, gap, 14.0f * sx);
+    const float x = groupLeft + float (2 - i) * (w + gap);
     const float y = caption.getCentreY() - h * 0.5f;
     return { roundToInt (x), roundToInt (y), roundToInt (w), roundToInt (h) };
 }
@@ -1057,6 +1107,8 @@ aeq::ui::BoxRegistry AeqAudioProcessorEditor::boxRegistry() const {
     // the caption row: keys, legend, the row's own readout
     reg.add ("legend", legendInk().toNearestInt(), L::ink, R::caption, aeq::ui::BoxSizing::autoMeasured,
              aeq::ui::BoxAlign::right);
+    reg.add ("stripSummary", stripSummary(), L::ink, R::caption,
+             aeq::ui::BoxSizing::autoMeasured, aeq::ui::BoxAlign::left);
     reg.add ("layerReadout", layerReadout(), L::ink, R::caption, aeq::ui::BoxSizing::autoMeasured,
              aeq::ui::BoxAlign::right);
     for (int k = 0; k < 3; ++k)
@@ -1835,84 +1887,23 @@ void AeqAudioProcessorEditor::drawTake (Graphics& g, Rectangle<int>) {
 
     // the caption row, inside the well: what was learnt (left) and the keys (right)
     const auto caption = heroRow (kCaptionTop, kCaptionBottom).toFloat();
-    const auto st = proc_.core().state();
-    // The separators are UTF-8 bytes spelled out (kMidDot), not a character in the
-    // source file: a literal "·" is at the mercy of the build's source encoding, and the
-    // shipped 1.2.26 window read the target name followed by "13-TAKE CONSENSUS" because of it.
-    const String dot = String::fromUTF8 (kMidDot);
-    // What the curve is aiming at, named by the thing that decided it - not formatted
-    // here from three guesses.  Match aims at the built-in studio reference unless one is
-    // loaded; Restore keeps the family average.  A panel that claims "13-take consensus"
-    // while the engine chases a record is lying about its target, and this line is the
-    // one place the user can catch it doing that.
-    String target = String (proc_.core().targetName());
-    if (proc_.core().hasReference()) {
-        const String n = String (proc_.core().referenceName());
-        target = n.isNotEmpty() ? ("REFERENCE " + n.toUpperCase()) : String ("REFERENCE");
-    }
-    // The strip leads the caption: "did it scan, and how much" in cyan, then what the
-    // scan produced.  The old line opened with "HEARD 21.4 S", which was true and told
-    // nobody whether the pass had finished or was still going.
-    // Drawn through trackedText, not aeq::ui::draw: `draw` puts a RIGHT-TO-LEFT MARK in
-    // front of every string that starts with a letter or a digit (Source/ui/ArabicText.cpp),
-    // and in an RTL paragraph "SCAN 0%  ·  0 s" is two LTR runs whose order is the
-    // paragraph's, not the string's - the shipped 1.2.46 shot of the empty window reads
-    // "s SCAN 0%  ·  0" because of it.  Every readout on this row is tracked Latin, so it
-    // takes the path that never sets an RTL base.
-    // The caption row's type follows the *smaller* of the window's scales, like the dial
-    // group and the footer's sentence: the row's width scales with sx, and a 15 px line at
-    // sy in an sx-wide row is what put the legend into the sentence on a tall window
-    // (1000x1160 leaves 16 px between them; see test_layout's stripLine()).
     const float rowScale = jmin (sx, sy);
     const float stripSize = kMicro * rowScale;
-    // The advance the line *will* take, kerning included: `measure()` returns the untracked
-    // width, and the caption's next word was laid out against it - the 1.2.48 shot reads
-    // "COARSE3 BANDS" because the render is ~30 px wider than the number that placed it.
-    const float stripW = trackedInk (scanStripText(), stripSize, kReadoutTrack,
-                                     Face::SemiBold) + 2.0f * sy;
-    // The box is the left 45 % of the row, not the measured width: trackedText lays out
-    // with AttributedString's default by-word wrap, so a box one pixel short of the
-    // advance turns "SCAN 0%  ·  0 s" into two lines (the shipped 1.2.47 shot of the empty
-    // window does exactly that).  The offset for the rest of the line still uses stripW.
     trackedText (g, scanStripText(),
                  { caption.getX(), caption.getY(), caption.getWidth() * 0.45f,
                    caption.getHeight() },
                  Palette::takeInk(), stripSize, kReadoutTrack,
                  Justification::centredLeft, Face::SemiBold);
 
-    // The three legend keys are placed FIRST, right to left, and their left edge is what the
-    // sentence may not cross.  They used to be placed after it and independently of it, so on
-    // the 7-band window the sentence ran under them: "13-TAKE CONSENSUS" printed through
-    // "reference", with a key's dot on top of the word.  Same rule as every other row here -
-    // measure the thing on the right, then give the text what is left.
-    const auto legend = legendInk();
-    const float textRight = legend.getX() - 12.0f * sx;
-    const float textLeft = caption.getX() + stripW + 20.0f * sx;
+    // Draw exactly the measured and registered ink box. stripSummaryLane() reserves the
+    // scan text at left and both the OFF/BAND/DELTA group and legend at right.
+    const auto learned = stripSummaryText();
+    const auto learnedBox = stripSummary();
+    if (learned.isNotEmpty())
+        trackedText (g, learned, learnedBox.toFloat(), Palette::muted(),
+                     kMicro * rowScale, 1.1f);
 
-    // The sentence degrades in whole *facts*, never mid-word: what was learnt and what it is
-    // aiming at always show (they are the answer to "did it scan"); the automatic gain and
-    // the match distance only exist once a decision does, and they are what goes when the row
-    // is full.  No ellipsis: a cut number reads as a smaller number.
-    String learned = String (int (bands_.size())) + " BANDS" + dot + target;
-    const String gainPart = (proc_.isFrozen() || proc_.isCommitted())
-        ? dot + "AUTO GAIN " + aeq::ui::num (proc_.core().levelMatchDb(), 1, 4) + " DB"
-        : String();
-    String matchPart;
-    {
-        const auto s2 = proc_.core().state();
-        if (s2.gapValid)
-            matchPart = dot + "MATCH " + aeq::ui::num (s2.gapBeforeDb, 1, 4) + ">"
-                        + aeq::ui::num (s2.gapAfterDb, 1, 4) + " DB";
-    }
-    auto inkFit = [&] (const String& s) {
-        return trackedInk (s, kMicro * rowScale, 1.1f, Face::Regular) <= textRight - textLeft;
-    };
-    if (inkFit (learned + gainPart + matchPart))      learned += gainPart + matchPart;
-    else if (inkFit (learned + gainPart))             learned += gainPart;
-    trackedText (g, learned,
-                 { textLeft, caption.getY(), jmax (0.0f, textRight - textLeft),
-                   caption.getHeight() },
-                 Palette::muted(), kMicro * rowScale, 1.1f);
+    const auto legend = legendInk();
 
     // ... and the legend, from the same box the sentence was measured against
     {
@@ -3061,7 +3052,7 @@ std::unique_ptr<juce::AccessibilityHandler> AeqAudioProcessorEditor::createAcces
         std::string spoken;
         const auto bands = proc_.core().state().corrective;
         for (size_t i = 0; i < bands.size() && i < 12; ++i) {
-            if (! spoken.empty()) spoken += " · ";
+            if (! spoken.empty()) spoken += aeq::ui::u8 (" · ").toStdString();
             spoken += aeq::a11y::band (int (i), bands[i].f0, bands[i].gainDb,
                                        i < trims_.size() ? trims_[i] : 0.0).value;
         }

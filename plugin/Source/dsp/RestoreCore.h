@@ -1049,11 +1049,10 @@ public:
         return live_;
     }
 
-    // The same reading the panel prints while a pass is open: how much of the take has gone
-    // through the pass clock, and the second the automatic stop will fire *if it fires* -
-    // the auto-stop dial when one is set, the five-minute cap when it is OFF.  Exposed as
-    // one pair so the header cannot print a clock and a rule that disagree.
-    struct PassClock { double heardSeconds = 0.0; double stopAtSeconds = 0.0; bool dialled = false; };
+    // The same reading the panel prints while a pass is open: TAKE block-time and the second
+    // the automatic stop will fire *if it fires*. Exposed as one pair so the header cannot
+    // print a clock and a rule that disagree.
+    struct PassClock { double takeSeconds = 0.0; double stopAtSeconds = 0.0; bool dialled = false; };
     PassClock passClock() const {
         return { passSeconds(), stopAtSeconds(), autoStopDialled() };
     }
@@ -1108,15 +1107,12 @@ public:
         ++live_.version;
     }
 
-    // The pass clock: every second of *input* the pass has been handed, gaps between
-    // phrases included.  This is not the meter (that is sung audio, `analyzedSeconds`);
-    // it is the clock the automatic stop runs on, and it has to be the wall clock
-    // because that is the promise: "if nobody stops this, it stops itself in N seconds".
-    // Measuring the promise in sung seconds broke it silently - a take with breath and
-    // silence in it (which is every vocal) reached 248 s of "heard" after 300 s of
-    // input and the five-minute cap never fired at all, so the plugin listened forever
-    // and the panel said "listening" over a take it had already left behind.  The test
-    // that found it is test_when_it_stops.cpp, section 0.
+    // The TAKE clock advances by one full block when learning is enabled, not bypassed or
+    // frozen, and at least one sample in either channel is nonzero. Exact all-zero blocks are
+    // ignored (so an idle transport cannot age an empty pass); zeros inside a mixed block count
+    // as part of that block, and quiet nonzero noise counts too. Host time with no processBlock
+    // callback does not count. This is audio-block time, not transport wall time or VOICE:
+    // `analyzedSeconds` is separately accumulated from frames passing Analyzer's adaptive gate.
     double passSeconds() const {
         const auto n = passSamples_.load (std::memory_order_relaxed);
         return double (n) / (fs_ > 0.0 ? fs_ : 48000.0);
