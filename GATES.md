@@ -3181,3 +3181,27 @@ produce.
 **Not fixed here** - the freeze forbids changing what the panel draws, and the fix is a visible
 one (a Latin name for `reso`, or a bidi-aware caption). Recorded as open.
 
+
+### G149 - every graph marker is Latin, and `SeenNotCorrected` cannot bidi-flip
+
+The withdrawn 1.5.19 candidate showed `reso` as `not corrected)) ... Hz 1208`. The detector's
+`markerCaption()` starts with a number, then used an Arabic fallback label, then ended with a
+Latin action. `wantsRtlMark()` correctly gave that mixed Arabic paragraph an RTL base; the
+caption was the wrong kind of paragraph.
+
+`problemLabelLatin()` now names every id emitted by `ProblemDetector`: rumble, dc, boom/mud/box
+and their near variants, reso, dull, clip, noise, codec. `test_arabic` supplies Arabic source
+labels to every id with `SeenNotCorrected` and checks (1) each id has a Latin name, (2) the
+caption contains no Arabic, (3) it does not request the RTL mark, and (4) "not corrected"
+remains in the caption. A new producer id must be added to that exhaustive id list; an omitted
+mapping makes the gate red.
+
+  CHECK: `aeq_arabic` / `test_arabic.cpp`
+  EXPECT: all ids named; Arabic source label never enters the graph caption; caption stays LTR
+  EVIDENCE: 68 passed, 0 failed
+  FALSIFY by copy (not by editing the worktree): remove the `reso` Latin mapping -> 64 passed,
+      1 failed (missing-name gate); force `markerCaption` to use reso's Arabic label -> 66
+      passed, 2 failed (Arabic-in-caption and RTL-order gates).
+
+The fix changes only the graph-caption strings. `design/preview/reference/ui-product.png` was
+not changed or promoted; the other feature/visual freeze remains in force.

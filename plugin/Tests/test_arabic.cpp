@@ -15,6 +15,7 @@
 #include <string>
 
 #include "ui/BidiBase.h"
+#include "dsp/ProblemDetector.h"
 
 namespace {
 
@@ -26,6 +27,16 @@ void check (bool ok, const char* what) {
 }
 
 const char* const kArabic = "\xd8\xaa\xd8\xae\xd9\x86\xd8\xa9";   // تخنة
+
+// Complete set of ids emitted by ProblemDetector: fixed ids, the three rule
+// near-miss variants, and the other warning/resonance ids.  If a producer adds
+// an id, add it here; the test requires a Latin name and exercises its caption.
+struct IdCase { const char* id; };
+const IdCase kProblemIds[] = {
+    { "rumble" }, { "dc" }, { "boom" }, { "mud" }, { "box" },
+    { "boom_near" }, { "mud_near" }, { "box_near" }, { "reso" },
+    { "dull" }, { "clip" }, { "noise" }, { "codec" }
+};
 
 } // namespace
 
@@ -56,13 +67,30 @@ int main() {
     check (aeq::ui::givenRtlBase (cap.c_str()) && cap.find ("Hz") == 4,
            "and its number stays against its unit: 285 Hz, not Hz 285");
 
-    // ---- the fallback is still safe to draw -------------------------------------------
-    const std::string mixed = std::string ("285 Hz  ") + kArabic;
-    check (aeq::ui::hasArabic (mixed.c_str()),
-           "a caption that has to fall back to an Arabic name is flagged as Arabic");
-    check (aeq::ui::givenRtlBase (mixed.c_str()),
-           "...and still starts LTR, which is the combination that produced the reversal - "
-           "so the caption is only ever built with a Latin name");
+    // ---- every detector id has a Latin name, and Arabic never enters its caption -------
+    // A SeenNotCorrected suffix is the dangerous mixed-direction case.  Test every id
+    // emitted by ProblemDetector, with an Arabic label supplied, to prove markerCaption
+    // uses the Latin name and the whole rendered line remains LTR.
+    for (const auto& item : kProblemIds) {
+        const auto* latin = aeq::problemLabelLatin (item.id);
+        check (latin != nullptr,
+               "every emitted problem id has a Latin graph name");
+        if (latin == nullptr) continue;
+        const auto caption = aeq::markerCaption (1208.0, item.id, kArabic,
+                                                  aeq::Action::SeenNotCorrected);
+        check (! aeq::ui::hasArabic (caption.c_str()),
+               "a marker caption with Arabic source label contains Latin text only");
+        check (! aeq::ui::wantsRtlMark (caption.c_str()),
+               "a SeenNotCorrected marker stays in LTR order");
+        check (caption.find ("not corrected") != std::string::npos,
+               "the SeenNotCorrected state remains visible in the marker");
+    }
+
+    // Arabic paragraphs outside graph captions still use the Arabic shaping path.
+    const std::string mixed = std::string ("202 Hz ") + kArabic;
+    check (aeq::ui::hasArabic (mixed.c_str()), "mixed Arabic prose remains detectable");
+    check (aeq::ui::wantsRtlMark (mixed.c_str()),
+           "Arabic prose beginning with a number still receives its RTL base mark");
 
     // ---- the decision, which is the one that was wrong --------------------------------
     check (! aeq::ui::wantsRtlMark ("285 Hz  Boom"),

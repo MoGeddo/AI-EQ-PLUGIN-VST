@@ -47,9 +47,22 @@ struct Problem {
 // report.  Unknown ids fall back to the Arabic, which is still better than an empty line.
 inline const char* problemLabelLatin (const std::string& id)
 {
-    if (id == "boom") return "Boom";
-    if (id == "mud")  return "Mud";
-    if (id == "box")  return "Box";
+    // The graph caption is a Latin paragraph (frequency + unit + action), so every
+    // detector id needs a Latin name.  Falling back to labelAr puts mixed-direction
+    // text into one paragraph and can move "not corrected" to the other end.
+    if (id == "rumble")    return "Rumble";
+    if (id == "dc")        return "DC Offset";
+    if (id == "boom")      return "Boom";
+    if (id == "mud")       return "Mud";
+    if (id == "box")       return "Box";
+    if (id == "boom_near") return "Boom (near)";
+    if (id == "mud_near")  return "Mud (near)";
+    if (id == "box_near")  return "Box (near)";
+    if (id == "reso")      return "Resonance";
+    if (id == "dull")      return "Dull";
+    if (id == "clip")      return "Clipping";
+    if (id == "noise")     return "Noise";
+    if (id == "codec")     return "Codec limit";
     return nullptr;
 }
 
