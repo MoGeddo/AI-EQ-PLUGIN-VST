@@ -3208,3 +3208,14 @@ mapping makes the gate red.
 
 The fix changes only the graph-caption strings. `design/preview/reference/ui-product.png` was
 not changed or promoted; the other feature/visual freeze remains in force.
+
+### G150 - synthetic-take numbers are provisional until compared with a real take
+
+A synthetic take can falsify arithmetic, filter stability, bounds, and deterministic behavior.
+It cannot by itself establish a product tuning number, real-vocal ceiling, or user-facing
+threshold. **Do not lock a number measured on a synthetic take** into the product or present it
+as a real-world result until the same quantity has been measured on a real vocal recording and
+the comparison is recorded beside the synthetic result. If the real take is unavailable, label
+the number provisional and leave the product value unchanged. For the cut/ceiling figures,
+`ceiling.json` from the user's real takes is still required; no ceiling number is being changed
+by this work.
