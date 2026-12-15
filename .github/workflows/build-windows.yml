@@ -39,6 +39,14 @@ jobs:
       - name: Check the version is consistent
         run: python installer/bump_version.py --check
 
+      # Log the evaluated opt-in on every run, independently of whether the build
+      # later succeeds. This makes the no-release decision auditable in Actions logs.
+      - name: Report release intent
+        if: always()
+        env:
+          RELEASE_INTENT: ${{ (github.event_name == 'push' && contains(github.event.head_commit.message, '[release]')) || (github.event_name == 'workflow_dispatch' && inputs.release == true) }}
+        run: 'Write-Host "release intent: $env:RELEASE_INTENT"'
+
       # JUCE 8.0.4 is ~250 MB to fetch; caching makes a re-run start at the
       # compile step instead of the download.
       - name: Cache JUCE
