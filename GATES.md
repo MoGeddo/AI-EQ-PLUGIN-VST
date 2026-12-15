@@ -231,15 +231,18 @@ at any vocal stem first; the other gates need nothing but the source tree.
   EXPECT: the spectrum moves every tick, everything else only when it changed
 
 - [x] G29: it does the job on its own - the product is an automatic vocal EQ, so the
-  EVIDENCE: VERIFIED - ===== 15 passed, 0 failed =====
+  EVIDENCE: VERIFIED - ===== 16 passed, 0 failed ===== (re-run on corrected TestBell)
       test that matters is not "a button works" but "nobody touched it and the take is
       fixed".  With no editor open and no clicks, the core is driven the way the
-      processor's 4 Hz timer drives it: it settles by itself (8 s of sung audio), puts
-      bands in the signal path, chooses a low cut, and keeps adapting after it has
-      decided instead of freezing on its first guess.  Two voices an octave apart get
-      two different low cuts, so it is not a preset in disguise
+      processor's 4 Hz timer drives it: it settles by itself after 10.8 s wall time
+      (8 s of sung audio), puts bands in the signal path, chooses a low cut, and keeps
+      adapting after it has decided instead of freezing on its first guess.  Two voices
+      get different low cuts, so it is not a preset in disguise.  The old 15/0 and 10.8 s
+      were measured on the faulty `dryVocal` (peak 96.5); re-run with `TestBell.h`: peak
+      1.413, same settling result 10.8 s / 8 s sung, 16/0.  The settling conclusion
+      survives; the old input was not valid evidence for it.
   CHECK: ./build/aeq_auto
-  EXPECT: ===== 15 passed, 0 failed =====
+  EXPECT: ===== 16 passed, 0 failed =====
 
 - [x] G30: the automatic behaviour cannot be quietly turned back into a manual one -
   EVIDENCE: UNAVAILABLE - python environment not built here: python3 -m venv .venv && .venv/bin/pip install -r analysis/requirements.txt
@@ -252,8 +255,12 @@ at any vocal stem first; the other gates need nothing but the source tree.
   EXPECT: automatic: learning on load, stop when the user says, hard cap 300 s
 
 - [x] G31: the plugin may not damage the voice - "بوّظ الصوت وأكل حاجات كتير".  A
-  EVIDENCE: VERIFIED - 7 passed, 0 failed
-  restore EQ that fixes the graph and thins the take has failed even when every
+  EVIDENCE: VERIFIED - re-run 7/0.  `test_damage` has its own RBJ bell with the full
+  numerator; it is not the faulty `test_auto::dryVocal`.  Current run on its synthetic
+  196 Hz take: body +0.01 dB, level +0.11 dB, air +0.75 dB, HPF 95 Hz below the 196 Hz
+  fundamental, rumble -9.82 dB under 100 Hz.  The conclusion survives; these numbers were
+  not measured through the dropped-b1 fixture.
+  A restore EQ that fixes the graph and thins the take has failed even when every
   individual band was inside its own limit.  On a synthetic 196 Hz vocal take with a
   known +6 dB sub rumble and a 240 Hz room bell, measured on the last four seconds
   (the correction in the signal path, settled):
@@ -904,9 +911,10 @@ at any vocal stem first; the other gates need nothing but the source tree.
   the same audio, as the mean of the same smoothed level, carried through the low cut and
   the frozen curve - and the two readouts agree to 0.1 dB (Tests/test_stabilizer.cpp).
   A uniformly louder phrase is *not* levelled: the target follows loudness by the corpus
-  slope, so what is left to cut is what is above the take at that frequency.  Measured on
-  an 8 dB-louder phrase: -0.23 dB (inaudible), and on a 12 dB ring at 1.2 kHz: -4.77 dB at
-  the ring with -0.05 dB on the note (Tests/test_integration_stabilizer.cpp).
+  slope, so what is left to cut is what is above the take at that frequency.  Current
+  re-run (`test_integration_stabilizer.cpp`): an 8 dB-louder phrase leaves -0.04 dB total
+  and -0.04 dB on the phrase; the 12 dB ring at 1.2 kHz is cut -3.54 dB, with -0.01 dB
+  on the note.  These are the current test measurements, not dryVocal results.
 
   Two more defects were found by measuring the whole take rather than one band, and both
   were errors of the same kind - a number that was published rather than enforced:
@@ -926,9 +934,11 @@ at any vocal stem first; the other gates need nothing but the source tree.
     because the release lets a band let go slowly.  Measured peak after the fix: 6.000 dB.
   CHECK: build/aeq_stabilizer && build/aeq_stabilizer_chain
   EXPECT: ===== 22 passed, 0 failed =====
-  EVIDENCE: VERIFIED - ===== 22 passed, 0 failed =====; 6 dB ceiling held at 6.000 dB
-  with all ten bands driven 40 dB over target, and the learned target identical at 5 s
-  and 90 s (-31.70 dB both) while +14 dBFS reads +11.16 rather than the bin's +9.90.
+  EVIDENCE: VERIFIED - re-run: ===== 22 passed, 0 failed =====; 6 dB ceiling held at
+  6.000 dB with all ten bands driven 40 dB over target. Current 5 s / 90 s sweeping take
+  targets are -36.10 / -35.90 dB (0.20 dB apart); +14 dBFS reads +11.16 rather than the
+  bin's +9.90. The old -31.70 dB pair was stale; this stabilizer fixture is a sweep, not
+  the faulty `dryVocal` bell.
   FALSIFY: two independent breaks, both run.  (a) `ratio` 0.6 -> 0.2: "the loud part is
   pulled back (-0.56 dB)" FAILS, the rest still pass, restoring turns it green.  (b) remove
   the budget (`scale = 1.0`, no applied-sum clamp): "the whole bank stays inside the
