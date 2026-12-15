@@ -45,3 +45,6 @@ was caught by a person reading a render, not by the gate.
   comparison. Diagnostic only; see `1.5.19-notes.md`.
 - `ui-1.5.19.png` - corrected take plus bidi caption fix, CI run 49435113296. **Awaiting explicit
   approval; not promoted.** The pairwise diff isolates the caption change; see the notes.
+- `ui-1.5.19-take-voice-lane.png` - Windows CI run 49461906632 from `188edfe`; refreshed strip labels and
+  summary lane. **Candidate only; not promoted.** Its UI register and controls stages passed; the full render diff
+  remains outside reference tolerance. See `ui-1.5.19-take-voice-lane-notes.md`.
