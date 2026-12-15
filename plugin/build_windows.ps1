@@ -103,6 +103,17 @@ if ($code -ne 0) {
     Fail "the DSP gates did not pass (exit $code) - do not load this build in a DAW.`nLast lines:`n$last"
 }
 
+# G149: every problem marker has a Latin name and a SeenNotCorrected caption stays LTR.
+# This is a separate JUCE-free test binary; building it is not enough - run it here.
+Write-Host "== Arabic marker direction ==" -ForegroundColor Cyan
+$arabic = Get-ChildItem -Path $buildDir -Recurse -Filter "aeq_arabic.exe" | Select-Object -First 1
+if (-not $arabic) { Fail "aeq_arabic.exe was not built - the marker-direction gate did not run" }
+& $arabic.FullName 2>&1 | Tee-Object -Variable arabicOut | Write-Host
+if ($LASTEXITCODE -ne 0) {
+    $last = ($arabicOut | Select-Object -Last 12) -join "`n"
+    Fail "the Arabic marker-direction gate failed.`nLast lines:`n$last"
+}
+
 # --------------------------------------------------------------- UI screenshot
 # The claim "the interface renders" has to come from the interface, not from a
 # drawing of it.  aeq_shot builds the real editor, feeds it a synthetic take and

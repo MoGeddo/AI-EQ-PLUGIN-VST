@@ -3093,13 +3093,16 @@ frequency.  Everything downstream of it in those takes was measured through a 2,
 `test_listen.cpp` (which had already noticed and used a sinusoid instead - see its comment).
 Two were fixed: `test_core` and `test_auto`.
 
-**`ui_shot.cpp` is NOT fixed, and that is deliberate.**  It carries the same resonator, and
-loading `TestBell.h` into it is one line - but `ui_shot` renders the screenshot the reference
-image is compared against, so fixing its bell changes the picture (measured: 17.333% of pixels).
-The feature freeze in force says no visual change, so `ui_shot.cpp` was restored to its
-1.5.18 state and the corrected render is parked as a withdrawn candidate in
-`design/preview/candidates/ui-1.5.19.png`.  Its take still peaks at 100.35, and the screenshot
-still shows what it showed.  This is recorded so the next person sees it is known, not missed.
+**`ui_shot.cpp` was intentionally held, then fixed under the user's explicit exception.**
+The corrected `TestBell.h` changes the take that `ui_shot` renders, so it changes the screenshot.
+The user authorized fixing this fixture after the bidi-only product fix, but did not approve the
+render for promotion. CI run 49427994566 therefore parks the corrected render at
+`design/preview/candidates/ui-1.5.19.png`; the reference remains unchanged.
+
+The comparison reports 171716/992000 pixels (17.310%), mean 42.7/255 over differing pixels.
+That difference is expected and requires the user's side-by-side review; the gate detects change,
+not correctness. The candidate also shows the bidi-corrected caption `1208 Hz Resonance (not
+corrected)`. Do not promote it until the user explicitly approves it.
 
 **The fix.**  `plugin/Tests/TestBell.h`: an RBJ peaking biquad in direct form I
 (`y = b0*x + b1*x1 + b2*x2 - a1*y1 - a2*y2`), where the difference equation is written out in
@@ -3196,7 +3199,7 @@ caption contains no Arabic, (3) it does not request the RTL mark, and (4) "not c
 remains in the caption. A new producer id must be added to that exhaustive id list; an omitted
 mapping makes the gate red.
 
-  CHECK: `aeq_arabic` / `test_arabic.cpp`
+  CHECK: `aeq_arabic` / `test_arabic.cpp` (explicitly executed by `plugin/build_windows.ps1`)
   EXPECT: all ids named; Arabic source label never enters the graph caption; caption stays LTR
   EVIDENCE: 68 passed, 0 failed
   FALSIFY by copy (not by editing the worktree): remove the `reso` Latin mapping -> 64 passed,
