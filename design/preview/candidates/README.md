@@ -41,5 +41,7 @@ was caught by a person reading a render, not by the gate.
 
 ## Files here
 
-- `ui-1.5.19.png` - CI run 49435113296, with corrected `ui_shot` bell and the bidi fix.
-  **Awaiting the user's side-by-side review; not promoted.** See `1.5.19-notes.md`.
+- `ui-1.5.19-fixture-only.png` - corrected take, old (garbled) caption logic, for the take-only
+  comparison. Diagnostic only; see `1.5.19-notes.md`.
+- `ui-1.5.19.png` - corrected take plus bidi caption fix, CI run 49435113296. **Awaiting explicit
+  approval; not promoted.** The pairwise diff isolates the caption change; see the notes.
