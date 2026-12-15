@@ -41,5 +41,5 @@ was caught by a person reading a render, not by the gate.
 
 ## Files here
 
-- `ui-1.5.19.png` - CI run 49430996184, with corrected `ui_shot` bell and the bidi fix.
+- `ui-1.5.19.png` - CI run 49435113296, with corrected `ui_shot` bell and the bidi fix.
   **Awaiting the user's side-by-side review; not promoted.** See `1.5.19-notes.md`.

@@ -3096,7 +3096,7 @@ Two were fixed: `test_core` and `test_auto`.
 **`ui_shot.cpp` was intentionally held, then fixed under the user's explicit exception.**
 The corrected `TestBell.h` changes the take that `ui_shot` renders, so it changes the screenshot.
 The user authorized fixing this fixture after the bidi-only product fix, but did not approve the
-render for promotion. CI run 49430996184 therefore parks the corrected render at
+render for promotion. CI run 49435113296 therefore parks the corrected render at
 `design/preview/candidates/ui-1.5.19.png`; the reference remains unchanged.
 
 The comparison reports 171716/992000 pixels (17.310%), mean 42.7/255 over differing pixels.
@@ -3201,7 +3201,7 @@ mapping makes the gate red.
 
   CHECK: `aeq_arabic` / `test_arabic.cpp` (explicitly executed by `plugin/build_windows.ps1`)
   EXPECT: all ids named; Arabic source label never enters the graph caption; caption stays LTR
-  EVIDENCE: local and CI run 49430996184: 68 passed, 0 failed
+  EVIDENCE: local and CI run 49435113296: 68 passed, 0 failed
   FALSIFY by copy (not by editing the worktree): remove the `reso` Latin mapping -> 64 passed,
       1 failed (missing-name gate); force `markerCaption` to use reso's Arabic label -> 66
       passed, 2 failed (Arabic-in-caption and RTL-order gates).
