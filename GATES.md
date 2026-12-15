@@ -1862,9 +1862,8 @@ at any vocal stem first; the other gates need nothing but the source tree.
   clock past 395 s; the transport stopping is what settles it, and it does
   not call that "stopped by itself"; a settled pass still counts input and still has not
   decided; a hand-sealed pass stops counting; a hand-set 120 s cap still fires at its own
-  second and still says so; no play head means no decision, 120 s fed). `aeq_commit` is now
-  49/0 and `aeq_layout` 46/0; the broader ledger run is 89/10/16, with the outstanding
-  failures and unavailable inputs listed in this turn's report.
+  second and still says so; no play head means no decision, 120 s fed). Related copy/layout
+  gates pass as `aeq_commit` 49/0 and `aeq_layout` 46/0.
   The gate was shown to fail: restoring the old `analyzedSeconds >= 45.0` rule fails 6a and
   6f, and putting the 5-minute ceiling back fails section 0.
 
@@ -1917,8 +1916,10 @@ at any vocal stem first; the other gates need nothing but the source tree.
   CHECK: ./build/aeq_layout
   EXPECT: layout: 46 passed, 0 failed
   EVIDENCE: source arithmetic and fit tests pass (46/0); editor, processor, and screenshot
-  harness syntax-check against JUCE 8.0.4. The updated Windows register/render stage has not
-  run yet, so pixel clearance in the regenerated image remains unverified.
+  harness syntax-check against JUCE 8.0.4. Windows CI run 49461906632: `ui_shot register` 37/0
+  across 3 sizes x 2 states (including measured summary fit, registration, OFF clearance, and
+  all-pairs collision checks); `controls` 94/0. The rendered candidate is staged but not
+  approved; the whole-image comparison remains over tolerance, so G112 stays partial.
   FALSIFY (run): copied `Layout.h` to `/tmp/aeq-layout-regression/ui/Layout.h`, restored
   `r.textRight = r.legendLeft - 12 * scale`, compiled with the copied header first on the
   include path, and ran the same test: **45 passed, 1 failed** (the summary/listen-key
