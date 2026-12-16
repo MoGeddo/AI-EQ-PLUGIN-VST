@@ -538,7 +538,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
   dedicated test; it does not pretend unshipped motions exist.
   CHECK: .venv/bin/python design/preview/check_motion.py
   EXPECT: motion ok: shipped editor is static; no MotionSpec dependency
-  EVIDENCE: VERIFIED - motion ok: shipped editor is static; no MotionSpec dependency (the source scan ignores comments and string literals).
+  EVIDENCE: VERIFIED - motion ok: shipped editor is static; no MotionSpec dependency (the source scan ignores comments and string literals). At clean tag `v1.5.19` the header was already absent while the old checker still required it; that is a baseline stale-check failure, not a regression introduced between the tag and this branch. `00bfbe5` removes that false dependency.
 
 - [x] G53: the dependency arrows only point down.  Graphify's premise - see the graph
   EVIDENCE: VERIFIED - no cycle, no layer reaching up
