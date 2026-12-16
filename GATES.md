@@ -514,8 +514,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
   EXPECT: panel strings covered
 
 - [x] G51: the craft floor is measured, not admired.  Two skill sets were read for the UI
-  EVIDENCE: UNAVAILABLE - python environment not built here: python3 -m venv .venv && .venv/bin/pip install -r analysis/requirements.txt
-  and both are checklists, so neither is worth anything unless something runs it.  The
+  EVIDENCE: VERIFIED - `.venv/bin/python design/preview/check_craft.py` passes: 8 targets >= 40 px, no overlaps; 8 targets, smallest 46 px; 7 tracked readouts; 8 parts x 4 states. The full gate run at HEAD `00bfbe5` passes G51.  The
   gate reads the real panel and fails on: a target under 40x40 logical px (or a row under
   30 px tall), two targets overlapping, a corner radius outside the declared set (18 for
   the frame, 12 for the well recessed into it), a knob seat that is not concentric
@@ -1914,11 +1913,18 @@ at any vocal stem first; the other gates need nothing but the source tree.
       count. ACTIVE is an activity proxy, not source-classified singing.
   CHECK: ./build/aeq_layout
   EXPECT: layout: 46 passed, 0 failed
-  EVIDENCE: source arithmetic and fit tests pass (46/0); editor, processor, and screenshot
-  harness syntax-check against JUCE 8.0.4. Windows CI run 49461906632: `ui_shot register` 37/0
-  across 3 sizes x 2 states (including measured summary fit, registration, OFF clearance, and
-  all-pairs collision checks); `controls` 94/0. The rendered candidate is staged but not
-  approved; the whole-image comparison remains over tolerance, so G112 stays partial.
+  EVIDENCE: source arithmetic and fit tests pass (46/0); Windows CI run 49699004972 rendered
+  `ui-product.png` from HEAD `00bfbe5`, with `controls` 94/0. Re-running the exact current
+  comparator against that CI render yields 0/970,520 differing compared pixels (0.000%),
+  mean delta 0.0/255, after excluding only the two approved fixed counter-copy lanes (21,480
+  pixels). This is not a whole-image comparison and does not approve or promote the render;
+  the reference remains unchanged. G112 remains partial pending visual review of the copy.
+  The test-only draw-rectangle registry's estimate is updated: a single macro in `ui::draw`
+  alone would be incomplete. There are 7 direct `Graphics::drawText` calls in `PluginEditor.cpp`
+  plus `TextLayout::draw` call paths in `Theme.h`/`ArabicText.cpp`. Before instrumentation, the
+  implementation must funnel or instrument these paths too, then add one test-only registry
+  macro and assert recorded boxes; product builds see no macro or behavior change. No production
+  implementation or product/version edit is authorized yet.
   FALSIFY (run): copied `Layout.h` to `/tmp/aeq-layout-regression/ui/Layout.h`, restored
   `r.textRight = r.legendLeft - 12 * scale`, compiled with the copied header first on the
   include path, and ran the same test: **45 passed, 1 failed** (the summary/listen-key

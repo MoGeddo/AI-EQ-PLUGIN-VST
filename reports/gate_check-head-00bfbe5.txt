@@ -1,0 +1,138 @@
+115 gates in GATES.md
+  ok   G1    the envelope estimator sees a formant shape, not a comb
+  ok   G2    the same signal at two pitches gives the same envelope within 1.
+  ok   G3    nothing else regressed - the original gates still pass, and G8/G
+  ok   G4    determinism survives the new accumulator
+  --   G5    the shipped CLI exposes the envelope for every analysis, so any 
+          input file missing
+  --   G6    on the 15 reference mixes the envelope's spread in 110-260 Hz is
+          his audio not on this machine: .venv/bin/python analysis/scripts/fetch_amir_audio.py
+  --   G9    the envelope is used for the decision, and the bars derived from
+          his audio not on this machine: .venv/bin/python analysis/scripts/fetch_amir_audio.py
+  --   G10   where the envelope scores the decision it is at least 1.5x close
+          his audio not on this machine: .venv/bin/python analysis/scripts/fetch_amir_audio.py
+  ok   G11   the threshold constants come from the shipped binary, not from t
+  --   G12   the bottom weight of the voice is measurable on every reference 
+          his audio not on this machine: .venv/bin/python analysis/scripts/fetch_amir_audio.py
+  --   G13   the sigma readout against the 15 reference mixes never reaches a
+          his audio not on this machine: .venv/bin/python analysis/scripts/fetch_amir_audio.py
+  --   G14   the target and the measurement are the same statistic - no membe
+          his audio not on this machine: .venv/bin/python analysis/scripts/fetch_amir_audio.py
+  --   G15   a known broad fault is actually caught: +4 dB Q1.5 at 665 Hz on 
+          his audio not on this machine: .venv/bin/python analysis/scripts/fetch_amir_audio.py
+  ok   G16   every report line is fully formatted - no leftover '%' from a fo
+  ok   G17   the gate binary runs inside 512 KB of stack, because Windows giv
+  --   G19   the editor compiles against a pristine JUCE 8 tree before CI spe
+          JUCE checkout not present here
+  ok   G20   the design preview is generated from the table the plugin actual
+  ok   G21   the report prints its numbers, not its format string - a tilt ca
+  ok   G22   the audio thread and the editor never touch the same object unpr
+  ok   G23   the Arabic reaches the binary as Arabic - juce::String(const cha
+  ok   G24   the window lays out its controls at the size it opens at - resiz
+  ok   G25   a host may use a block size it never announced - `scratch_` was 
+  ok   G26   an Arabic paragraph is laid out right-to-left even when it start
+  ok   G27   the audio callback is smooth - "مش سلس بيقطع" turned out to be t
+  ok   G28   the window does no work when nothing changed - the editor polled
+  ok   G29   it does the job on its own - the product is an automatic vocal E
+  ok   G30   the automatic behaviour cannot be quietly turned back into a man
+  ok   G31   the plugin may not damage the voice - "بوّظ الصوت وأكل حاجات كتي
+  ok   G32   the analyser moves with the music - "كمية بطء في الأنالايزر رهيب
+  ok   G116  the picture the person watches contains the layers that move - a
+  ok   G118  the plug-in LOADS - on a host that probes the way FL Studio does
+  ok   G117  the plug-in is light enough to sit in a project - measured, not 
+  ok   G43   the panel is readable, not just dark - every text/background pai
+  ok   G44   learn the whole take, the user stops it, and it is frozen - "الأ
+  ok   G45   the band that locks onto the note and follows it - "باند يمشي مع
+  ok   G46   the core's dynamic layers, end to end.  After the user stops the
+  --   G47   the corpus is in the DSP, and the DSP did not type it.  The 15 d
+          the corpus output is not in this checkout: analysis/out/structure/ (gitignored)
+  ok   G48   the panel is In The Mix's grammar, and it holds together.  The v
+  ok   G49   the panel is made of real parts, and the pointer answers the val
+  ok   G50   the panel is *this* product's, not the reference store's.  v5 an
+  ok   G51   the craft floor is measured, not admired.  Two skill sets were r
+  ok   G52   the shipped editor is static; a deleted motion token header is n
+  ok   G53   the dependency arrows only point down.  Graphify's premise - see
+  ok   G54   the two attack surfaces are attacked.  Strix's method is the fir
+  --   G55   the UI compiles against the JUCE we pin, not the JUCE in my memo
+          JUCE checkout not present here
+  ok   G56   the panel is contemporary, and "modern" is four measurements ins
+  ok   G57   the field was lifted, and the two accent tests moved with it ins
+  ok   G58   the picture that was approved is the picture that runs.  The pan
+  ok   G59   all English, and a type scale that is actually readable.  Two as
+  --   G60   the controls are a state machine, not a row of buttons.  Seven t
+          JUCE checkout not present here
+  ok   G61   the ring was drawn backwards, and the second dial was driving th
+  ok   G62   the panel may tell one story at a time.
+  ok   G63   the editor may not write to a filter, and ThreadSanitizer is wha
+  ok   G64   a control that answers without saying so is a control that does 
+  --   G65   the smallest type on the panel is a number, and it is 14 px.
+          JUCE checkout not present here
+  ok   G66   the line that says the verdict has to fit the row that says it.
+  --   G67   the panel draws type at the size its own design says.
+          JUCE checkout not present here
+  ok   G68   a block edge is a line across the block, not a row that happens 
+  ok   G69   the version is written in one place, and CI does not edit itself
+  --   G70   the grid is a hairline, and every label is on the panel's type s
+          JUCE checkout not present here
+  ok   G71   the moving layer exists, and it is measured.
+  ok   G72   a reference is measured by the same instrument as the take.
+  ok   G73   the feel rules are numbers in the code, and a gate reads them.
+  --   G74   the target curve in the plugin is the one the analysis measured.
+          the measured table is not in this checkout: analysis/out/amir15/ (gitignored - derived from copyrighted stems)
+  ok   G75   a folder of stems becomes one reference, and the reference is th
+  ok   G76   the rendered file is closer to Amir's curve, measured by somethi
+  ok   G77   the plugin's analyser and an independent meter read the same fil
+  ok   G78   a saved reference is the same curve, and the same render, after 
+  ok   G79   the command that measures his stems runs end to end, and refuses
+  --   G80   the editor, the processor and the harness compile against real J
+          JUCE checkout not present here
+  ok   G81   the numbers under Amir's target are recomputed, not asserted.
+  ok   G82   the leave-one-out tabulation reads what the CLI actually prints.
+  ok   G83   the ledger runner finds the executables its own lines name.
+  --   G84   the warning bars are the measurement, and they still speak.
+          the corpus output is not in this checkout: analysis/out/amir15/warn_stats.json (gitignored)
+  ok   G85   the Windows compiler is checked from Linux, because it was not c
+  --   G86   the sound that comes back is his, not the drawing - rendered, he
+          the measured stems are not in this checkout: analysis/out/amir15/stems (gitignored)
+  ok   G87   the stereo path is the mono path, twice - and the corner lands w
+  --   G88   the measurement gates say what they are missing, and one command
+          his audio's manifest is not in this checkout: analysis/out/amir15/ (gitignored)
+  ok   G89   the product has one name, and every file that spells it agrees.
+  ok   G90   the product name in the header is two words, not one.
+  ok   G91   the two words in the header have a space between them, in the wi
+  ok   G92   a release points at the commit it was built from.
+  ok   G93   the logo in the plugin is his logo, byte for byte from his own s
+  ok   G94   his logo is on the window, and it is drawn bright.
+  ok   G95   the scan is visible - and the panel says, in words, whether it i
+  ok   G96   the readouts are drawn in the order their words are in, not the 
+  ok   G97   the decision line on the graph is the chain that is in the audio
+  ok   G98   the panel's colour is spent on meaning, and its switches sit in 
+  ok   G99   a key's word stays inside the key, measured, at every window siz
+  ok   G100  every part of the dial is inside the dial, and the scale is off 
+  ok   G101  a right-aligned row stops inside its plate, on one vertical line
+  ok   G102  the dial is the reference's part - cap, knurled skirt, thick rin
+  ok   G103  a dial clears the plate's corner, not just its edge.
+  ok   G104  what the panel's dial size can actually carry - and a preview th
+  ok   G105  the dial row fits the window it is in, at the window's own size.
+  ok   G106  the switches are switches - a rocker, a round button, a chosen-s
+  ok   G107  the rocker reads as a rocker - from its edges, not its shading.
+  ok   G108  every part of the switch is its own number, and the preview is t
+  ok   G109  no layout in a variable row may be placed from a constant.
+  ok   G110  the panel says **who** ends the scan, and says it **before** it 
+  ok   G111  the panel's sentence is measured with the font it is drawn in.
+  ok   G112  the caption sentence is measured against every control in its ro
+  ok   G113  a pill holds its word with the tracking it is drawn with, and wi
+  ok   G114  the measurement walks UTF-8 code points, so a separator is one g
+  ok   G115  the interface is measured against published standards, in its ow
+  ok   G119  the decision survives reopening the project - and so does the ta
+  ok   G120  the project file is versioned, and the version is read.
+  ok   G122  Amir's curve is checkable on a machine that does not have his au
+  ok   G123  a file includes the header it uses - the class of defect that ne
+  ok   G125  the curve meets itself where it leaves the window.
+  ok   G127  a Latin caption is never laid out right-to-left.
+  ok   G128  the four notes inside the plot never share a band of pixels.
+  ok   G131  one non-finite sample does not take the channel with it.
+  ok   G133  no real person's name ships inside the plugin.
+  ok   G134  a seal on a take the analyser did not hear is refused, not warne
+
+PASS 95   FAIL 0   UNAVAILABLE 20   of 115
