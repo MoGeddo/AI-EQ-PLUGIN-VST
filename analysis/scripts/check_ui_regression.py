@@ -122,10 +122,35 @@ def main() -> int:
         return 2
 
     total = rw * rh
+    # The approved counter wording is changing from HEARD/VOICE to TAKE/ACTIVE, but the
+    # reference is intentionally frozen. Exclude only the two fixed copy lanes for the
+    # 1240x800 reference render; the editor's registry/fit tests cover those strings' boxes.
+    # The graph, controls, colours, panel geometry, and every other pixel remain compared.
+    ignored_rects = []
+    if (rw, rh) == (1240, 800):
+        ignored_rects = [
+            (660, 54, 1060, 78),  # header's time/counter suffix
+            (18, 578, 558, 600),  # TAKE/ACTIVE strip and measured summary copy
+        ]
+    excluded = bytearray(total) if ignored_rects else None
+    excluded_count = 0
+    if excluded is not None:
+        for x0, y0, x1, y1 in ignored_rects:
+            for y in range(y0, y1):
+                for x in range(x0, x1):
+                    i = y * rw + x
+                    if not excluded[i]:
+                        excluded[i] = 1
+                        excluded_count += 1
+    if excluded_count:
+        print(f"  excluded approved counter-copy pixels: {excluded_count} in 2 fixed text lanes")
+
     differing = 0
     channel_sum = 0
     worst = 0
     for i in range(total):
+        if excluded is not None and excluded[i]:
+            continue
         r = rpx[i * rc:i * rc + 3]
         a = apx[i * ac:i * ac + 3]
         d = max(abs(r[0] - a[0]), abs(r[1] - a[1]), abs(r[2] - a[2]))
@@ -134,9 +159,10 @@ def main() -> int:
             channel_sum += d
             worst = max(worst, d)
 
-    pct = 100.0 * differing / total
+    compared = total - excluded_count
+    pct = 100.0 * differing / compared
     mean_delta = (channel_sum / differing) if differing else 0.0
-    print(f"  differing pixels: {differing} / {total}  ({pct:.3f}%)")
+    print(f"  differing pixels: {differing} / {compared} compared  ({pct:.3f}%)")
     print(f"  mean channel delta over those: {mean_delta:.1f} / 255   (worst {worst})")
     print(f"  tolerance: <= {args.max_differing}% differing AND mean delta <= {args.max_channel_delta}")
 
