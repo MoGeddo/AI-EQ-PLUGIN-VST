@@ -1,0 +1,44 @@
+Render provenance and verification
+==================================
+
+Historical candidate metrics (do not attribute these to a later run)
+--------------------------------------------------------------------
+Candidate: design/preview/candidates/ui-1.5.19-take-voice-lane.png
+Source commit: 188edfe24d50901099708f768146d1ff5786fb4d
+Windows workflow run: 49461906632
+Parked screenshot commit: 7222ecb1a2b65c738befbfbe12573b98abc40055
+Producing step: `render vs reference` in `plugin/build_windows.ps1`; it invokes
+`analysis/scripts/check_ui_regression.py` against `design/preview/reference/ui-product.png`.
+Recorded result in `design/preview/candidates/ui-1.5.19-take-voice-lane-notes.md`:
+177,083 / 992,000 pixels differed (17.851%); mean channel delta 44.9/255; worst 234.
+This is the old TAKE/VOICE candidate's result, not a current render and not a reference
+promotion. The reference was left untouched.
+
+Current rendered screenshot
+---------------------------
+Source commit: 4702a7c3ffbbc0b25f25441c532fb8ef8bfc59d4
+Windows workflow run: 49706490283 (completed successfully; screenshot parked on `ci/ui`)
+Screenshot fetched by `scripts/fetch_ci_ui.py --print`: 19 artefacts from
+`screenshot for run 49706490283`; controls stage 94 passed, 0 failed.
+The current `analysis/scripts/check_ui_regression.py` was run locally on the exact fetched
+`dist/ui/ui-product.png` and the tracked reference. Result:
+
+  reference: design/preview/reference/ui-product.png  1240x800  (4 channels)
+  actual   : dist/ui/ui-product.png  1240x800  (4 channels)
+  excluded approved counter-copy pixels: 21480 in 2 fixed text lanes
+  differing pixels: 0 / 970520 compared  (0.000%)
+  mean channel delta over those: 0.0 / 255   (worst 0)
+  tolerance: <= 0.35% differing AND mean delta <= 48
+
+  OK: the panel matches its reference within tolerance
+
+This check compares all pixels except the two explicitly approved fixed counter-copy lanes;
+it does not claim a whole-image match. It does not modify or promote the reference. The
+Windows run itself completed successfully. Its `render vs reference` workflow step is the
+same comparator called above; the fetched screenshot is the exact image used for this
+reproduction.
+
+Related Windows run: 49692073554, source commit ba80e5a6c408a296773b1f061b0c99a147a9c52a,
+completed successfully after the counter-copy exclusions were added. The later 49706490283
+render is the current visual evidence and is the one whose comparison metrics are reproduced
+above.
