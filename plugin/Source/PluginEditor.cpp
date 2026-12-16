@@ -2400,7 +2400,7 @@ aeq::copy::Facts AeqAudioProcessorEditor::panelFacts() const {
     f.committed  = proc_.isCommitted();
     f.settled    = state_.settled;
     f.bands      = int (bands_.size());
-    f.heardSeconds = st.heardSeconds;
+    f.activeSeconds = st.activeSeconds;
     f.trustSeconds = st.needSeconds;
     // the moving layer, from the core: the stabilizer's own ten bands, the de-esser's
     // gain reduction and the pitch-tracked layers, counted as "doing something" at
@@ -2935,7 +2935,7 @@ void AeqAudioProcessorEditor::timerCallback() {
     }
 
     const auto st = proc_.autoState();
-    const int tick = int (st.heardSeconds);
+    const int tick = int (st.activeSeconds);
     const bool frozen = proc_.isFrozen() || proc_.isCommitted();
     if (proc_.core().version() == lastVersion_ && tick == lastTick_ && frozen == committedSeen_)
         return;
@@ -2998,9 +2998,9 @@ void AeqAudioProcessorEditor::timerCallback() {
         return jlimit (0.02, 0.94, heard / (heard + 45.0));   // half-fill at 45 s, never full
     };
     if (frozen && sealedAt_ <= 0.001)
-        sealedAt_ = jlimit (0.06, 0.94, placeByTime (st.heardSeconds));
+        sealedAt_ = jlimit (0.06, 0.94, placeByTime (st.activeSeconds));
     else if (! frozen)
-        sealedAt_ = placeByTime (st.heardSeconds);
+        sealedAt_ = placeByTime (st.activeSeconds);
 
     aeq::ui::CurveView::Data d;
     d.meas = meas_;

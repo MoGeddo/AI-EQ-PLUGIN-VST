@@ -81,7 +81,7 @@ static void feed (aeq::RestoreCore& core, const std::vector<float>& x, double fr
 int main() {
     // TAKE is block-time, not exact transport time: an all-zero block is ignored, but one
     // nonzero sample makes the whole block count, including its zero samples. The editor
-    // labels this TAKE; VOICE is the separate analyzer activity-gated frame count.
+    // labels this TAKE; ACTIVE is the separate analyzer activity-gated frame count.
     {
         aeq::RestoreCore core;
         aeq::RestoreSettings s;
@@ -217,7 +217,7 @@ int main() {
         f.haveData = true; f.frozen = true; f.committed = true; f.bands = 7;
         f.stoppedByUser = true;
         checkTrue (aeq::copy::stateWord (f) == "SEALED BY YOU", "the pill says who ended it (you)");
-        f.stoppedByUser = false; f.autoStopped = true; f.heardSeconds = 45.0;
+        f.stoppedByUser = false; f.autoStopped = true; f.activeSeconds = 45.0;
         checkTrue (aeq::copy::stateWord (f) == "SEALED (AUTO-STOP)",
                    "the pill says so when the auto-stop did it");
         f.autoStopped = false;

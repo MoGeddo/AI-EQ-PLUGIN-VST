@@ -12,8 +12,8 @@ quantitatively, so each one can be checked without a screen:
       * numbers are tabular: a readout that changes twice a second may not reflow
       * one authored motion moment, not an animation per control
   transitions.dev / gsap-skills
-      * every duration and curve is a token in MotionSpec.h, never a literal in a widget
-      * transform and opacity only
+      * if product motion is introduced, it needs an explicit spec and a transform/opacity-only implementation
+      * this shipped panel is static; the retired MotionSpec.h is not a dependency
 
 What this file cannot check is whether it looks good.  What it can check is that the
 rules which were *written down* are the rules in the code, and it fails when one is
@@ -28,12 +28,9 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 EDITOR = ROOT / "plugin" / "Source" / "PluginEditor.cpp"
 TEXT = ROOT / "plugin" / "Source" / "ui" / "ArabicText.h"
-MOTION = ROOT / "plugin" / "Source" / "ui" / "MotionSpec.h"
-
 problems = []
 editor = EDITOR.read_text(encoding="utf-8")
 text = TEXT.read_text(encoding="utf-8")
-motion = MOTION.read_text(encoding="utf-8")
 
 # ---- 1. the press is a scale, and it is 0.96 -----------------------------------
 if "const float scale = down ? 0.96f : 1.0f;" not in editor:
@@ -88,17 +85,14 @@ if unpadded:
     problems.append(f"{len(unpadded)} numeric readout(s) still formatted with String() "
                     "instead of ui::num()")
 
-# ---- 4. motion is a token -------------------------------------------------------
+# ---- 4. motion scope ------------------------------------------------------------
+# This editor has no shipped product animation. Keep accidental duration literals and
+# common animation APIs out until a deliberate spec and a dedicated test are added.
 literal_ms = re.findall(r"\b(\d{2,4})\s*ms\b", editor)
 if literal_ms:
-    problems.append(f"a duration literal is in the editor, not in MotionSpec.h: {literal_ms}")
-for token in ("micro", "quick", "fast"):
-    if token not in motion:
-        problems.append(f"MotionSpec lost its '{token}' token")
-
-# ---- 5. no bounce ---------------------------------------------------------------
-if re.search(r"\bbounce\b\s*=\s*(?!0)\d", motion):
-    problems.append("bounce is non-zero (make-interfaces-feel-better rule: bounce must be 0)")
+    problems.append(f"a duration literal appeared in the static editor: {literal_ms}")
+if re.search(r"\b(?:ComponentAnimator|AnimatedPosition|Tween)\b|\banimateComponent\s*\(", editor):
+    problems.append("an animation API appeared without a motion spec and a dedicated test")
 
 if problems:
     print("feel violations:")
@@ -106,5 +100,5 @@ if problems:
         print("  - " + p)
     sys.exit(1)
 
-print("feel OK: press is a 0.96 transform on a token, hit areas >= 40 px, "
-      "every live number is fixed width, and no duration literal lives in a widget")
+print("feel OK: press is a 0.96 transform, hit areas >= 40 px, every live number is fixed width, "
+      "and the static editor has no unreviewed motion")

@@ -138,8 +138,8 @@ public:
 
     // ---------------- results ----------------
     bool   ready() const { return nActive_ >= 40; }
-    // The display may start with the very first frame.  ready() means "enough to
-    // trust a decision", which is 1.7 s of activity-gated VOICE proxy - correct for the solver, far
+    // The display may start with the very first frame. ready() means "enough to
+    // trust a decision", which is 1.7 s of ACTIVE proxy frames - correct for the solver, far
     // too long to leave the analyser flat when someone presses play.
     long   framesSeen() const { return framesSeen_; }
     bool   hasSpectrum() const { return framesSeen_ > 0; }   // nFrames_ is reset-only
@@ -218,10 +218,11 @@ public:
     }
 
     double activeFraction() const { return framesSeen_ ? double(nActive_) / framesSeen_ : 0.0; }
-    // VOICE proxy: one kHop per frame accepted by processFrame's adaptive activity gate.
-    // This is not source-classified singing; quiet noise can pass, and an overlapping window
-    // at a voice/silence boundary can contain preceding voice. Sustained exact zero and
-    // below-gate quiet frames do not increment nActive_.
+    // ACTIVE is an analyzer activity proxy: one kHop per frame accepted by processFrame's
+    // adaptive gate (`lvlCount_ > 30`, `rmsDb > max(p10 + 9 dB, p95 - 42 dB)`, and `rmsDb > -70 dB`).
+    // It is not source-classified singing; quiet noise above the gate can count, and an
+    // overlapping boundary frame can contain preceding voice. Exact-zero and below-gate
+    // quiet frames do not increment nActive_.
     double activeSeconds() const { return double(nActive_) * kHop / (fs_ > 0.0 ? fs_ : 48000.0); }
     double noiseFraction()  const { return nActive_ ? double(nNoisy_) / nActive_ : 0.0; }
     double clipRate()       const { return totalSamples_ ? double(clipCount_) / totalSamples_ : 0.0; }

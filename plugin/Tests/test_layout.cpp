@@ -344,18 +344,18 @@ int main() {
                 case 0:                                     // nothing heard yet
                     f.haveData = false; break;
                 case 1:                                     // hearing, no threshold (the default)
-                    f.haveData = true; f.trustSeconds = 0.0; f.heardSeconds = 130.0; break;
+                    f.haveData = true; f.trustSeconds = 0.0; f.activeSeconds = 130.0; break;
                 case 2:                                     // hearing, with a threshold
-                    f.haveData = true; f.trustSeconds = 45.0; f.heardSeconds = 20.0; break;
+                    f.haveData = true; f.trustSeconds = 45.0; f.activeSeconds = 20.0; break;
                 case 3:                                     // heard it all, not yet sealed
                     f.haveData = true; f.settled = true; f.trustSeconds = 0.0;
-                    f.heardSeconds = 214.0; break;
+                    f.activeSeconds = 214.0; break;
                 case 4:                                     // sealed, nothing to correct
                     f.haveData = true; f.settled = true; f.frozen = true; f.committed = true;
                     f.bands = 0; break;
                 case 5:                                     // sealed before the threshold
                     f.haveData = true; f.settled = false; f.frozen = true; f.committed = true;
-                    f.bands = 3; f.heardSeconds = 21.0; f.trustSeconds = 45.0; break;
+                    f.bands = 3; f.activeSeconds = 21.0; f.trustSeconds = 45.0; break;
                 case 6:                                     // sealed after it
                     f.haveData = true; f.settled = true; f.frozen = true; f.committed = true;
                     f.bands = 7; f.trustSeconds = 0.0; break;
@@ -419,10 +419,10 @@ int main() {
             const float sx = win.w / kDesignW, sy = win.h / kDesignH;
             const float ds = std::min (sx, sy);
             const float rowL = kMargin * sx, rowR = win.w - kMargin * sx;
-            // Long VOICE-time form of the left readout; the dynamic UI measures these
-            // same words, and TAKE/VOICE meanings are defined in PanelCopy.h.
+            // Long ACTIVE-time form of the left readout; the dynamic UI measures these
+            // same words, and TAKE/ACTIVE meanings are defined in PanelCopy.h.
             const float stripInk = aeq::ui::metrics::advance (
-                "VOICE 21 s OF 45 s  \xc2\xb7  COARSE", 15.0f * ds) * 1.10f;
+                "ACTIVE 21 s OF 45 s  \xc2\xb7  COARSE", 15.0f * ds) * 1.10f;
             // Match legendInk() exactly: four keys, four inter-key/pad advances.
             const float legendInk = (aeq::ui::metrics::advance ("reference", 17.0f * ds)
                                      + aeq::ui::metrics::advance ("measured", 17.0f * ds)
@@ -445,7 +445,7 @@ int main() {
                     && row.textLeft >= rowL + stripInk;
         }
         std::printf ("        worst room for the strip sentence %.0f px\n", worst);
-        check (ok, "the summary text fits between VOICE time and OFF/BAND/DELTA, "
+        check (ok, "the summary text fits between ACTIVE time and OFF/BAND/DELTA, "
                    "and never overlaps the listen keys or legend at every window size");
     }
 

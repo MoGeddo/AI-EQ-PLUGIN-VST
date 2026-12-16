@@ -54,11 +54,11 @@ struct RestoreSettings {
     // not only one that draws a curve once; this is that layer's amount.
     double stabilizer = 1.0;
 
-    // How much VOICE-gated audio to collect before the decision is *trusted* - it sets
-    // `state().settled`, and the solver keeps refining until it is true. The count is
-    // Analyzer's adaptive frame gate, not source-classified singing (see Analyzer::activeSeconds).
-    // 0 means "trust at once" for the CLI/offline gates; in the product it means wait for
-    // the end of the take. > 0 decides after that many VOICE-proxy seconds.
+    // How much ACTIVE-proxy audio to collect before the decision is *trusted* - it sets
+    // `state().settled`, and the solver keeps refining until it is true. ACTIVE counts
+    // Analyzer frames passing its adaptive gate, not source-classified singing; above-gate
+    // noise can count (see Analyzer::activeSeconds). 0 means "trust at once" for CLI/offline;
+    // in the product it means wait for the end of the take.
     double settleSeconds = 0.0;
     // Apply the moment a decision exists, with no fade - what a measurement harness wants
     // and what a person never does.  Separate from `settleSeconds` because the two used to
@@ -144,7 +144,7 @@ struct RestoreState {
 
     double measuredF0 = 0.0;
     int    trackedLayers = 0;       // bands in the path that follow the pitch
-    double analyzedSeconds = 0.0;   // VOICE proxy: Analyzer frames accepted by its activity gate
+    double analyzedSeconds = 0.0;   // ACTIVE proxy: Analyzer frames accepted by its activity gate
     // The take's own pitch.  Published because the card's numbers are claims about a
     // specific voice: "never notch a harmonic of the note being sung" is a rule that needs
     // the note, and a test that cannot see it cannot check the rule.
@@ -1111,7 +1111,7 @@ public:
     // frozen, and at least one sample in either channel is nonzero. Exact all-zero blocks are
     // ignored (so an idle transport cannot age an empty pass); zeros inside a mixed block count
     // as part of that block, and quiet nonzero noise counts too. Host time with no processBlock
-    // callback does not count. This is audio-block time, not transport wall time or VOICE:
+    // callback does not count. This is audio-block time, not transport wall time or ACTIVE:
     // `analyzedSeconds` is separately accumulated from frames passing Analyzer's adaptive gate.
     double passSeconds() const {
         const auto n = passSamples_.load (std::memory_order_relaxed);
@@ -1597,7 +1597,7 @@ public:
             // honest answer to "does it scan everything?" - yes, and it is still scanning.
             //
             // A non-zero `settleSeconds` is the older promise and it is unchanged: decide
-            // after N seconds of VOICE-proxy frames accepted by Analyzer's activity gate,
+            // after N seconds of ACTIVE-proxy frames accepted by Analyzer's adaptive gate,
             // and keep refining while the take goes on.
             if (settings_.settleSeconds > 0.0)
                 state_.settled = state_.analyzedSeconds >= settings_.settleSeconds;

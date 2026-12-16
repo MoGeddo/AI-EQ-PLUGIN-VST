@@ -181,6 +181,8 @@ def evaluate(gate: Gate) -> tuple[str, str]:
                         ("no wav files", "his audio not on this machine: .venv/bin/python analysis/scripts/fetch_amir_audio.py"),
                         ("not on this machine", "his audio not on this machine: .venv/bin/python analysis/scripts/fetch_amir_audio.py"),
                         ("no JUCE source at", "JUCE checkout not present here"),
+                        ("no JUCE checkout at", "JUCE checkout not present here"),
+                        ("no C++ compiler available", "C++ compiler not installed in this environment"),
                         ("no audio in", "his audio not on this machine: .venv/bin/python analysis/scripts/fetch_amir_audio.py"),
                         ("no window screenshot", "CI's screenshot not in this checkout: python3 scripts/fetch_ci_ui.py"),
                         ("artefact not in this checkout", "artefact not in this checkout")):

@@ -85,8 +85,11 @@ if not cxx:
     print("FAIL no C++ compiler available")
     sys.exit(1)
 
-HEADERS = ["ui/Theme.h", "ui/MotionSpec.h", "ui/ArabicText.h", "ui/CurveView.h",
-           "ui/ProblemList.h", "ui/PanelCopy.h", "ui/BandRow.h"]
+# Compile shipped UI headers only. MotionSpec.h was intentionally retired as dead code;
+# ProblemList.h was intentionally removed with the obsolete report-card UI. Neither is a
+# product dependency, so listing either here would turn an accepted deletion into a false fail.
+HEADERS = ["ui/Theme.h", "ui/ArabicText.h", "ui/CurveView.h",
+           "ui/PanelCopy.h", "ui/BandRow.h"]
 
 # ...and the editor itself.  The UI headers compiled for four versions while the
 # window they were supposed to describe still drew the old layout; a gate that stops

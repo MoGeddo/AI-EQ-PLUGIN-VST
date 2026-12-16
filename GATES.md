@@ -520,9 +520,9 @@ at any vocal stem first; the other gates need nothing but the source tree.
   30 px tall), two targets overlapping, a corner radius outside the declared set (18 for
   the frame, 12 for the well recessed into it), a knob seat that is not concentric
   (1.08x), a live number drawn proportionally instead of through the tracked readout, a
-  text size outside the declared scale, a product motion off its token or on a bounce
-  curve, animation of something the hand touches, and a control with no declared
-  hover/press/disabled state.  The first version of this gate passed three of those
+  text size outside the declared scale, and a control with no declared hover/press/disabled
+  state. Product motion is intentionally absent; it is checked separately as a static-scope
+  rule (G52), not by requiring a deleted token header.  The first version of this gate passed three of those
   checks by matching nothing at all - a regex that found no type sizes "agrees" with the
   scale - so the panel now records every call it makes and the gate asks the render
   (`ui_v7.report()`): 14 tracked readouts, sizes 8/10/12/14, 7 targets, 7 parts x 4
@@ -531,19 +531,15 @@ at any vocal stem first; the other gates need nothing but the source tree.
   CHECK: .venv/bin/python design/preview/check_craft.py
   EXPECT: craft ok: 8 targets >= 40 px and none overlapping
 
-- [x] G52: every motion is on a token, and the spec compiles.  transitions.dev supplies a
-  EVIDENCE: UNAVAILABLE - python environment not built here: python3 -m venv .venv && .venv/bin/pip install -r analysis/requirements.txt
-  motion token scale and gsap-skills supplies the rule underneath it (animate transform
-  and opacity, never layout, never a thing being dragged).  Both are now a header the
-  plugin owns: plugin/Source/ui/MotionSpec.h declares 7 durations, 6 easings and 4
-  distances that must equal the recorded table to the last decimal, the product's three
-  motions (clamp-drop 250 ms smooth-out 8 px, seal-word 150 ms in-place, seal-led colour
-  only) may only name tokens and may never use a bounce curve, and the header compiles
-  standalone under -Wall -Wextra -Werror with a program that proves the curve eases:
-  at(0)=0, at(1)=1, monotonic, at(.5)=0.961.  Bounce is banned in product motion
-  (make-interfaces-feel-better rule 7) and the ban is a flag, not a comment.
+- [x] G52: the shipped editor is static; a deleted motion token header is not a dependency.
+  MotionSpec.h was intentionally retired as dead code: no product source included or read it,
+  and the editor ships no animation. The previous check still required its token tables, so it
+  converted that accepted deletion into a false failure. The corrected check scans shipped
+  editor/UI source for common animation APIs and fails if they appear without a new spec and
+  dedicated test; it does not pretend unshipped motions exist.
   CHECK: .venv/bin/python design/preview/check_motion.py
-  EXPECT: motion ok: 7 durations + 6 easings + 4 distances match the token table
+  EXPECT: motion ok: shipped editor is static; no MotionSpec dependency
+  EVIDENCE: VERIFIED - motion ok: shipped editor is static; no MotionSpec dependency (the source scan ignores comments and string literals).
 
 - [x] G53: the dependency arrows only point down.  Graphify's premise - see the graph
   EVIDENCE: VERIFIED - no cycle, no layer reaching up
@@ -980,10 +976,11 @@ at any vocal stem first; the other gates need nothing but the source tree.
 
 - [x] G73: the feel rules are numbers in the code, and a gate reads them.
   Three design skill sets state their rules quantitatively, and until now the panel was
-  reviewed against them by eye.  `design/preview/check_feel.py` reads the editor and fails
+  reviewed against them by eye. `design/preview/check_feel.py` reads the editor and fails
   on: a dial without the 0.96 press scale, a press that moves a layout bound instead of a
   transform, a hit rectangle under 40 px, a live number formatted with `String()` instead
-  of the padded `ui::num()`, a duration literal in a widget, a non-zero bounce token.
+  of the padded `ui::num()`, or unreviewed motion code. The product is intentionally static;
+  the deleted MotionSpec.h is not a required file.
   It found two real defects on its first run: the RESTORE/MATCH pills were 26 px tall
   targets (now `modeSeg()` clamps the *hit* to 40 px while `modeSegDraw()` keeps the 26 px
   picture), and every live readout reflowed as its digits changed (now padded).
@@ -1851,10 +1848,11 @@ at any vocal stem first; the other gates need nothing but the source tree.
       audio path keyed off `settleSeconds <= 0` (the old shared meaning) rather than the
       new flag, and the CLI set the flag on the stems path instead of the render path.
     * **the panel tells the truth while it listens**: `SCANNING ALL` (no threshold) rather
-      than a fake percentage, and `VOICE 21 s` rather than a percentage when there is no
-      threshold. The stop-rule line labels its separate block-time counter `TAKE`. Settling
-      is still not sealing - a settled pass keeps counting what it is handed until a hand
-      commits, and the panel says which of the two it is.
+      than a fake percentage, and `ACTIVE 21 s` rather than a percentage when there is no
+      threshold. `ACTIVE` is the Analyzer's adaptive activity proxy, not source-classified
+      singing; above-gate noise can count. The stop-rule line labels its separate block-time
+      counter `TAKE`. Settling is still not sealing - a settled pass keeps counting what it
+      is handed until a hand commits, and the panel says which of the two it is.
   CHECK: ./build/aeq_when_it_stops
   EXPECT: when_it_stops: 30 passed, 0 failed
   EVIDENCE: VERIFIED - `aeq_when_it_stops` 30/0, including all-zero-block exclusion and
@@ -1905,14 +1903,15 @@ at any vocal stem first; the other gates need nothing but the source tree.
       before OFF. The shared layout test walks seven reachable window sizes and includes the
       real long `7 BANDS · 13-TAKE CONSENSUS` form.
     * Counter definitions: **TAKE** adds a whole processBlock's sample count only while the
-      pass is open, learning is enabled, and bypass is off, when either channel contains any
-      nonzero sample. Thus an all-exact-zero block and time without callbacks count zero; a
-      mixed block counts in full, including its zero samples; quiet nonzero noise counts.
-      **VOICE** adds one analysis hop only when the overlapping analysis frame passes the
-      adaptive gate (`rmsDb > max(p10 + 9 dB, p95 - 42 dB)` and `rmsDb > -70 dB`, after more
-      than 30 history frames). Sustained exact-zero and quiet-below-gate frames do not count;
-      a boundary frame can still contain preceding voice, and quiet noise above the gate can
-      count. VOICE is the activity proxy, not source-classified singing.
+      pass is open and unfrozen, learning is enabled, and bypass is off, when either channel
+      contains any nonzero sample. Thus an all-exact-zero block and time without callbacks
+      count zero; a mixed block counts in full, including its zero samples; quiet nonzero
+      noise counts.
+      **ACTIVE** adds one analysis hop only when the overlapping frame passes Analyzer's
+      adaptive gate (`lvlCount_ > 30`, `rmsDb > max(p10 + 9 dB, p95 - 42 dB)`, and
+      `rmsDb > -70 dB`). Sustained exact-zero and quiet-below-gate frames do not count; a
+      boundary frame can still contain preceding voice, and quiet noise above the gate can
+      count. ACTIVE is an activity proxy, not source-classified singing.
   CHECK: ./build/aeq_layout
   EXPECT: layout: 46 passed, 0 failed
   EVIDENCE: source arithmetic and fit tests pass (46/0); editor, processor, and screenshot

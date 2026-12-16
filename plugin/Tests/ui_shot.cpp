@@ -288,7 +288,7 @@ int runControls(const juce::File& dir) {
             check(proc.isLearning(), "reset after a stop puts the plugin back to listening");
             check(! proc.isFrozen(), "and it is not left sealed");
             check(proc.core().state().analyzedSeconds < 0.5
-                    && proc.autoState().heardSeconds < 0.5,
+                    && proc.autoState().activeSeconds < 0.5,
                   "and the take it had heard is gone, on the counter the panel reads");
         } else {
             check(false, "reset is findable");
@@ -554,13 +554,13 @@ int runControls(const juce::File& dir) {
               ("while it listens the header says it is scanning, with a number: "
                + badgeRun).toRawUTF8());
         // Two honest shapes, and which one is right depends on the rule in force: with no
-        // Without a threshold the strip shows VOICE-gated seconds; with a threshold it adds
+        // Without a threshold the strip shows ACTIVE-gated seconds; with a threshold it adds
         // the progress fraction. TAKE block-time lives in the header, as a separate metric.
-        const bool stripSaysVoiceTime = stripRun.startsWith("VOICE ") && stripRun.contains(" s");
+        const bool stripSaysVoiceTime = stripRun.startsWith("ACTIVE ") && stripRun.contains(" s");
         const bool stripSaysFraction  = stripRun.startsWith("SCAN ") && stripRun.contains(" s")
-                                        && stripRun.contains("VOICE ");
+                                        && stripRun.contains("ACTIVE ");
         check(stripSaysVoiceTime || stripSaysFraction,
-              ("and the take bar labels analyzer-gated VOICE seconds distinctly: "
+              ("and the take bar labels analyzer-gated ACTIVE seconds distinctly: "
                + stripRun).toRawUTF8());
         check(ed->layerReadoutText().isEmpty(),
               "nothing is committed yet, so there is no layer line to read");
@@ -583,9 +583,9 @@ int runControls(const juce::File& dir) {
         check(ed->scanBadgeText() == "SCANNED",
               ("so the header says SCANNED, not SCANNING: "
                + ed->scanBadgeText()).toRawUTF8());
-        check(ed->scanStripText().startsWith("VOICE ")
+        check(ed->scanStripText().startsWith("ACTIVE ")
                   && ed->scanStripText().contains(" s"),
-              ("and how much VOICE-gated audio it kept: " + ed->scanStripText()).toRawUTF8());
+              ("and how much ACTIVE-gated audio it kept: " + ed->scanStripText()).toRawUTF8());
         const auto layer = ed->layerReadoutText();
         check(layer.contains("STATIC") && layer.contains("DYNAMIC"),
               ("the panel answers static-or-dynamic in one line: " + layer).toRawUTF8());

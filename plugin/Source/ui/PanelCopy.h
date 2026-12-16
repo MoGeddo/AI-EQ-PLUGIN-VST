@@ -36,7 +36,7 @@ struct Facts
     bool committed = false;     // a decision exists and is in the signal path
     bool settled = false;       // enough audio to trust the numbers
     int  bands = 0;             // bands in that decision (the frozen ones)
-    double heardSeconds = 0.0;  // VOICE frames above the analyser's adaptive activity gate
+    double activeSeconds = 0.0;  // ACTIVE frames above the analyser's adaptive activity gate
     double trustSeconds = 0.0;  // how much the solver wants before it calls it settled
     int  dynamicLayers = 0;     // layers moving the signal right now (stabilizer + de-esser
                                 // + tracked), 0 when nothing is committed
@@ -55,9 +55,9 @@ struct Facts
     double settleSeconds = 0.0;   // how much audio it wants before it trusts the numbers
     double autoStopSeconds = 0.0; // 0 = it never stops itself
     // How much of the audio the host handed over actually reached the analyser, 0..1, and
-    // how many samples the ring had to throw away.  `heardSeconds` cannot answer this:
-    // it is *sung* time, and it subtracts the gaps between phrases by design.  A pass can
-    // read "SEALED at 84 s" over a take the analyser only heard a fifth of.
+    // how many samples the ring had to throw away. `activeSeconds` is not input coverage:
+    // it counts analyzer hops above the adaptive activity gate; quiet noise can count, so it
+    // is not a source-classified singing duration.
     double coverage = 1.0;
     long   dropped = 0;
     // The pass was sealed through the refusal - "Seal anyway" - so the seal has to say
@@ -86,7 +86,7 @@ inline std::string verdict (const Facts& f)
         // decision - it says so with the two numbers instead of claiming a verdict it
         // does not have.
         if (! f.settled && f.trustSeconds > 0.0)
-            return "Sealed at " + count + " on " + seconds (f.heardSeconds) + " s of a "
+            return "Sealed at " + count + " on " + seconds (f.activeSeconds) + " s of a "
                  + seconds (f.trustSeconds) + " s pass - the numbers are coarse, the decision is not.";
 
         return "Sealed at " + count + ". The curve is frozen; the dynamic layer keeps working.";
@@ -111,7 +111,7 @@ inline std::string verdict (const Facts& f)
                    "press the clamp to decide now.";
 
         // the seconds still to go, from the two numbers the panel already has
-        const double left = std::max (0.0, f.trustSeconds - f.heardSeconds);
+        const double left = std::max (0.0, f.trustSeconds - f.activeSeconds);
         return "Hearing the take. " + seconds (left)
              + " s more before it decides. Press the clamp to decide now.";
     }
@@ -143,7 +143,7 @@ inline std::string verdictCompact (const Facts& f)
             return "Sealed, nothing to correct: the take is in range.";
         const std::string count = std::to_string (f.bands) + (f.bands == 1 ? " band" : " bands");
         if (! f.settled && f.trustSeconds > 0.0)
-            return "Sealed at " + count + " on " + seconds (f.heardSeconds) + " s of "
+            return "Sealed at " + count + " on " + seconds (f.activeSeconds) + " s of "
                  + seconds (f.trustSeconds) + " - coarse, not wrong.";
         return "Sealed at " + count + ". Frozen curve, live dynamics.";
     }
@@ -264,7 +264,7 @@ inline std::string sealedSub (const Facts& f)
         return "sealed on " + std::to_string ((long long) std::llround (std::clamp (f.coverage, 0.0, 1.0) * 100.0))
                + "% of the take, by your call";
     if (f.stoppedByUser) return "frozen where you stopped it";
-    if (f.autoStopped)   return "frozen at " + std::to_string ((long long) std::llround (f.heardSeconds))
+    if (f.autoStopped)   return "frozen at " + std::to_string ((long long) std::llround (f.activeSeconds))
                                 + " s by the auto-stop";
     return "frozen by the 5 minute cap";
 }
@@ -369,7 +369,7 @@ inline std::string clampSub (const Facts& f)
 inline int scanPercent (const Facts& f)
 {
     if (f.trustSeconds <= 0.0) return -1;
-    const double p = 100.0 * f.heardSeconds / f.trustSeconds;
+    const double p = 100.0 * f.activeSeconds / f.trustSeconds;
     return int (std::llround (std::min (100.0, std::max (0.0, p))));
 }
 
@@ -387,7 +387,7 @@ inline std::string scanWord (const Facts& f)
                  : ("SCANNING " + std::to_string (p) + "%");
 }
 
-// The strip inside the take bar. VOICE seconds are Analyzer frames accepted by its adaptive
+// The strip inside the take bar. ACTIVE seconds are Analyzer frames accepted by its adaptive
 // activity gate (rmsDb > max(p10 + 9 dB, p95 - 42 dB) and > -70 dB, after 30 history frames),
 // not source-classified singing. Frames below that gate (including settled exact-zero frames)
 // do not count; quiet noise above the gate can, and an overlapping window at a voice-to-silence
@@ -397,19 +397,19 @@ inline std::string scanWord (const Facts& f)
 // A short pass says COARSE if it did not reach trust.
 inline std::string scanLine (const Facts& f)
 {
-    const std::string secs = std::to_string ((long long) std::llround (f.heardSeconds)) + " s";
+    const std::string secs = std::to_string ((long long) std::llround (f.activeSeconds)) + " s";
     if (sealed (f))
     {
-        if (f.trustSeconds > 0.0 && f.heardSeconds + 0.5 < f.trustSeconds)
-            return "VOICE " + secs + " OF " + std::to_string ((long long) std::llround (f.trustSeconds))
+        if (f.trustSeconds > 0.0 && f.activeSeconds + 0.5 < f.trustSeconds)
+            return "ACTIVE " + secs + " OF " + std::to_string ((long long) std::llround (f.trustSeconds))
                  + " s  \xc2\xb7  COARSE";
-        return "VOICE " + secs;
+        return "ACTIVE " + secs;
     }
     const int p = scanPercent (f);
     // The header already says whether the pass ends by the user or by a dial. This strip
-    // labels the other metric: VOICE-proxy seconds accepted by Analyzer's activity gate.
-    if (p < 0) return "VOICE " + secs;
-    return "SCAN " + std::to_string (p) + "%  \xc2\xb7  VOICE " + secs;
+    // labels the other metric: ACTIVE-proxy seconds accepted by Analyzer's activity gate.
+    if (p < 0) return "ACTIVE " + secs;
+    return "SCAN " + std::to_string (p) + "%  \xc2\xb7  ACTIVE " + secs;
 }
 
 // How much of the decision is frozen and how much moves - the answer to "static or
@@ -461,7 +461,7 @@ inline std::string layerLine (const Facts& f)
 // TAKE seconds are whole processBlock durations for learning blocks with at least one
 // nonzero sample across either channel. All-zero blocks and host time without callbacks do
 // not advance it; a mixed block counts in full, including its zero samples. Quiet nonzero
-// noise and gaps represented by nonzero samples count. This is not VOICE: VOICE is analyzer
+// noise and gaps represented by nonzero samples count. This is not ACTIVE: ACTIVE is analyzer
 // frames passing the adaptive activity gate described above.
 inline std::string stopRuleLine (double stopAtSeconds, bool dialled, double takeSeconds)
 {

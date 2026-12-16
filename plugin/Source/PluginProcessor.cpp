@@ -91,7 +91,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout AeqAudioProcessor::createLay
     // solves is the number of problems it *found*: the wrong twelve seconds is the wrong
     // EQ.  So the plugin hears the whole thing first and decides once, at the end.
     //
-    // Any non-zero value is the older, faster promise: decide after N seconds of VOICE-proxy frames accepted by Analyzer's adaptive activity gate
+    // Any non-zero value is the older, faster promise: decide after N seconds of ACTIVE-proxy frames accepted by Analyzer's adaptive activity gate
     // and keep refining.  It is still there for a short loop or a quick look, and the panel
     // prints which of the two rules is in force, because the two are not the same product.
     l.add(std::make_unique<AudioParameterFloat>(kSettle, "Decide after",
@@ -321,7 +321,7 @@ AeqAudioProcessor::AutoState AeqAudioProcessor::autoState() const {
     AutoState a;
     const auto st = core_.state();
     a.stage        = core_.committed() ? AutoState::Applied : AutoState::Listening;
-    a.heardSeconds = st.analyzedSeconds;
+    a.activeSeconds = st.analyzedSeconds;
     a.needSeconds  = settings_.settleSeconds > 0.0 ? settings_.settleSeconds : 0.0;
     a.hpfHz        = st.hpfHz;
     a.bands        = core_.appliedBandCount();

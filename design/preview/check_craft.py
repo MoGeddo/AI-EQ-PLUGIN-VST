@@ -11,8 +11,7 @@ worth anything here unless something runs it:
     (outer = inner + gap), tabular numbers for anything that updates, one icon
     stroke weight matched to the text, and motion restraint.
 
-So this gate reads the real panel (design/preview/ui_v7.py, the PNG it produced, and
-plugin/Source/ui/MotionSpec.h) and fails on:
+So this gate reads the panel model (design/preview/ui_v9.py and its rendered report) and fails on:
 
   1. HIT AREAS.  Every control the panel draws is a target rectangle; each must be
      at least 40x40 logical px, and no two may overlap.
@@ -120,27 +119,11 @@ if stray_sizes:
     problems.append(f"text sizes {stray_sizes} are outside the declared scale {sorted(ALLOWED)}")
 notes.append(f"type scale in use {sorted(sizes)}")
 
-# ------------------------------------------------------------------ 5. motion restraint
-spec_path = ROOT / "plugin" / "Source" / "ui" / "MotionSpec.h"
-if not spec_path.exists():
-    problems.append("plugin/Source/ui/MotionSpec.h is missing")
-    spec = ""
-else:
-    spec = spec_path.read_text()
-    if "bounceAllowedInProductMotion = false" not in spec:
-        problems.append("MotionSpec.h does not state the bounce ban")
-    motions = re.findall(r'inline constexpr Motion (\w+)\s*\{ "([\w-]+)", motion::(\w+), (\w+),', spec)
-    if len(motions) != 3:
-        problems.append(f"MotionSpec declares {len(motions)} product motions, expected 3")
-    for _var, name, dur, ease in motions:
-        if ease in ("bounce", "bounceStrong"):
-            problems.append(f"product motion '{name}' uses {ease} - bounce is banned")
-        if dur not in ("stagger", "micro", "quick", "fast", "medium", "slow", "verySlow"):
-            problems.append(f"product motion '{name}' uses '{dur}', which is not a duration token")
-    for flag in ("animateWindow", "animateKnobDrag", "animateMeters"):
-        if not re.search(rf"{flag}\s*=\s*false", spec):
-            problems.append(f"MotionSpec does not disable {flag}")
-    notes.append(f"{len(motions)} product motions, all on named tokens")
+# ------------------------------------------------------------------ 5. motion scope
+# MotionSpec.h was intentionally retired as dead code. This static panel model does not
+# implement product motion, so this gate measures craft only; do not make the deleted header
+# a dependency. If motion is reintroduced, it needs a live specification and a dedicated test.
+notes.append("no product-motion spec required: this shipped panel is static")
 
 for token in ("animation", "ease(", "tween", "ImageSequence"):
     if token in SRC:

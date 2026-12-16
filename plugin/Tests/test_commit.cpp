@@ -286,7 +286,7 @@ int main() {
         const std::string whole = aeq::copy::verdict (f);
         checkTrue (has (whole, "whole take") && ! has (whole, "Sealed"),
                    "6b. with no threshold it says it is hearing the whole take, and nothing else");
-        f.trustSeconds = 45.0; f.heardSeconds = 21.0;
+        f.trustSeconds = 45.0; f.activeSeconds = 21.0;
         const std::string timed = aeq::copy::verdict (f);
         checkTrue (has (timed, "24 s more") && ! has (timed, "Sealed"),
                    "6b2. with a threshold it says how long is left, to the second");
@@ -294,7 +294,7 @@ int main() {
         // sealed by the user, but stopped before the solver had the audio it trusts:
         // still a decision, and the sentence carries both numbers instead of pretending
         f.frozen = true; f.committed = true; f.bands = 3;
-        f.heardSeconds = 21.4; f.trustSeconds = 45.0;
+        f.activeSeconds = 21.4; f.trustSeconds = 45.0;
         const std::string early = aeq::copy::verdict (f);
         checkTrue (has (early, "Sealed at 3 bands") && has (early, "coarse")
                      && ! has (early, "settles"),
@@ -331,7 +331,7 @@ int main() {
             g.frozen    = (mask & 4) != 0;
             g.committed = g.frozen;
             g.bands = (mask & 2) ? 2 : 0;
-            g.heardSeconds = 20.0; g.trustSeconds = 45.0;
+            g.activeSeconds = 20.0; g.trustSeconds = 45.0;
             const std::string v = aeq::copy::verdict (g);
             // The "still working" sentence used to start with "Listening" / "Still learning";
             // with `decide after = 0` it says "Heard the whole take" / "Hearing the whole
@@ -370,7 +370,7 @@ int main() {
         // 9 s into a 21.4 s threshold: the percentage is against the threshold, because
         // that is the end the user is waiting for - the safety cap is a different number
         f.haveData = true;
-        f.heardSeconds = 9.0;
+        f.activeSeconds = 9.0;
         const int p42 = aeq::copy::scanPercent (f);
         checkTrue (p42 == 42, "8b. 9 s of a 21.4 s threshold reads 42%, against the threshold");
         checkTrue (aeq::copy::scanWord (f) == "SCANNING 42%", "8c. and the header says SCANNING 42%");
@@ -379,19 +379,19 @@ int main() {
                    "8d. the take bar carries how far and how much, together");
 
         // the cap is not progress: past the threshold the percentage stops at 100
-        f.heardSeconds = 40.0;
+        f.activeSeconds = 40.0;
         checkTrue (aeq::copy::scanPercent (f) == 100,
                    "8e. past the threshold the percentage stops at 100 - it cannot read 187%");
 
         // stopped early: the receipt says what was scanned and that it was coarse
-        f.heardSeconds = 9.0; f.frozen = true; f.committed = true; f.bands = 3;
+        f.activeSeconds = 9.0; f.frozen = true; f.committed = true; f.bands = 3;
         const std::string early = aeq::copy::scanLine (f);
-        checkTrue (has (early, "VOICE 9 s") && has (early, "COARSE") && has (early, "21 s"),
-                   "8f. a pass stopped early labels gate-active VOICE time and calls the result coarse");
+        checkTrue (has (early, "ACTIVE 9 s") && has (early, "COARSE") && has (early, "21 s"),
+                   "8f. a pass stopped early labels ACTIVE time and calls the result coarse");
         checkTrue (! has (early, "%"),
                    "8g. and a finished pass does not print a percentage as if it were running");
 
-        f.heardSeconds = 21.4;
+        f.activeSeconds = 21.4;
         checkTrue (! has (aeq::copy::scanLine (f), "COARSE"),
                    "8h. a full pass labels active audio without the short-pass caveat");
 
@@ -431,12 +431,12 @@ int main() {
         {
             aeq::copy::Facts counters;
             counters.haveData = true;
-            counters.heardSeconds = 21.0; // analyser-active audio, gaps excluded
+            counters.activeSeconds = 21.0; // analyser-active audio, gaps excluded
             const auto takeLine = aeq::copy::stopRuleLine (300.0, false, 25.0);
-            const auto voiceLine = aeq::copy::scanLine (counters);
-            checkTrue (has (takeLine, "25 s TAKE") && ! has (takeLine, "VOICE")
-                           && has (voiceLine, "VOICE 21 s") && ! has (voiceLine, "TAKE"),
-                       "8l2a. deliberately different TAKE and VOICE durations have distinct labels");
+            const auto activeLine = aeq::copy::scanLine (counters);
+            checkTrue (has (takeLine, "25 s TAKE") && ! has (takeLine, "ACTIVE")
+                           && has (activeLine, "ACTIVE 21 s") && ! has (activeLine, "TAKE"),
+                       "8l2a. deliberately different TAKE and ACTIVE durations have distinct labels");
         }
         checkTrue (has (aeq::copy::stopRuleLine (21.0, true, 15.0), "SCANS TO 21 s")
                      && has (aeq::copy::stopRuleLine (21.0, true, 15.0), "6 s LEFT"),
@@ -463,7 +463,7 @@ int main() {
         // answers that ("frozen at 45 s by the auto-stop") and leaves the moving layer to
         // autoLine's "+ DYNAMIC".  The old sentence, "nothing moves on its own", was the
         // opposite of what the plugin does and must not come back.
-        f.autoStopped = true; f.stoppedByUser = false; f.heardSeconds = 45.0;
+        f.autoStopped = true; f.stoppedByUser = false; f.activeSeconds = 45.0;
         const std::string sub = aeq::copy::stateSub (f);
         checkTrue (has (sub, "frozen") && has (sub, "auto-stop") && ! has (sub, "nothing moves")
                      && ! has (sub, "dynamics live"),
