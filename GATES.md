@@ -713,9 +713,9 @@ at any vocal stem first; the other gates need nothing but the source tree.
   EXPECT: knobs ok: stabiliser 100% of the ring
 
   EVIDENCE: local `check_knobs.py` passes with repository analysis requirements installed. Windows run
-  49950316055 reached G60 after G55/G65/G67/G70 passed, then failed because the workflow had no
-  Pillow install (`ModuleNotFoundError: PIL`). Pillow-only installation is now added to the
-  Windows workflow; a rerun is pending.
+  49950316055 reached G60 after G55/G65/G67/G70 passed. It passed Pillow import after the initial
+  workflow install but then failed on the shared renderer's `arabic_reshaper` dependency. CI now
+  installs Pillow, `arabic-reshaper`, and `python-bidi`; rerun is pending.
 - [x] G61: the ring was drawn backwards, and the second dial was driving the wrong
   parameter.
   *The arc.*  `addCentredArc (..., a, 0.0f)` runs from the value to 12 o'clock - the wrong
