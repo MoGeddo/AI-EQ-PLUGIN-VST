@@ -1913,18 +1913,25 @@ at any vocal stem first; the other gates need nothing but the source tree.
       count. ACTIVE is an activity proxy, not source-classified singing.
   CHECK: ./build/aeq_layout
   EXPECT: layout: 46 passed, 0 failed
-  EVIDENCE: source arithmetic and fit tests pass (46/0); Windows CI run 49699004972 rendered
-  `ui-product.png` from HEAD `00bfbe5`, with `controls` 94/0. Re-running the exact current
-  comparator against that CI render yields 0/970,520 differing compared pixels (0.000%),
-  mean delta 0.0/255, after excluding only the two approved fixed counter-copy lanes (21,480
-  pixels). This is not a whole-image comparison and does not approve or promote the render;
-  the reference remains unchanged. G112 remains partial pending visual review of the copy.
-  The test-only draw-rectangle registry's estimate is updated: a single macro in `ui::draw`
-  alone would be incomplete. There are 7 direct `Graphics::drawText` calls in `PluginEditor.cpp`
-  plus `TextLayout::draw` call paths in `Theme.h`/`ArabicText.cpp`. Before instrumentation, the
-  implementation must funnel or instrument these paths too, then add one test-only registry
-  macro and assert recorded boxes; product builds see no macro or behavior change. No production
-  implementation or product/version edit is authorized yet.
+  EVIDENCE: source arithmetic and fit tests pass (46/0). Fresh Windows render run 49709115289
+  (source HEAD `23a667b`) is saved as `design/preview/candidates/ui-1.5.19-take-active-full.png`.
+  Full comparison with no masks: **5,398 / 992,000 pixels (0.544%)**, mean delta **115.3/255**,
+  worst **214**; it fails the 0.35% change budget. This is diagnostic, not approval or promotion.
+  The normal comparator masks only three narrow timer-digit slots: old-reference header seconds
+  `(941,59)-(961,74)`, current header seconds `(958,59)-(978,74)`, and strip seconds
+  `(87,582)-(108,596)`, total 849 pixels. The first two are both needed because changing the
+  suffix from HEARD to TAKE shifts the right-aligned seconds glyphs; their union can hide a few
+  overlapping pixels of the adjacent suffix/space in the other render. The strip slot can hide
+  only pixels in the seconds position. No label, summary, button, graph, geometry, or color lane
+  is exempt. The remaining masked-run comparison is still **5,078 / 991,151 (0.512%)**, mean
+  **115.4/255**, worst **214**, and therefore remains red. The full-image CLI mode disables even
+  these numeric masks. `ui_shot report` now measures the exact TAKE suffix and ACTIVE token with
+  the same tracked JUCE TextLayout as paint at minimum/design/maximum sizes, checks whole-string
+  clipping, containment, and collisions with the header and listen buttons; it also has an
+  oversized negative control. Windows CI must treat a report-stage failure as fatal.
+  The test-only draw-rectangle registry cost remains deferred: one macro in `ui::draw` alone is
+  incomplete because the product also has direct `Graphics::drawText` and `TextLayout::draw`
+  paths. No production draw instrumentation or product/version change is included.
   FALSIFY (run): copied `Layout.h` to `/tmp/aeq-layout-regression/ui/Layout.h`, restored
   `r.textRight = r.legendLeft - 12 * scale`, compiled with the copied header first on the
   include path, and ran the same test: **45 passed, 1 failed** (the summary/listen-key
@@ -3141,7 +3148,10 @@ change.  What changed is that the takes are the takes their comments describe.
 
 The gate (`analysis/scripts/check_ui_regression.py`) compares the render of the built panel
 against `design/preview/reference/ui-product.png` and fails when they differ by more than
-0.35% of pixels OR a mean channel delta of 48/255 over the differing pixels.
+0.35% of pixels OR a mean channel delta of 48/255 over the differing pixels. In the normal
+1240x800 CI compare, only the three live seconds-glyph slots documented under G112 are masked;
+`--full-image` disables all masks for candidate review. The old broad masks over the two whole
+counter-copy lanes are retired because they hid clipping and overlap in TAKE/ACTIVE.
 
 **What it proves.**  The panel no longer matches the stored image, by a measured amount: how
 much area moved (pixel count) and how different the moved area looks (mean colour delta).
@@ -3226,3 +3236,42 @@ the comparison is recorded beside the synthetic result. If the real take is unav
 the number provisional and leave the product value unchanged. For the cut/ceiling figures,
 `ceiling.json` from the user's real takes is still required; no ceiling number is being changed
 by this work.
+
+### G151 - the tracked Drive manifest survives reset/rebuild and contains 15 calibration IDs
+
+`analysis/out/amir15/drive_ids.json` is a small source manifest, not generated audio. The full
+file intentionally contains 24 corpus entries (15 calibration + 9 holdout); this gate protects
+exactly the **15 unique, non-empty calibration IDs**, not by deleting holdout data. The file is
+tracked and explicitly unignored in `.gitignore`. No current reset/rebuild script targets
+`analysis/out`: `plugin/build_windows.ps1 -Clean` deletes only `plugin/build`, and the audio
+fetcher reads the manifest and writes only ignored WAVs. The Windows build validates it before
+configure and before the `-Clean` branch; a missing/empty/invalid manifest aborts before build.
+
+  CHECK: python3 analysis/scripts/check_drive_manifest.py
+  EXPECT: manifest ok: present, valid JSON, 15 unique non-empty calibration IDs
+  EVIDENCE: VERIFIED - current tracked manifest has 24 entries, including 15 unique non-empty
+  calibration IDs; copied-fixture falsifications for missing, empty, and 14 calibration entries
+  each exit 1 (`reports/drive-manifest-falsify.txt`). Windows preflight is wired before
+  configure/clean; CI evidence pending.
+  FALSIFY by copy: use `--manifest /tmp/missing.json`, an empty file, or a copy with one
+  calibration entry removed -> each prints FAIL and exits 1; the tracked source remains untouched.
+
+### G152 - TAKE and ACTIVE copy is measured against its actual viewport and buttons
+
+`ui_shot report` now uses the displayed strings, the exact viewport supplied by paint, and a
+TextLayout with the same embedded face/tracking. At 1000x660, 1240x800, and 1800x1200 it checks
+that the complete TAKE and ACTIVE lines fit, measures each word's ink rectangle, asserts the
+word rectangle is inside its draw box, and rejects intersections with bypass/reset or
+OFF/BAND/DELTA. A deliberately overlong copied TAKE line is the negative width control. The
+Windows build treats a failed report stage as fatal. This is test-only measurement code; the
+counter wording, geometry, and reference image are unchanged by the gate.
+
+  CHECK: ./build/aeq_shot.exe report
+  EXPECT: counter gate: TAKE and ACTIVE measured at minimum/design/maximum; no clipping or button intersections
+  EVIDENCE: the real report-stage geometry assertions and oversized-copy negative controls
+  are implemented, but no Windows compile/run has yet verified them; CI evidence pending.
+  FALSIFY by copy: append 80 ` W` pairs to a temporary copy of the runtime TAKE line and run
+  `report`; its whole-line width/containment check must fail. Repeat with a temporary ACTIVE
+  line copy; its full-line viewport check must fail. The unmodified test also asserts that
+  each oversized copy exceeds its actual viewport. Do not modify the tracked renderer or
+  reference for these tests.

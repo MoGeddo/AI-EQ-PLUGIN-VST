@@ -24,6 +24,7 @@ nothing to do with the API.
 """
 from __future__ import annotations
 
+import argparse
 import os
 import pathlib
 import re
@@ -33,6 +34,10 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+ARGS = argparse.ArgumentParser()
+ARGS.add_argument("--msvc", action="store_true",
+                  help="syntax-check with the Visual Studio x64 compiler (Windows CI)")
+OPTIONS = ARGS.parse_args()
 CMAKE = ROOT / "plugin" / "CMakeLists.txt"
 SRC = ROOT / "plugin" / "Source"
 
@@ -80,10 +85,31 @@ else:
     notes.append(f"JUCE {PINNED} pinned in CMake and present on disk")
 
 # ------------------------------------------------------------------ 3. compile
-cxx = shutil.which("g++") or shutil.which("clang++")
-if not cxx:
-    print("FAIL no C++ compiler available")
-    sys.exit(1)
+msvc_vcvars: pathlib.Path | None = None
+if OPTIONS.msvc:
+    if os.name != "nt":
+        print("FAIL --msvc is only available on Windows")
+        sys.exit(1)
+    vswhere = pathlib.Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) \
+              / "Microsoft Visual Studio" / "Installer" / "vswhere.exe"
+    if not vswhere.is_file():
+        print("FAIL vswhere.exe not found; Visual Studio C++ tools are required")
+        sys.exit(1)
+    found = subprocess.run(
+        [str(vswhere), "-latest", "-products", "*", "-requires",
+         "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"],
+        capture_output=True, text=True)
+    install = found.stdout.strip()
+    msvc_vcvars = pathlib.Path(install) / "VC" / "Auxiliary" / "Build" / "vcvars64.bat"
+    if found.returncode != 0 or not msvc_vcvars.is_file():
+        print(f"FAIL Visual Studio x64 environment not found under {install or '(empty path)'}")
+        sys.exit(1)
+    cxx = "cl.exe"
+else:
+    cxx = shutil.which("g++") or shutil.which("clang++")
+    if not cxx:
+        print("FAIL no C++ compiler available")
+        sys.exit(1)
 
 # Compile shipped UI headers only. MotionSpec.h was intentionally retired as dead code;
 # ProblemList.h was intentionally removed with the obsolete report-card UI. Neither is a
@@ -120,41 +146,63 @@ STUB = {
         "}\n"),
 }
 
+def compile_syntax(source: pathlib.Path, tdp: pathlib.Path) -> subprocess.CompletedProcess:
+    includes = [JUCE / "modules", tdp, SRC]
+    defines = ["JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1", "JUCE_WEB_BROWSER=0",
+               "JUCE_USE_CURL=0"]
+    if OPTIONS.msvc:
+        args = ["cl.exe", "/nologo", "/Zs", "/std:c++17", "/EHsc", "/permissive-", "/W4"]
+        args += ["/D" + define for define in defines]
+        for include in includes:
+            args += ["/I", str(include)]
+        args.append(str(source))
+        batch = tdp / (source.stem + "_syntax.cmd")
+        batch.write_text("@echo off\r\n"
+                         f'call "{msvc_vcvars}" >nul\r\n'
+                         "if errorlevel 1 exit /b %errorlevel%\r\n"
+                         + subprocess.list2cmdline(args) + "\r\n"
+                         "exit /b %errorlevel%\r\n", encoding="utf-8")
+        return subprocess.run(["cmd.exe", "/d", "/c", str(batch)], cwd=ROOT,
+                              capture_output=True, text=True)
+    args = [cxx, "--std=c++17", "-fsyntax-only", "-Wall", "-Wextra"]
+    args += ["-D" + define for define in defines]
+    args += [f"-I{include}" for include in includes]
+    args.append(str(source))
+    return subprocess.run(args, cwd=ROOT, capture_output=True, text=True)
+
+
 with tempfile.TemporaryDirectory() as td:
     tdp = pathlib.Path(td)
     for name, body in STUB.items():
-        (tdp / name).write_text(body)
+        (tdp / name).write_text(body, encoding="utf-8")
     tu = tdp / "tu.cpp"
-    tu.write_text("".join(f'#include "{h}"\n' for h in HEADERS if (SRC / h).exists()))
-    cmd = [cxx, "--std=c++17", "-fsyntax-only", "-Wall", "-Wextra",
-           "-DJUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1", "-DJUCE_WEB_BROWSER=0",
-           "-DJUCE_USE_CURL=0", f"-I{JUCE / 'modules'}", f"-I{tdp}", f"-I{SRC}",
-           str(tu)]
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    tu.write_text("".join(f'#include "{h}"\n' for h in HEADERS if (SRC / h).exists()),
+                  encoding="utf-8")
+    r = compile_syntax(tu, tdp)
+    compiler_desc = "MSVC /Zs" if OPTIONS.msvc else "-fsyntax-only with -Wall -Wextra"
     if r.returncode != 0:
         problems.append("the UI headers do not compile against JUCE "
-                        f"{on_disk}:\n{(r.stderr or r.stdout).strip()[:800]}")
+                        f"{on_disk}:\n{(r.stderr or r.stdout).strip()[:1000]}")
     else:
-        warnings = [ln for ln in (r.stderr or "").splitlines() if "warning:" in ln]
-        notes.append(f"{len(HEADERS)} UI headers syntax-check clean against JUCE {on_disk}"
-                     + (f" ({len(warnings)} warnings)" if warnings else " with -Wall -Wextra"))
+        warnings = [ln for ln in (r.stderr or r.stdout or "").splitlines()
+                    if "warning" in ln.lower()]
+        notes.append(f"{len(HEADERS)} UI headers syntax-check clean against JUCE {on_disk} "
+                     f"with {compiler_desc}"
+                     + (f" ({len(warnings)} warnings)" if warnings else ""))
 
     editor = SRC / EDITOR
     if not editor.exists():
         problems.append(f"{EDITOR} is missing - there is nothing to draw the window")
     else:
-        cmd2 = [cxx, "--std=c++17", "-fsyntax-only", "-Wall", "-Wextra",
-                "-DJUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1", "-DJUCE_WEB_BROWSER=0",
-                "-DJUCE_USE_CURL=0", f"-I{JUCE / 'modules'}", f"-I{tdp}", f"-I{SRC}",
-                str(editor)]
-        r2 = subprocess.run(cmd2, capture_output=True, text=True)
+        r2 = compile_syntax(editor, tdp)
         if r2.returncode != 0:
             problems.append(f"{EDITOR} does not compile against JUCE {on_disk}:\n"
-                            f"{(r2.stderr or r2.stdout).strip()[:900]}")
+                            f"{(r2.stderr or r2.stdout).strip()[:1000]}")
         else:
-            w2 = [ln for ln in (r2.stderr or "").splitlines() if "warning:" in ln]
+            w2 = [ln for ln in (r2.stderr or r2.stdout or "").splitlines()
+                  if "warning" in ln.lower()]
             notes.append(f"the editor ({EDITOR}) syntax-check clean"
-                         + (f" with {len(w2)} warnings" if w2 else " with -Wall -Wextra"))
+                         + (f" with {len(w2)} warnings" if w2 else ""))
 
     # The dial rule, as a gate rather than as a good intention.  A knob's angle is a
     # *proportion*; a parameter value is not.  In 1.2.12 drawRotarySlider was handed
@@ -302,11 +350,33 @@ with tempfile.TemporaryDirectory() as td:
     if shot.exists():
         # JUCE_MODAL_LOOPS_PERMITTED: the shot runs the message loop while it analyses,
         # which is how it renders a settled panel instead of an empty one.
-        cmd3 = [cxx, "--std=c++17", "-fsyntax-only", "-DJUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1",
-                "-DJUCE_MODAL_LOOPS_PERMITTED=1", "-DJUCE_WEB_BROWSER=0",
-                "-DJUCE_USE_CURL=0", f"-I{JUCE / 'modules'}",
-                f"-I{tdp}", f"-I{SRC}", str(shot)]
-        r3 = subprocess.run(cmd3, capture_output=True, text=True)
+        # This translation unit opts into JUCE's permitted modal-loop test API. Temporarily
+        # add that define for its MSVC/GCC syntax pass without changing compiler selection.
+        shot_stubs = tdp / "shot_stubs"
+        shot_stubs.mkdir(exist_ok=True)
+        for name, body in STUB.items():
+            (shot_stubs / name).write_text(body, encoding="utf-8")
+        if OPTIONS.msvc:
+            args = ["cl.exe", "/nologo", "/Zs", "/std:c++17", "/EHsc", "/permissive-", "/W4",
+                    "/DJUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1", "/DJUCE_MODAL_LOOPS_PERMITTED=1",
+                    "/DJUCE_WEB_BROWSER=0", "/DJUCE_USE_CURL=0"]
+            for include in (JUCE / "modules", shot_stubs, SRC):
+                args += ["/I", str(include)]
+            args.append(str(shot))
+            batch = tdp / "ui_shot_syntax.cmd"
+            batch.write_text("@echo off\r\n"
+                             f'call "{msvc_vcvars}" >nul\r\n'
+                             "if errorlevel 1 exit /b %errorlevel%\r\n"
+                             + subprocess.list2cmdline(args) + "\r\n"
+                             "exit /b %errorlevel%\r\n", encoding="utf-8")
+            r3 = subprocess.run(["cmd.exe", "/d", "/c", str(batch)], cwd=ROOT,
+                                capture_output=True, text=True)
+        else:
+            cmd3 = [cxx, "--std=c++17", "-fsyntax-only", "-DJUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1",
+                    "-DJUCE_MODAL_LOOPS_PERMITTED=1", "-DJUCE_WEB_BROWSER=0",
+                    "-DJUCE_USE_CURL=0", f"-I{JUCE / 'modules'}",
+                    f"-I{shot_stubs}", f"-I{SRC}", str(shot)]
+            r3 = subprocess.run(cmd3, cwd=ROOT, capture_output=True, text=True)
         if r3.returncode != 0:
             problems.append(f"{SHOT} does not compile against JUCE {on_disk}:\n"
                             f"{(r3.stderr or r3.stdout).strip()[:900]}")

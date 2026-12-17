@@ -1,0 +1,13 @@
+Drive manifest copied-fixture falsification (tracked file was never modified):
+
+[missing] exit=1
+FAIL manifest is missing: /tmp/tmpwrpr7fpx/missing.json
+
+[empty] exit=1
+FAIL manifest is empty
+
+[14 calibration IDs] exit=1
+FAIL expected exactly 15 calibration records, found 14
+FAIL expected exactly 15 non-empty calibration IDs, found 14
+
+tracked source remains valid: manifest ok: present, valid JSON, 15 unique non-empty calibration IDs

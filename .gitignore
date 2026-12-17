@@ -5,6 +5,8 @@ google_drive/
 *.wav
 *.flac
 analysis/out/audio/
+# Keep the small ID manifest as tracked source; only derived audio and caches are ignored.
+!analysis/out/amir15/drive_ids.json
 __pycache__/
 *.pyc
 .venv/

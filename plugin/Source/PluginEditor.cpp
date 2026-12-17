@@ -698,6 +698,12 @@ String AeqAudioProcessorEditor::scanStripText() const {
     return String (aeq::copy::scanLine (panelFacts()));
 }
 
+Rectangle<float> AeqAudioProcessorEditor::scanStripArea() const {
+    const auto caption = heroRow (kCaptionTop, kCaptionBottom).toFloat();
+    return { caption.getX(), caption.getY(), caption.getWidth() * 0.45f,
+             caption.getHeight() };
+}
+
 String AeqAudioProcessorEditor::layerReadoutText() const {
     return String (aeq::copy::layerLine (panelFacts()));
 }
@@ -1889,11 +1895,8 @@ void AeqAudioProcessorEditor::drawTake (Graphics& g, Rectangle<int>) {
     const auto caption = heroRow (kCaptionTop, kCaptionBottom).toFloat();
     const float rowScale = jmin (sx, sy);
     const float stripSize = kMicro * rowScale;
-    trackedText (g, scanStripText(),
-                 { caption.getX(), caption.getY(), caption.getWidth() * 0.45f,
-                   caption.getHeight() },
-                 Palette::takeInk(), stripSize, kReadoutTrack,
-                 Justification::centredLeft, Face::SemiBold);
+    trackedText (g, scanStripText(), scanStripArea(), Palette::takeInk(), stripSize,
+                 kReadoutTrack, Justification::centredLeft, Face::SemiBold);
 
     // Draw exactly the measured and registered ink box. stripSummaryLane() reserves the
     // scan text at left and both the OFF/BAND/DELTA group and legend at right.

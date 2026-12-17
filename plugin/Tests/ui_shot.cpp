@@ -47,6 +47,26 @@ void stage(const juce::String& what) {
     if (g_log != juce::File()) g_log.appendText(line + "\n");
 }
 
+// Match the editor's trackedText/trackedInk shaping exactly: the same embedded face,
+// kerning factor, case conversion, and JUCE TextLayout metrics that are painted.
+float trackedWidth(const juce::String& text, float size, float tracking, aeq::ui::Face face) {
+    if (text.isEmpty() || size <= 0.0f) return 0.0f;
+    juce::AttributedString as;
+    as.append(text.toUpperCase(),
+              aeq::ui::font(size, face).withExtraKerningFactor(tracking / size),
+              juce::Colours::white);
+    juce::TextLayout layout;
+    layout.createLayout(as, 10000.0f);
+    return layout.getWidth();
+}
+
+bool inside(const juce::Rectangle<float>& inner, const juce::Rectangle<float>& outer) {
+    constexpr float eps = 0.5f;
+    return inner.getX() >= outer.getX() - eps && inner.getY() >= outer.getY() - eps
+        && inner.getRight() <= outer.getRight() + eps
+        && inner.getBottom() <= outer.getBottom() + eps;
+}
+
 // The same glottal source the acceptance tests use.
 std::vector<float> voice(double f0, double seconds, unsigned seed = 7) {
     const int n = int(seconds * 48000.0);
@@ -1420,6 +1440,103 @@ int runReport(const juce::File& dir) {
     //    uses the same wrap, pitch and box as the paint code; when it false the panel draws
     //    a shorter line than the one it should, and nothing else notices.
     check(ed->footerCopyFits(), "the footer sentence fits the box that draws it");
+
+    // 2b. TAKE and ACTIVE are measured from the exact strings and viewports used by paint.
+    // The whole row is checked for clipping, then each semantic counter word is located by
+    // the same tracked JUCE TextLayout metric and checked against its own viewport and the
+    // neighboring interactive controls. Repeat at the minimum, design, and maximum window.
+    {
+        struct CounterSize { int w, h; const char* name; };
+        const CounterSize sizes[] = {
+            { 1000, 660, "minimum" }, { 1240, 800, "design" }, { 1800, 1200, "maximum" }
+        };
+        for (const auto& size : sizes) {
+            editor->setSize(size.w, size.h);
+            juce::MessageManager::getInstance()->runDispatchLoopUntil(80);
+            const float sx = float(size.w) / 1240.0f;
+            const float sy = float(size.h) / 800.0f;
+            const float stripScale = std::min(sx, sy);
+
+            const auto takeLine = ed->autoReadoutText();
+            const auto takeBox = ed->autoReadout().toFloat();
+            const int takeAt = takeLine.lastIndexOf("TAKE");
+            const float takeFont = 15.0f * sy;
+            const float takeWidth = trackedWidth(takeLine, takeFont, 1.1f,
+                                                  aeq::ui::Face::Regular);
+            const auto takePrefix = takeAt >= 0 ? takeLine.substring(0, takeAt)
+                                                 : juce::String();
+            const auto takeWord = takeAt >= 0 ? takeLine.substring(takeAt)
+                                               : juce::String();
+            const float takePrefixWidth = trackedWidth(takePrefix, takeFont, 1.1f,
+                                                        aeq::ui::Face::Regular);
+            const float takeWordWidth = trackedWidth(takeWord, takeFont, 1.1f,
+                                                      aeq::ui::Face::Regular);
+            const juce::Rectangle<float> takeInk (
+                takeBox.getRight() - takeWidth + takePrefixWidth, takeBox.getY(),
+                takeWordWidth, takeBox.getHeight());
+            const juce::Rectangle<float> takeWhole (
+                takeBox.getRight() - takeWidth, takeBox.getY(), takeWidth, takeBox.getHeight());
+            check(takeAt >= 0 && takeWord == "TAKE",
+                  juce::String(size.name) + " TAKE counter copy is present as the rendered suffix");
+            check(takeWidth > 0.0f && takeWidth <= takeBox.getWidth()
+                      && inside(takeWhole, takeBox) && inside(takeInk, takeBox),
+                  juce::String(size.name) + " TAKE text width fits its actual tracked draw box");
+            check(! takeInk.intersects(ed->bypassHit().toFloat())
+                      && ! takeInk.intersects(ed->resetHit().toFloat()),
+                  juce::String(size.name) + " TAKE ink does not intersect the header buttons");
+
+            const auto activeLine = ed->scanStripText();
+            const auto activeArea = ed->scanStripArea();
+            const int activeAt = activeLine.indexOf("ACTIVE");
+            const float activeFont = 15.0f * stripScale;
+            const float activeWidth = trackedWidth(activeLine, activeFont, 1.1f,
+                                                    aeq::ui::Face::SemiBold);
+            const auto activePrefix = activeAt >= 0 ? activeLine.substring(0, activeAt)
+                                                     : juce::String();
+            const auto activeWord = activeAt >= 0
+                ? activeLine.substring(activeAt, activeAt + 6) : juce::String();
+            const float activePrefixWidth = trackedWidth(activePrefix, activeFont, 1.1f,
+                                                          aeq::ui::Face::SemiBold);
+            const float activeWordWidth = trackedWidth(activeWord, activeFont, 1.1f,
+                                                        aeq::ui::Face::SemiBold);
+            const juce::Rectangle<float> activeInk (
+                activeArea.getX() + activePrefixWidth, activeArea.getY(),
+                activeWordWidth, activeArea.getHeight());
+            const juce::Rectangle<float> activeWhole (
+                activeArea.getX(), activeArea.getY(), activeWidth, activeArea.getHeight());
+            check(activeAt >= 0 && activeWord == "ACTIVE",
+                  juce::String(size.name) + " ACTIVE counter copy is present in the rendered strip");
+            check(activeWidth > 0.0f && activeWidth <= activeArea.getWidth()
+                      && inside(activeWhole, activeArea) && inside(activeInk, activeArea),
+                  juce::String(size.name) + " ACTIVE text width fits its actual tracked draw box");
+            bool clearOfKeys = true;
+            for (int k = 0; k < 3; ++k)
+                clearOfKeys = clearOfKeys && ! activeInk.intersects(ed->listenKey(k).toFloat())
+                                           && ! activeWhole.intersects(ed->listenKey(k).toFloat());
+            check(clearOfKeys,
+                  juce::String(size.name) + " ACTIVE text does not intersect OFF/BAND/DELTA buttons");
+
+            // A deliberately oversized copy is a negative control: the exact same width test
+            // must reject it rather than treating a successful string lookup as a fit.
+            const auto oversized = takeLine + juce::String::repeatedString(" W", 80);
+            const float oversizedWidth = trackedWidth(oversized, takeFont, 1.1f,
+                                                       aeq::ui::Face::Regular);
+            check(oversizedWidth > takeBox.getWidth(),
+                  juce::String(size.name) + " width gate rejects an oversized copied TAKE line");
+            const auto oversizedActive = activeLine + juce::String::repeatedString(" W", 80);
+            const float oversizedActiveWidth = trackedWidth(oversizedActive, activeFont, 1.1f,
+                                                              aeq::ui::Face::SemiBold);
+            check(oversizedActiveWidth > activeArea.getWidth(),
+                  juce::String(size.name) + " width gate rejects an oversized copied ACTIVE line");
+            stage(juce::String("  counter ") + size.name + ": TAKE="
+                  + juce::String(takeWordWidth, 1) + "/" + juce::String(takeBox.getWidth(), 1)
+                  + " px, ACTIVE=" + juce::String(activeWordWidth, 1) + "/"
+                  + juce::String(activeArea.getWidth(), 1) + " px");
+        }
+        editor->setSize(1240, 800);
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(80);
+        stage("  counter gate: TAKE and ACTIVE measured at minimum/design/maximum; no clipping or button intersections");
+    }
 
     // 3. The strings are in the screen, not only in the object.  The snapshot is taken
     //    here and saved as `ui-product.png`; the window stage's own images are the rest.

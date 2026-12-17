@@ -96,6 +96,8 @@ def main() -> int:
                     help="percent of pixels allowed to differ (default 0.35)")
     ap.add_argument("--max-channel-delta", type=int, default=48,
                     help="max average channel difference inside the differing region")
+    ap.add_argument("--full-image", action="store_true",
+                    help="compare every pixel; do not mask the two live counter-number slots")
     args = ap.parse_args()
 
     ref_p, act_p = pathlib.Path(args.reference), pathlib.Path(args.actual)
@@ -122,15 +124,19 @@ def main() -> int:
         return 2
 
     total = rw * rh
-    # The approved counter wording is changing from HEARD/VOICE to TAKE/ACTIVE, but the
-    # reference is intentionally frozen. Exclude only the two fixed copy lanes for the
-    # 1240x800 reference render; the editor's registry/fit tests cover those strings' boxes.
-    # The graph, controls, colours, panel geometry, and every other pixel remain compared.
+    # The labels changed from HEARD/VOICE to TAKE/ACTIVE, but the reference is frozen.
+    # Mask only the live seconds glyph slots (the value can tick between screenshots), not
+    # either copy lane. Because the header readout is right-aligned and its suffix changed
+    # width, the old and current digit ink lands in two tight x-ranges; both are masked so
+    # the compare does not mistake a changed time value for a rendering regression. The
+    # neighboring label copy is deliberately still compared. --full-image is used for
+    # candidate review and disables even these timer-only masks.
     ignored_rects = []
-    if (rw, rh) == (1240, 800):
+    if not args.full_image and (rw, rh) == (1240, 800):
         ignored_rects = [
-            (660, 54, 1060, 78),  # header's time/counter suffix
-            (18, 578, 558, 600),  # TAKE/ACTIVE strip and measured summary copy
+            (941, 59, 961, 74),  # old-reference header seconds glyphs
+            (958, 59, 978, 74),  # current right-aligned header seconds glyphs
+            (87, 582, 108, 596), # ACTIVE/HEARD strip seconds glyphs
         ]
     excluded = bytearray(total) if ignored_rects else None
     excluded_count = 0
@@ -143,7 +149,7 @@ def main() -> int:
                         excluded[i] = 1
                         excluded_count += 1
     if excluded_count:
-        print(f"  excluded approved counter-copy pixels: {excluded_count} in 2 fixed text lanes")
+        print(f"  excluded live counter-number pixels: {excluded_count} in 3 tight digit slots")
 
     differing = 0
     channel_sum = 0

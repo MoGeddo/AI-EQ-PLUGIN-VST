@@ -1,0 +1,7 @@
+  reference: design/preview/reference/ui-product.png  1240x800  (4 channels)
+  actual   : design/preview/candidates/ui-1.5.19-take-active-full.png  1240x800  (4 channels)
+  differing pixels: 5398 / 992000 compared  (0.544%)
+  mean channel delta over those: 115.3 / 255   (worst 214)
+  tolerance: <= 0.35% differing AND mean delta <= 48
+
+FAIL: 0.544% of pixels changed, over the 0.35% budget - this is a layout or content change, not an animation

@@ -18,6 +18,20 @@ $root = $PSScriptRoot
 
 function Fail($msg) { Write-Host ""; Write-Host "FAILED: $msg" -ForegroundColor Red; exit 1 }
 
+# Guard the tracked 15-ID calibration manifest before configure or -Clean can do work.
+# All current cleanup targets are plugin/build only; this preflight makes accidental
+# future resets/rebuilds of analysis/out fail closed instead of silently losing the source.
+$py = $null
+foreach ($cand in @("python", "python3", "py")) {
+    if (Get-Command $cand -ErrorAction SilentlyContinue) { $py = $cand; break }
+}
+if (-not $py) { Fail "no Python available to validate analysis/out/amir15/drive_ids.json" }
+& $py analysis/scripts/check_drive_manifest.py 2>&1 | Tee-Object -Variable manifestOut | Write-Host
+if ($LASTEXITCODE -ne 0) {
+    $last = ($manifestOut | Select-Object -Last 12) -join "`n"
+    Fail "the tracked Drive manifest is missing or invalid; refusing to build.`n$last"
+}
+
 # ---------------------------------------------------------------- prerequisites
 Write-Host "== checking prerequisites ==" -ForegroundColor Cyan
 
@@ -153,6 +167,7 @@ foreach ($st in $stages) {
         # caught it reported "NOTE: stages that died".
         if ($st -eq "controls") { Fail "a control on the panel does not change the plugin" }
         if ($st -eq "register") { Fail "two boxes on the panel share more than an edge - do not ship this" }
+        if ($st -eq "report") { Fail "the report/counter text failed its measured fit or collision gate" }
     }
 }
 
@@ -260,10 +275,6 @@ if ($LASTEXITCODE -ne 0) {
 # a skip: the machine that builds the installer is not allowed to be less strict than a
 # laptop.
 Write-Host "== source gates ==" -ForegroundColor Cyan
-$py = $null
-foreach ($cand in @("python", "python3", "py")) {
-    if (Get-Command $cand -ErrorAction SilentlyContinue) { $py = $cand; break }
-}
 if (-not $py) { Fail "no Python on this machine, so the source gates (stack, a11y, user-sees, dead-ui) were not run" }
 
 # The stack gate must measure the PRODUCT, and the product is JUCE.  CMake fetched it to
@@ -276,7 +287,12 @@ $juceSrc = Join-Path $buildDir "_deps/juce-src"
 # the platform it protects nothing on.  --msvc exits non-zero if cl.exe is absent, so this
 # line cannot silently become a no-op.
 $stackArgs = if ($IsWindows) { @("--msvc") } else { @("--juce", $juceSrc) }
+$env:JUCE_PATH = $juceSrc
 $sourceGates = @(
+    @{ name = "JUCE API compile (G55/G65/G67/G70)"; script = "design/preview/check_juce_api.py";
+       args = @("--msvc"); why = "the UI headers/editor/screenshot test failed against pinned JUCE with MSVC" },
+    @{ name = "knob geometry (G60)"; script = "design/preview/check_knobs.py";
+       args = @(); why = "the knob ring/scale/seat measurement failed" },
     @{ name = "stack usage";  script = "analysis/scripts/check_stack_usage.py";
        args = $stackArgs; why = "a large object landed on the stack" },
     @{ name = "a11y funnel";  script = "analysis/scripts/check_a11y_funnel.py";
