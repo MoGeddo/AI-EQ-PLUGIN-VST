@@ -572,12 +572,12 @@ at any vocal stem first; the other gates need nothing but the source tree.
   EXPECT: no shell and no string commands
 
 - [x] G55: the UI compiles against the JUCE we pin, not the JUCE in my memory.  This is
-  EVIDENCE: VERIFIED - Windows run 49950316055 reported `juce ok`: JUCE 8.0.4 pinned; five
+  EVIDENCE: VERIFIED - Windows run 49956845874 reported `juce ok`: JUCE 8.0.4 pinned; five
   UI headers, `PluginEditor.cpp`, and `Tests/ui_shot.cpp` syntax-check clean under MSVC `/Zs`.
   It also passed the bundled G65/G67/G70 source assertions (5 controls, type 15/17/20/26 px,
   no literal UI size under 14 px). The preceding run (49946887728) exposed the Windows cp1252
-  decoding bug; explicit UTF-8 reads fixed it. G60 ran next but failed before its own checks
-  because Pillow was not installed; CI installation is being added.
+  decoding bug; explicit UTF-8 reads fixed it. G60 passes in the same 49956845874 run after the
+  workflow installed its required renderer dependencies.
   context7's premise made mechanical: a model writes API calls from memory, the memory
   lags a version, and the build fails six minutes later on a Windows runner.  The gate
   reads the GIT_TAG out of plugin/CMakeLists.txt (so bumping JUCE cannot leave it
@@ -712,10 +712,10 @@ at any vocal stem first; the other gates need nothing but the source tree.
   CHECK: .venv/bin/python design/preview/check_knobs.py && .venv/bin/python design/preview/check_juce_api.py
   EXPECT: knobs ok: stabiliser 100% of the ring
 
-  EVIDENCE: local `check_knobs.py` passes with repository analysis requirements installed. Windows run
-  49950316055 reached G60 after G55/G65/G67/G70 passed. It passed Pillow import after the initial
-  workflow install but then failed on the shared renderer's `arabic_reshaper` dependency. CI now
-  installs Pillow, `arabic-reshaper`, and `python-bidi`; rerun is pending.
+  EVIDENCE: local `check_knobs.py` passes with repository analysis requirements installed. Windows
+  run 49956845874 reports `knobs ok`: stabiliser and strength at 100% of ring, auto-stop at 0%,
+  both ends reached, hue 20 degrees. Earlier runs exposed missing Pillow then `arabic_reshaper`;
+  the workflow now installs Pillow, `arabic-reshaper`, and `python-bidi` before the build.
 - [x] G61: the ring was drawn backwards, and the second dial was driving the wrong
   parameter.
   *The arc.*  `addCentredArc (..., a, 0.0f)` runs from the value to 12 o'clock - the wrong
@@ -1920,10 +1920,11 @@ at any vocal stem first; the other gates need nothing but the source tree.
       count. ACTIVE is an activity proxy, not source-classified singing.
   CHECK: ./build/aeq_layout
   EXPECT: layout: 46 passed, 0 failed
-  EVIDENCE: source arithmetic and fit tests pass (46/0). Latest Windows render run 49950316055
-  (source `21588e5`) is saved as `design/preview/candidates/ui-1.5.19-take-active-full.png`; its
-  report-stage TAKE/ACTIVE measurement gate passed. The screenshot SHA-256 is recorded in the
-  candidate notes.
+  EVIDENCE: source arithmetic and fit tests pass (46/0). Latest Windows render run 49956845874
+  (source `154d460`) produced the candidate saved as
+  `design/preview/candidates/ui-1.5.19-take-active-full.png`; its report-stage TAKE/ACTIVE gate
+  passed. The screenshot SHA-256 is recorded in the candidate notes. The overall run later failed
+  at the normal reference comparator (0.512% against a 0.35% budget), as documented; no promotion.
   Full comparison with no masks: **5,398 / 992,000 pixels (0.544%)**, mean delta **115.3/255**,
   worst **214**; it fails the 0.35% change budget. This is diagnostic, not approval or promotion.
   The normal comparator masks only three narrow timer-digit slots: old-reference header seconds
@@ -3285,8 +3286,9 @@ counter wording, geometry, and reference image are unchanged by the gate.
   TAKE and ACTIVE lines each exceeded their viewports at all sizes, so the negative controls
   exercised the rejection threshold. The first run (49945458445) caught private button-hit
   access; exposed those existing geometry accessors for the gate (`82c9fbc`), without changing
-  paint or layout. This report gate passed in 49946887728 and again in 49950316055. The latter
-  build later failed at G60 because Pillow was missing from the Windows workflow; see G60.
+  paint or layout. This report gate passed in 49946887728, 49950316055, and 49956845874. The
+  latest build passed G55/G60/G65/G67/G70 and later failed only at the intentional render-vs-
+  reference gate (the unpromoted candidate exceeds the change budget).
   FALSIFY by copy: append 80 ` W` pairs to a temporary copy of the runtime TAKE line and run
   `report`; its whole-line width/containment check must fail. Repeat with a temporary ACTIVE
   line copy; its full-line viewport check must fail. The unmodified test also asserts that

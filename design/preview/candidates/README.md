@@ -48,6 +48,6 @@ was caught by a person reading a render, not by the gate.
 - `ui-1.5.19-take-voice-lane.png` - Windows CI run 49461906632 from `188edfe`; refreshed strip labels and
   summary lane. **Candidate only; not promoted.** Its UI register and controls stages passed; the full render diff
   remains outside reference tolerance. See `ui-1.5.19-take-voice-lane-notes.md`.
-- `ui-1.5.19-take-active-full.png` - fresh Windows CI run 49950316055, source `21588e5`. Full unmasked
+- `ui-1.5.19-take-active-full.png` - fresh Windows CI run 49956845874, source `154d460`. Full unmasked
   comparison: 5,398/992,000 (0.544%), mean 115.3/255, worst 214; it fails the 0.35% budget. **Candidate only;
   no reference promotion.** See `ui-1.5.19-take-active-full-notes.md`.
