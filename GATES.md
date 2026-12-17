@@ -1920,8 +1920,10 @@ at any vocal stem first; the other gates need nothing but the source tree.
       count. ACTIVE is an activity proxy, not source-classified singing.
   CHECK: ./build/aeq_layout
   EXPECT: layout: 46 passed, 0 failed
-  EVIDENCE: source arithmetic and fit tests pass (46/0). Fresh Windows render run 49709115289
-  (source HEAD `23a667b`) is saved as `design/preview/candidates/ui-1.5.19-take-active-full.png`.
+  EVIDENCE: source arithmetic and fit tests pass (46/0). Latest Windows render run 49950316055
+  (source `21588e5`) is saved as `design/preview/candidates/ui-1.5.19-take-active-full.png`; its
+  report-stage TAKE/ACTIVE measurement gate passed. The screenshot SHA-256 is recorded in the
+  candidate notes.
   Full comparison with no masks: **5,398 / 992,000 pixels (0.544%)**, mean delta **115.3/255**,
   worst **214**; it fails the 0.35% change budget. This is diagnostic, not approval or promotion.
   The normal comparator masks only three narrow timer-digit slots: old-reference header seconds

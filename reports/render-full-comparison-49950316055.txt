@@ -1,0 +1,8 @@
+Current Windows candidate comparison (fresh screenshot from run 49950316055; its PNG SHA-256 is f9bce83d94c21d0fd52dbb9615241ac5de4a750c700ffcc5ee0cb0e24bb9fe23):
+
+Command:
+.venv/bin/python analysis/scripts/check_ui_regression.py --reference design/preview/reference/ui-product.png --actual design/preview/candidates/ui-1.5.19-take-active-full.png --full-image
+
+Result, no masks: differing pixels 5,398 / 992,000 (0.544%); mean channel delta 115.3/255; worst delta 214. The changed-pixel limit is 0.35% and the mean-delta limit is 48/255. FAIL: the candidate is outside tolerance. This is evidence only; it was not promoted and the stored reference was not modified.
+
+Normal comparator diagnostic on the same candidate: 5,078 / 991,151 compared pixels (0.512%), mean 115.4/255, worst 214; FAIL. It excludes 849 pixels in only three tight live-seconds slots, as documented in GATES.md. `--full-image` disables those timer masks.
