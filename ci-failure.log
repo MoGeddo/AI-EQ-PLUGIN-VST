@@ -1,0 +1,1180 @@
+manifest ok: present, valid JSON, 15 unique non-empty calibration IDs
+== checking prerequisites ==
+   cmake version 4.5.0
+   git ok (JUCE will be fetched on the first configure)
+   Visual Studio Enterprise 2026 (18.12.12412.261)
+== configure ==
+-- The CXX compiler identification is MSVC 19.52.37029.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: C:/Program Files/Microsoft Visual Studio/18/Enterprise/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- The C compiler identification is MSVC 19.52.37029.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: C:/Program Files/Microsoft Visual Studio/18/Enterprise/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Configuring juceaide
+-- Building juceaide
+-- Exporting juceaide
+-- Testing juceaide
+-- Finished setting up juceaide
+CMake Warning (policy) at build/_deps/juce-src/extras/Build/CMake/JUCEUtils.cmake:883 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(TARGET): DEPENDS.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  build/_deps/juce-src/extras/Build/CMake/JUCEUtils.cmake:1218 (_juce_create_windows_package)
+  build/_deps/juce-src/extras/Build/CMake/JUCEUtils.cmake:1460 (_juce_set_plugin_target_properties)
+  build/_deps/juce-src/extras/Build/CMake/JUCEUtils.cmake:1597 (_juce_link_plugin_wrapper)
+  build/_deps/juce-src/extras/Build/CMake/JUCEUtils.cmake:2190 (_juce_configure_plugin_targets)
+  CMakeLists.txt:23 (juce_add_plugin)
+This warning is for project developers.  Use -Wno-author or -Wno-policy to
+suppress it.
+
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Failed
+-- Looking for pthread_create in pthreads
+-- Looking for pthread_create in pthreads - not found
+-- Looking for pthread_create in pthread
+-- Looking for pthread_create in pthread - not found
+-- Found Threads: TRUE
+-- Performing Test AEQ_HAVE_TSAN
+-- Performing Test AEQ_HAVE_TSAN - Success
+-- AEQ: aeq_bounds built without AddressSanitizer (behavioural checks only)
+-- Configuring done (55.0s)
+-- Generating done (0.2s)
+-- Build files have been written to: D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/build
+== build (Release) ==
+MSBuild version 18.12.3-1.26559.12+8df097b6f for .NET Framework
+
+  Checking File Globs
+  1>Checking Build System
+  Generating aeq_shot_artefacts/JuceLibraryCode/aeq_shot_resources.rc
+  Generating GeddoAEQ_artefacts/JuceLibraryCode/GeddoAEQ_resources.rc
+  Generating aeq_render_artefacts/JuceLibraryCode/aeq_render_resources.rc
+  Building Custom Rule D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/CMakeLists.txt
+  Building Custom Rule D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/CMakeLists.txt
+  Building Custom Rule D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/CMakeLists.txt
+  aeq_shot_rc_lib.vcxproj -> D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\aeq_shot_rc_lib.dir\Release\aeq_shot_rc_lib.lib
+  aeq_render_rc_lib.vcxproj -> D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\aeq_render_rc_lib.dir\Release\aeq_render_rc_lib.lib
+  GeddoAEQ_rc_lib.vcxproj -> D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\GeddoAEQ_rc_lib.dir\Release\GeddoAEQ_rc_lib.lib
+  Generating juce_binarydata_GeddoAEQFonts/JuceLibraryCode/BinaryData1.cpp, juce_binarydata_GeddoAEQFonts/JuceLibraryCode/BinaryData2.cpp, juce_binarydata_GeddoAEQFonts/JuceLibraryCode/BinaryData3.cpp, juce_binarydata_GeddoAEQFonts/JuceLibraryCode/BinaryData.h
+  Building Custom Rule D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/CMakeLists.txt
+  Building Custom Rule D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/CMakeLists.txt
+  juce_VST3ManifestHelper.cpp
+  BinaryData1.cpp
+  BinaryData2.cpp
+  BinaryData3.cpp
+  Generating Code...
+  GeddoAEQFonts.vcxproj -> D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\Release\GeddoAEQFonts.lib
+  Building Custom Rule D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/CMakeLists.txt
+  PluginProcessor.cpp
+  PluginEditor.cpp
+  ArabicText.cpp
+  juce_audio_processors.cpp
+D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\Source\dsp\Profile.h(226,18): warning C4996: 'sscanf': This function or variable may be unsafe. Consider using sscanf_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details. [D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\GeddoAEQ.vcxproj]
+  (compiling source file '../Source/PluginProcessor.cpp')
+  
+D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\Source\dsp\Profile.h(226,18): warning C4996: 'sscanf': This function or variable may be unsafe. Consider using sscanf_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details. [D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\GeddoAEQ.vcxproj]
+  (compiling source file '../Source/PluginEditor.cpp')
+  
+D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\Source\dsp\RestoreCore.h(281,41): warning C4456: declaration of 'lk' hides previous local declaration [D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\GeddoAEQ.vcxproj]
+  (compiling source file '../Source/PluginProcessor.cpp')
+      D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\Source\dsp\RestoreCore.h(243,37):
+      see declaration of 'lk'
+  
+D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\Source\dsp\RestoreCore.h(281,41): warning C4456: declaration of 'lk' hides previous local declaration [D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\GeddoAEQ.vcxproj]
+  (compiling source file '../Source/PluginEditor.cpp')
+      D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\Source\dsp\RestoreCore.h(243,37):
+      see declaration of 'lk'
+  
+D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\Source\ui\Layout.h(243,17): warning C4189: 'gapY': local variable is initialized but not referenced [D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\GeddoAEQ.vcxproj]
+  (compiling source file '../Source/PluginProcessor.cpp')
+  
+D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\Source\ui\Layout.h(243,17): warning C4189: 'gapY': local variable is initialized but not referenced [D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\GeddoAEQ.vcxproj]
+  (compiling source file '../Source/PluginEditor.cpp')
+  
+D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\Source\PluginEditor.cpp(864,17): warning C4189: 'sx': local variable is initialized but not referenced [D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\GeddoAEQ.vcxproj]
+D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\Source\PluginEditor.cpp(1676,65): warning C4244: 'argument': conversion from 'int' to 'ValueType', possible loss of data [D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\GeddoAEQ.vcxproj]
+D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\Source\PluginEditor.cpp(1676,65): warning C4244:         with [D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\GeddoAEQ.vcxproj]
+D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\Source\PluginEditor.cpp(1676,65): warning C4244:         [ [D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\GeddoAEQ.vcxproj]
+D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\Source\PluginEditor.cpp(1676,65): warning C4244:             ValueType=float [D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\GeddoAEQ.vcxproj]
+D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\Source\PluginEditor.cpp(1676,65): warning C4244:         ] [D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\GeddoAEQ.vcxproj]
+D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\Source\PluginEditor.cpp(1940,24): warning C4456: declaration of 'r' hides previous local declaration [D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\GeddoAEQ.vcxproj]
+      D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\Source\PluginEditor.cpp(1782,17):
+      see declaration of 'r'
+  
+D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\Source\PluginEditor.cpp(2225,16): warning C4189: 'cy': local variable is initialized but not referenced [D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\GeddoAEQ.vcxproj]
+D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\Source\PluginEditor.cpp(2620,17): warning C4189: 'sy': local variable is initialized but not referenced [D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\GeddoAEQ.vcxproj]
+D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\Source\PluginEditor.cpp(2664,17): warning C4189: 'sy': local variable is initialized but not referenced [D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\GeddoAEQ.vcxproj]
+  juce_audio_processors_ara.cpp
+  juce_audio_processors_lv2_libs.cpp
+  juce_gui_extra.cpp
+  juce_gui_basics.cpp
+  juce_graphics.cpp
+  juce_vst3_helper.vcxproj -> D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\Release\juce_vst3_helper.exe
+  juce_graphics_Harfbuzz.cpp
+D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\_deps\juce-src\modules\juce_gui_basics\juce_gui_basics.cpp(61): warning : This version of JUCE does not use the splash screen, the flag JUCE_DISPLAY_SPLASH_SCREEN is ignored [D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\GeddoAEQ.vcxproj]
+  juce_events.cpp
+  juce_core.cpp
+  juce_core_CompilationTime.cpp
+  juce_data_structures.cpp
+  juce_audio_basics.cpp
+  juce_audio_utils.cpp
+  juce_audio_formats.cpp
+  juce_audio_devices.cpp
+  juce_dsp.cpp
+  juce_graphics_Sheenbidi.c
+  GeddoAEQ.vcxproj -> D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\GeddoAEQ_artefacts\Release\Geddo AEQ_SharedCode.lib
+  Building Custom Rule D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/CMakeLists.txt
+  juce_audio_plugin_client_AAX.cpp
+  juce_audio_plugin_client_AAX_utils.cpp
+  juce_audio_plugin_client_ARA.cpp
+  juce_audio_plugin_client_LV2.cpp
+  juce_audio_plugin_client_Standalone.cpp
+  juce_audio_plugin_client_Unity.cpp
+  juce_audio_plugin_client_VST2.cpp
+  juce_audio_plugin_client_VST3.cpp
+     Creating library D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/build/GeddoAEQ_artefacts/Release/VST3/Geddo AEQ.lib and object D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/build/GeddoAEQ_artefacts/Release/VST3/Geddo AEQ.exp
+  Generating code
+  Finished generating code
+  GeddoAEQ_VST3.vcxproj -> D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\GeddoAEQ_artefacts\Release\VST3\Geddo AEQ.vst3\Contents\x86_64-win\Geddo AEQ.vst3
+  removing moduleinfo.json
+  creating D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/build/GeddoAEQ_artefacts/Release/VST3/Geddo AEQ.vst3/Contents/Resources/moduleinfo.json
+  Building Custom Rule D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/CMakeLists.txt
+  Building Custom Rule D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/CMakeLists.txt
+  Building Custom Rule D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/CMakeLists.txt
+  Building Custom Rule D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/CMakeLists.txt
+  test_auto.cpp
+  test_arabic.cpp
+  Building Custom Rule D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/CMakeLists.txt
+  Building Custom Rule D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/CMakeLists.txt
+  test_controls.cpp
+  main.cpp
+  aeq_controls.vcxproj -> D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\Release\aeq_controls.exe
+  juce_audio_plugin_client_AAX.cpp
+  juce_audio_plugin_client_AAX_utils.cpp
+  test_bounds.cpp
+  juce_audio_plugin_client_ARA.cpp
+  juce_audio_plugin_client_LV2.cpp
+  juce_audio_plugin_client_Standalone.cpp
+  juce_audio_plugin_client_Unity.cpp
+  juce_audio_plugin_client_VST2.cpp
+  juce_audio_plugin_client_VST3.cpp
+  Building Custom Rule D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/CMakeLists.txt
+  aeq_arabic.vcxproj -> D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\Release\aeq_arabic.exe
+  test_dials.cpp
+  aeq_dials.vcxproj -> D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\Release\aeq_dials.exe
+  Building Custom Rule D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/CMakeLists.txt
+  test_layout.cpp
+  aeq_auto.vcxproj -> D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\Release\aeq_auto.exe
+  Building Custom Rule D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/CMakeLists.txt
+  Building Custom Rule D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/CMakeLists.txt
+  Building Custom Rule D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/CMakeLists.txt
+  test_listen.cpp
+  test_profile.cpp
+  test_live.cpp
+  aeq_bounds.vcxproj -> D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\Release\aeq_bounds.exe
+  aeq_cli.vcxproj -> D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\Release\aeq_cli.exe
+  aeq_layout.vcxproj -> D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\Release\aeq_layout.exe
+  Building Custom Rule D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/CMakeLists.txt
+  Building Custom Rule D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/CMakeLists.txt
+  Generating code
+  ui_shot.cpp
+  PluginProcessor.cpp
+  PluginEditor.cpp
+  ArabicText.cpp
+  Building Custom Rule D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/CMakeLists.txt
+  test_smooth.cpp
+  aeq_profile.vcxproj -> D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\Release\aeq_profile.exe
+  Building Custom Rule D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/CMakeLists.txt
+  test_stabilizer.cpp
+  aeq_stabilizer.vcxproj -> D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\Release\aeq_stabilizer.exe
+  Building Custom Rule D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/CMakeLists.txt
+  aeq_live.vcxproj -> D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\Release\aeq_live.exe
+  test_integration_stabilizer.cpp
+  Building Custom Rule D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/CMakeLists.txt
+  test_stack_small.cpp
+  aeq_stabilizer_chain.vcxproj -> D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\Release\aeq_stabilizer_chain.exe
+  Building Custom Rule D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/CMakeLists.txt
+  juce_audio_utils.cpp
+  test_core.cpp
+  juce_audio_processors.cpp
+  juce_audio_processors_ara.cpp
+  juce_audio_processors_lv2_libs.cpp
+  juce_gui_extra.cpp
+  juce_gui_basics.cpp
+  juce_graphics.cpp
+D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\_deps\juce-src\modules\juce_gui_basics\juce_gui_basics.cpp(61): warning : This version of JUCE does not use the splash screen, the flag JUCE_DISPLAY_SPLASH_SCREEN is ignored [D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\aeq_shot.vcxproj]
+  aeq_stack_small.vcxproj -> D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\Release\aeq_stack_small.exe
+  Building Custom Rule D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/CMakeLists.txt
+  aeq_smooth.vcxproj -> D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\Release\aeq_smooth.exe
+  test_threads.cpp
+  juce_graphics_Harfbuzz.cpp
+  aeq_tests.vcxproj -> D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\Release\aeq_tests.exe
+  aeq_threads.vcxproj -> D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\Release\aeq_threads.exe
+  test_render.cpp
+  PluginProcessor.cpp
+  PluginEditor.cpp
+  ArabicText.cpp
+  juce_events.cpp
+  juce_core.cpp
+  juce_audio_utils.cpp
+  juce_audio_processors.cpp
+  juce_audio_processors_ara.cpp
+  juce_audio_processors_lv2_libs.cpp
+  juce_gui_extra.cpp
+  juce_gui_basics.cpp
+  Building Custom Rule D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/CMakeLists.txt
+  juce_core_CompilationTime.cpp
+  juce_data_structures.cpp
+D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\_deps\juce-src\modules\juce_gui_basics\juce_gui_basics.cpp(61): warning : This version of JUCE does not use the splash screen, the flag JUCE_DISPLAY_SPLASH_SCREEN is ignored [D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\aeq_render.vcxproj]
+  juce_graphics.cpp
+  juce_audio_basics.cpp
+  juce_audio_formats.cpp
+  juce_audio_devices.cpp
+  juce_dsp.cpp
+  juce_graphics_Harfbuzz.cpp
+  test_when_it_stops.cpp
+  juce_events.cpp
+  aeq_when_it_stops.vcxproj -> D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\Release\aeq_when_it_stops.exe
+  juce_core.cpp
+  juce_graphics_Sheenbidi.c
+  juce_core_CompilationTime.cpp
+  juce_data_structures.cpp
+  aeq_shot.vcxproj -> D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\aeq_shot_artefacts\Release\aeq_shot.exe
+  juce_audio_basics.cpp
+  juce_audio_formats.cpp
+  juce_audio_devices.cpp
+  juce_dsp.cpp
+  juce_graphics_Sheenbidi.c
+  aeq_render.vcxproj -> D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\aeq_render_artefacts\Release\aeq_render.exe
+  Finished generating code
+  GeddoAEQ_Standalone.vcxproj -> D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\GeddoAEQ_artefacts\Release\Standalone\Geddo AEQ.exe
+  aeq_listen.vcxproj -> D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\plugin\build\Release\aeq_listen.exe
+  Building Custom Rule D:/a/AI-EQ-PLUGIN-VST/AI-EQ-PLUGIN-VST/plugin/CMakeLists.txt
+== acceptance gates ==
+
+===== GEDDO AEQ - acceptance gates =====
+
+[G1] biquad response
+  ok   peaking +6 dB at its centre                             6.000 (want 6.000 +-0.010)
+  ok   24 dB/oct HPF: -3 dB at the corner                     -3.010 (want -3.000 +-0.600)
+  ok   24 dB/oct HPF: >45 dB down two octaves below          -72.249 (want -48.000 +-10.000)
+  ok   high shelf -6 dB asymptote                             -5.921 (want -6.000 +-0.600)
+
+[G2] analyser
+  ok   white noise is flat over 0.5-8 kHz (spread)             0.000 (want 0.000 +-4.000)
+  ok   no pitch on noise                                       0.000 (want 0.000 +-1.000)
+  ok   YIN: 220 Hz source measured                           210.000 (want 220.000 +-13.200)
+
+[G3] fault detection on a synthetic take
+  (injected: +8 dB Q12 @3150, +7 dB shelf below 150, +4 dB @2800)
+  ok   detects the 3.15 kHz room resonance
+  ok   detects the missing low cut
+  ok   the harsh 2-4 kHz region is measured (+4 dB injected)    3.965 (want 4.000 +-1.500)
+  ok   and no fault is claimed for it - his own mixes span that range
+       resonance reported at 3044 Hz, correction -7.8 dB
+
+[G16] every problem line has its numbers substituted
+       5 problems, 0 with a leftover format character
+  ok   the faulty take produced problems at all
+  ok   no leftover %% in any report line
+
+[G8] envelope removes the singer from the number
+       250-700 Hz: raw drifts 32.26 dB between F0 150 and 220 Hz
+                   envelope drifts 2.98 dB
+  ok   the raw spectrum moves with the singer in the low midrange
+  ok   the envelope stays within 3 dB across a 0.55-octave pitch change
+  ok   the envelope cuts that dependence by more than 3x
+       600-3000 Hz over 1.2 octaves: raw 0.67 dB, envelope 8.85 dB (both fine; the raw one is used there)
+  ok   envelope is deterministic
+
+[G18] a UI trim changes the applied EQ, never the measurement
+       band 1: proposal -2.50 dB -> -5.50 dB after a -3 dB trim
+  ok   the trim reaches the applied cascade                   -3.000 (want -3.000 +-0.010)
+  ok   the measurement is untouched by the trim                0.000 (want 0.000 +-0.000)
+  ok   clearing the trim restores the proposal                -2.500 (want -2.500 +-0.010)
+
+[G4] correction effectiveness
+  ok   resonance band reduced by >3 dB                         8.244 (want 8.000 +-5.000)
+  ok   sub energy reduced by >6 dB (HPF)                      12.060 (want 12.000 +-8.000)
+  ok   HPF corner stays in a sane range
+       HPF 130 Hz, 3 corrective bands, 2 notches
+
+[G5] convergence over repeated passes
+       pass 1: proposes  13.50 dB, measured excess 14.91 dB RMS
+       pass 2: proposes  10.00 dB, measured excess 14.38 dB RMS
+       pass 3: proposes  10.00 dB, measured excess 13.73 dB RMS
+  ok   measured excess falls on every pass
+  ok   proposal never exceeds the configured caps             13.500 (want 31.500 +-31.500)
+
+[G6] determinism
+  ok   two runs produce identical output                       0.000 (want 0.000 +-0.000)
+
+[G22] the stereo path is the mono path, twice
+  ok   left and right are the same signal when the input is    0.000 (want 0.000 +-0.000)
+       172 Hz is -2.91 dB below 1 kHz through a 172 Hz 24 dB/oct high-pass
+  ok   a 172 Hz corner takes about 3 dB at 172 Hz             -2.912 (want -3.000 +-1.500)
+
+[G23] the level match cannot push the output over full scale
+  ok   a take at -0.26 dBFS stays inside full scale            0.787 (want 0.980 +-0.020)
+
+[G7] numerical safety
+  ok   silence in -> finite output
+  ok   0 dBFS sine does not blow up                            0.999 (want 1.000 +-0.300)
+
+[G21] the tilted take's report line carries numbers, not placeholders
+       bell: pole radius 0.993166, gain at 230 Hz 12.00 dB, take peak 1.404
+  ok   G27 the bell's poles are inside the unit circle
+  ok   G27 the bell is +12 dB at 230 Hz
+  ok   G27 the take's peak is a take's peak
+       4 problems, 0 low-end lines, 0 with a leftover format character
+  ok   no leftover %% in any report line of the tilted take
+
+[G25] the pitch readout, and its octave warning
+  ok   no measured pitch means no line, not '0 Hz'
+       sure:   196 Hz  ·  82%
+  ok   the line carries the measured frequency
+  ok   the line carries how much agreed
+  ok   a confident reading carries no warning
+       unsure: 196 Hz  ·  41%  -  OCTAVE?
+  ok   below 60% the line names the octave risk
+  ok   the warning boundary holds at 0.590000
+  ok   the warning boundary holds at 0.600000
+  ok   the warning boundary holds at 0.610000
+       the readout is a string built from a copy; no decision path sees it
+
+[G26] the live cut bar
+       after the pass:    120 Hz -> +0.0000 dB
+       after the pass:    250 Hz -> +0.0000 dB
+       after the pass:    500 Hz -> +0.0000 dB
+       after the pass:   1000 Hz -> +0.0000 dB
+       after the pass:    196 Hz -> +0.0000 dB
+       after the pass:   2500 Hz -> -0.5559 dB
+       after the pass:   6000 Hz -> +0.0000 dB
+  ok   a band is actually moving, so the guard below is being tested
+  ok   a card far from the moving band reads zero, not its neighbour's cut
+  ok   a card far from the moving band reads zero, not its neighbour's cut
+  ok   a card far from the moving band reads zero, not its neighbour's cut
+  ok   a card far from the moving band reads zero, not its neighbour's cut
+  ok   0 Hz reads zero
+  ok   the stabilizer bank exists, so 'nothing is moving' means something
+       10 stabilizer band(s), live cut at 196 Hz: 0.000 dB
+  ok   a cleared core has no live cut at all
+
+[G24] the product name in the header is two words, not one
+  ok   the advance counts the tracking once per glyph (JUCE does)  117.000 (want 117.000 +-0.001)
+  ok   the ink is one gap shorter than the advance           113.600 (want 113.600 +-0.001)
+  ok   the ink word starts after the accent word's advance plus the gap  127.000 (want 127.000 +-0.001)
+  ok   placing from the ink width leaves the words track*4 apart, not gap   13.600 (want 13.600 +-0.001)
+  ok   one glyph carries no tracking between glyphs
+
+===== 56 passed, 0 failed =====
+
+== Arabic marker direction ==
+
+===== GEDDO AEQ - the direction a string is shaped in =====
+
+  ok     a caption that begins with a figure is a strong LTR start (UAX #9 P2/P3)
+  ok     and so is a bare number
+  ok     and so is a name first
+  ok     an Arabic label is not: it starts the RTL path
+  ok     hasArabic sees an Arabic label
+  ok     and sees that a Latin caption is not Arabic
+  ok     and an empty string is neither
+  ok     a mixed line is still Arabic, which is why it must not be laid out as one run
+  ok     the marker caption carries no Arabic, so no bidi run can reorder it
+  ok     and its number stays against its unit: 285 Hz, not Hz 285
+  ok     every emitted problem id has a Latin graph name
+  ok     a marker caption with Arabic source label contains Latin text only
+  ok     a SeenNotCorrected marker stays in LTR order
+  ok     the SeenNotCorrected state remains visible in the marker
+  ok     every emitted problem id has a Latin graph name
+  ok     a marker caption with Arabic source label contains Latin text only
+  ok     a SeenNotCorrected marker stays in LTR order
+  ok     the SeenNotCorrected state remains visible in the marker
+  ok     every emitted problem id has a Latin graph name
+  ok     a marker caption with Arabic source label contains Latin text only
+  ok     a SeenNotCorrected marker stays in LTR order
+  ok     the SeenNotCorrected state remains visible in the marker
+  ok     every emitted problem id has a Latin graph name
+  ok     a marker caption with Arabic source label contains Latin text only
+  ok     a SeenNotCorrected marker stays in LTR order
+  ok     the SeenNotCorrected state remains visible in the marker
+  ok     every emitted problem id has a Latin graph name
+  ok     a marker caption with Arabic source label contains Latin text only
+  ok     a SeenNotCorrected marker stays in LTR order
+  ok     the SeenNotCorrected state remains visible in the marker
+  ok     every emitted problem id has a Latin graph name
+  ok     a marker caption with Arabic source label contains Latin text only
+  ok     a SeenNotCorrected marker stays in LTR order
+  ok     the SeenNotCorrected state remains visible in the marker
+  ok     every emitted problem id has a Latin graph name
+  ok     a marker caption with Arabic source label contains Latin text only
+  ok     a SeenNotCorrected marker stays in LTR order
+  ok     the SeenNotCorrected state remains visible in the marker
+  ok     every emitted problem id has a Latin graph name
+  ok     a marker caption with Arabic source label contains Latin text only
+  ok     a SeenNotCorrected marker stays in LTR order
+  ok     the SeenNotCorrected state remains visible in the marker
+  ok     every emitted problem id has a Latin graph name
+  ok     a marker caption with Arabic source label contains Latin text only
+  ok     a SeenNotCorrected marker stays in LTR order
+  ok     the SeenNotCorrected state remains visible in the marker
+  ok     every emitted problem id has a Latin graph name
+  ok     a marker caption with Arabic source label contains Latin text only
+  ok     a SeenNotCorrected marker stays in LTR order
+  ok     the SeenNotCorrected state remains visible in the marker
+  ok     every emitted problem id has a Latin graph name
+  ok     a marker caption with Arabic source label contains Latin text only
+  ok     a SeenNotCorrected marker stays in LTR order
+  ok     the SeenNotCorrected state remains visible in the marker
+  ok     every emitted problem id has a Latin graph name
+  ok     a marker caption with Arabic source label contains Latin text only
+  ok     a SeenNotCorrected marker stays in LTR order
+  ok     the SeenNotCorrected state remains visible in the marker
+  ok     every emitted problem id has a Latin graph name
+  ok     a marker caption with Arabic source label contains Latin text only
+  ok     a SeenNotCorrected marker stays in LTR order
+  ok     the SeenNotCorrected state remains visible in the marker
+  ok     mixed Arabic prose remains detectable
+  ok     Arabic prose beginning with a number still receives its RTL base mark
+  ok     a Latin caption gets NO right-to-left mark - the whole 1.2.86 bug
+  ok     nor does a bare figure
+  ok     an Arabic sentence that begins with a figure still gets one, which is why the mark exists (the Windows crash and the backwards report)
+  ok     a pure Arabic label gets none either: its first strong character already does it
+
+===== 68 passed, 0 failed =====
+
+== UI screenshot ==
+   -- window --
+[shot] start, mode window, output D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\dist\ui
+[shot] embedded Cairo typeface: loaded
+[shot] u8() of an Arabic literal gives: 062a 062e 0646 0629   (correct)
+[shot] the raw juce::String (const char*) path would have given 8 characters instead of 4
+[shot] typeface: Cairo, glyph for U+062A: 291
+[shot] probe plain image
+     wrote probe-plain.png (64 x 24, 101 bytes)
+[shot] probe embedded font
+     wrote probe-font.png (480 x 90, 263 bytes)
+[shot] editor constructed, before analysis
+[shot] window 1240x800 -> ui-empty-1240x800.png
+[shot] timer pumped
+[shot]   child 0 class aeq::ui::CurveView 23 80 1194 430
+[shot]   child 1 class juce::Slider 923 721 65 65
+[shot]   child 2 class juce::Label 0 0 0 0 HIDDEN
+[shot]   child 3 class juce::Slider 1119 721 65 65
+[shot]   child 4 class juce::Label 0 0 0 0 HIDDEN
+[shot]   child 5 class juce::Slider 728 721 65 65
+[shot]   child 6 class juce::Label 0 0 0 0 HIDDEN
+[shot]   child 7 class juce::ResizableCornerComponent 1222 782 18 18
+[shot] snapshot taken
+     wrote ui-empty-1240x800.png (1240 x 800, 180598 bytes)
+[shot] window 1024x700 -> ui-empty-1024x700.png
+[shot] timer pumped
+[shot]   child 0 class aeq::ui::CurveView 19 70 986 376
+[shot]   child 1 class juce::Slider 762 633 54 54
+[shot]   child 2 class juce::Label 0 0 0 0 HIDDEN
+[shot]   child 3 class juce::Slider 923 633 54 54
+[shot]   child 4 class juce::Label 0 0 0 0 HIDDEN
+[shot]   child 5 class juce::Slider 601 633 54 54
+[shot]   child 6 class juce::Label 0 0 0 0 HIDDEN
+[shot]   child 7 class juce::ResizableCornerComponent 1006 682 18 18
+[shot] snapshot taken
+     wrote ui-empty-1024x700.png (1024 x 700, 153634 bytes)
+[shot] analysis for the sealed shot
+[shot] analysis: 8 findings, 21.4 s, valid=1, settled=0, 0 bands
+[shot] stopped; the seal should be where the user left it
+[shot] window 1240x800 -> ui-1240x800.png
+[shot] timer pumped
+[shot]   child 0 class aeq::ui::CurveView 23 80 1194 430
+[shot]   child 1 class juce::Slider 923 721 65 65
+[shot]   child 2 class juce::Label 0 0 0 0 HIDDEN
+[shot]   child 3 class juce::Slider 1119 721 65 65
+[shot]   child 4 class juce::Label 0 0 0 0 HIDDEN
+[shot]   child 5 class juce::Slider 728 721 65 65
+[shot]   child 6 class juce::Label 0 0 0 0 HIDDEN
+[shot]   child 7 class juce::ResizableCornerComponent 1222 782 18 18
+[shot] snapshot taken
+     wrote ui-1240x800.png (1240 x 800, 271868 bytes)
+[shot] window 1024x700 -> ui-1024x700.png
+[shot] timer pumped
+[shot]   child 0 class aeq::ui::CurveView 19 70 986 376
+[shot]   child 1 class juce::Slider 762 633 54 54
+[shot]   child 2 class juce::Label 0 0 0 0 HIDDEN
+[shot]   child 3 class juce::Slider 923 633 54 54
+[shot]   child 4 class juce::Label 0 0 0 0 HIDDEN
+[shot]   child 5 class juce::Slider 601 633 54 54
+[shot]   child 6 class juce::Label 0 0 0 0 HIDDEN
+[shot]   child 7 class juce::ResizableCornerComponent 1006 682 18 18
+[shot] snapshot taken
+     wrote ui-1024x700.png (1024 x 700, 227456 bytes)
+[shot] seven bands, on purpose
+[shot] window 1024x700 -> ui-1.2.68-7-bands-1024x700.png
+[shot] timer pumped
+[shot]   child 0 class aeq::ui::CurveView 19 70 986 376
+[shot]   child 1 class juce::Slider 762 633 54 54
+[shot]   child 2 class juce::Label 0 0 0 0 HIDDEN
+[shot]   child 3 class juce::Slider 923 633 54 54
+[shot]   child 4 class juce::Label 0 0 0 0 HIDDEN
+[shot]   child 5 class juce::Slider 601 633 54 54
+[shot]   child 6 class juce::Label 0 0 0 0 HIDDEN
+[shot]   child 7 class juce::ResizableCornerComponent 1006 682 18 18
+[shot] snapshot taken
+     wrote ui-1.2.68-7-bands-1024x700.png (1024 x 700, 236889 bytes)
+[shot] window 1240x800 -> ui-1.2.68-7-bands-1240x800.png
+[shot] timer pumped
+[shot]   child 0 class aeq::ui::CurveView 23 80 1194 430
+[shot]   child 1 class juce::Slider 923 721 65 65
+[shot]   child 2 class juce::Label 0 0 0 0 HIDDEN
+[shot]   child 3 class juce::Slider 1119 721 65 65
+[shot]   child 4 class juce::Label 0 0 0 0 HIDDEN
+[shot]   child 5 class juce::Slider 728 721 65 65
+[shot]   child 6 class juce::Label 0 0 0 0 HIDDEN
+[shot]   child 7 class juce::ResizableCornerComponent 1222 782 18 18
+[shot] snapshot taken
+     wrote ui-1.2.68-7-bands-1240x800.png (1240 x 800, 283891 bytes)
+[shot] the graph is a child of the panel
+[shot]   ok   at seven bands every caption fits its card - index, mode word, gain and the Hz Q line - at every window size
+[shot] the decision line below 100 Hz: 582 accent px (a drawn low cut puts the curve through that strip)
+[shot]   ok   the low cut is drawn: the decision line runs below 100 Hz
+[shot] done
+   -- components --
+[shot] start, mode components, output D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\dist\ui
+[shot] embedded Cairo typeface: loaded
+[shot] u8() of an Arabic literal gives: 062a 062e 0646 0629   (correct)
+[shot] the raw juce::String (const char*) path would have given 8 characters instead of 4
+[shot] typeface: Cairo, glyph for U+062A: 291
+[shot] probe plain image
+     wrote probe-plain.png (64 x 24, 101 bytes)
+[shot] probe embedded font
+     wrote probe-font.png (480 x 90, 263 bytes)
+[shot] analysis: 8 findings, 21.4 s, valid=1, settled=0, 0 bands
+[shot] curve view
+     wrote ui-curve.png (846 x 526, 81838 bytes)
+[shot] done
+   -- report --
+[shot] start, mode report, output D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\dist\ui
+[shot] embedded Cairo typeface: loaded
+[shot] u8() of an Arabic literal gives: 062a 062e 0646 0629   (correct)
+[shot] the raw juce::String (const char*) path would have given 8 characters instead of 4
+[shot] typeface: Cairo, glyph for U+062A: 291
+[shot] probe plain image
+     wrote probe-plain.png (64 x 24, 101 bytes)
+[shot] probe embedded font
+     wrote probe-font.png (480 x 90, 263 bytes)
+[shot] analysis: 8 findings, 21.4 s, valid=1, settled=0, 0 bands
+[shot]   badge:  SCANNING ALL
+[shot]   strip:  ACTIVE 21 s
+[shot]   layers: 
+[shot]   auto:   SCANS UNTIL YOU STOP IT  ·  23 s TAKE
+[shot]   footer: Hearing the whole take - 2 bands so far. It decides at the end.
+[shot]   ok   the panel has a string to draw: "SCANNING ALL"
+[shot]   ok   the panel has a string to draw: "ACTIVE 21 s"
+[shot]   ok   the panel has a string to draw: "SCANS UNTIL YOU STOP IT  ·  23 s TAKE"
+[shot]   ok   the panel has a string to draw: "Hearing the whole take - 2 bands so far. It decides at the end."
+[shot]   ok   the layer readout is either absent (no decision yet) or a real measurement
+[shot]   ok   the badge says which of the three states the pass is in
+[shot]   ok   the footer sentence carries a number, not only a description
+[shot]   ok   the footer sentence fits the box that draws it
+[shot]   ok   minimum TAKE counter copy is present as the rendered suffix
+[shot]   ok   minimum TAKE text width fits its actual tracked draw box
+[shot]   ok   minimum TAKE ink does not intersect the header buttons
+[shot]   ok   minimum ACTIVE counter copy is present in the rendered strip
+[shot]   ok   minimum ACTIVE text width fits its actual tracked draw box
+[shot]   ok   minimum ACTIVE text does not intersect OFF/BAND/DELTA buttons
+[shot]   ok   minimum width gate rejects an oversized copied TAKE line
+[shot]   ok   minimum width gate rejects an oversized copied ACTIVE line
+[shot]   counter minimum: TAKE=35.3/349.0 px, ACTIVE=49.2/433.3 px
+[shot]   ok   design TAKE counter copy is present as the rendered suffix
+[shot]   ok   design TAKE text width fits its actual tracked draw box
+[shot]   ok   design TAKE ink does not intersect the header buttons
+[shot]   ok   design ACTIVE counter copy is present in the rendered strip
+[shot]   ok   design ACTIVE text width fits its actual tracked draw box
+[shot]   ok   design ACTIVE text does not intersect OFF/BAND/DELTA buttons
+[shot]   ok   design width gate rejects an oversized copied TAKE line
+[shot]   ok   design width gate rejects an oversized copied ACTIVE line
+[shot]   counter design: TAKE=41.1/407.0 px, ACTIVE=58.0/537.3 px
+[shot]   ok   maximum TAKE counter copy is present as the rendered suffix
+[shot]   ok   maximum TAKE text width fits its actual tracked draw box
+[shot]   ok   maximum TAKE ink does not intersect the header buttons
+[shot]   ok   maximum ACTIVE counter copy is present in the rendered strip
+[shot]   ok   maximum ACTIVE text width fits its actual tracked draw box
+[shot]   ok   maximum ACTIVE text does not intersect OFF/BAND/DELTA buttons
+[shot]   ok   maximum width gate rejects an oversized copied TAKE line
+[shot]   ok   maximum width gate rejects an oversized copied ACTIVE line
+[shot]   counter maximum: TAKE=57.5/572.0 px, ACTIVE=78.7/779.8 px
+[shot]   counter gate: TAKE and ACTIVE measured at minimum/design/maximum; no clipping or button intersections
+     wrote ui-product.png (1240 x 800, 261762 bytes)
+[shot]   ok   the take produced at least one problem for the panel to report
+[shot]   problems: 8, seen-not-corrected: 2
+[shot]   marker: 0 Hz  Rumble
+[shot]   marker: 0 Hz  DC Offset
+[shot]   marker: 285 Hz  Boom
+[shot]   marker: 368 Hz  Mud
+[shot]   marker: 665 Hz  Box  (not corrected)
+[shot]   ok   a problem the curve does not fix says so in its own marker, not only in a component the panel does not build
+[shot]   marker: 1208 Hz  Resonance  (not corrected)
+[shot]   ok   a problem the curve does not fix says so in its own marker, not only in a component the panel does not build
+[shot]   marker: 0 Hz  Clipping
+[shot]   marker: 0 Hz  Noise
+[shot]   ok   a learning pass shows the panel's dry-signal sentence
+[shot]   sentence 62 83 254 19   readout 642 55 407 23
+[shot]   ok   the dry-signal sentence does not overlap the line readout beside it
+[shot]   ok   the dry-signal sentence ends inside the window
+[shot]   ok   the sentence starts below the header block, not inside it
+[shot]   ok   and it stays inside the hero block that owns the row
+[shot]   ok   listen off: there is no banner (an always-on warning is not a warning)
+[shot]   ok   listen off: and the banner's box is empty too
+[shot]   ok   listen off: OFF is the lit key
+[shot]   ok   listen off: neither DELTA nor BAND is lit
+[shot]   ok   listen off: the panel says you hear the processed take
+[shot]   delta banner: LISTENING TO THE CORRECTION - NOT THE TAKE
+[shot]   ok   listen delta: the banner appears
+[shot]   ok   listen delta: and it says you are not hearing the take
+[shot]   ok   listen delta: DELTA is the lit key
+[shot]   ok   listen delta: the banner has a box to draw in
+[shot]   banner ink 229.5 px in a 1138.0 px box
+[shot]   ok   listen delta: the banner's words fit inside its own box
+[shot]   ok   listen delta: the banner is inside the hero block, not over the header
+[shot]   ok   listen delta: the banner does not cover the line readout
+[shot]   ok   listen delta: the banner does not cover the dry-signal sentence
+[shot]   ok   listen delta: the banner does not cover the legend
+[shot]   ok   listen delta: the banner does not sit on the clamp
+[shot]   band banner: LISTENING TO BAND 01 ONLY - NOT THE TAKE
+[shot]   ok   listen band 1: the banner names the band's number
+[shot]   ok   listen band 1: and says you are not hearing the take
+[shot]   ok   listen band: BAND is the lit key
+[shot]   ok   listen back off: the banner is gone
+[shot]   ok   all three listen keys have a box at 1240x800
+[shot]   ok   the listen keys do not overlap each other
+[shot]   ok   the listen keys do not overlap the clamp
+[shot]   ok   the delta key's centre hits the delta key
+[shot]   ok   the off key's centre hits the off key
+[shot]   ok   the listen keys do not cover the legend
+     wrote ui-listen.png (1240 x 800, 266500 bytes)
+[shot] ===== report: 65 passed, 0 failed =====
+[shot] done
+   -- controls --
+[shot] start, mode controls, output D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\dist\ui
+[shot] embedded Cairo typeface: loaded
+[shot] u8() of an Arabic literal gives: 062a 062e 0646 0629   (correct)
+[shot] the raw juce::String (const char*) path would have given 8 characters instead of 4
+[shot] typeface: Cairo, glyph for U+062A: 291
+[shot] probe plain image
+     wrote probe-plain.png (64 x 24, 101 bytes)
+[shot] probe embedded font
+     wrote probe-font.png (480 x 90, 263 bytes)
+[shot] analysis: 8 findings, 21.4 s, valid=1, settled=0, 0 bands
+[shot]   ok   the clamp can be hit by a pointer
+[shot]   ok   the bypass can be hit by a pointer
+[shot]   ok   the reset can be hit by a pointer
+[shot]   ok   the RESTORE can be hit by a pointer
+[shot]   ok   the MATCH can be hit by a pointer
+[shot]   ok   the strength dial can be hit by a pointer
+[shot]   ok   the auto-stop dial can be hit by a pointer
+[shot]   ok   the stabilizer dial can be hit by a pointer
+[shot]   ok   eight controls are on the panel and each one is reachable
+[shot]   ok   the clamp is findable
+[shot]   ok   clicking the clamp seals the take
+[shot]   ok   clicking it again opens the take
+[shot]   ok   opening a take starts the analysis again (it did not before 1.2.18)
+[shot]   ok   bypass goes on and comes back off
+[shot]   ok   reset after a stop puts the plugin back to listening
+[shot]   ok   and it is not left sealed
+[shot]   ok   and the take it had heard is gone, on the counter the panel reads
+[shot]   ok   the strength dial follows the strength parameter
+[shot]   ok   the auto-stop dial is attached to auto-stop, not to the trust threshold
+[shot]   ok   a chip's band takes a trim
+[shot]   ok   and the same chip returns the solver's answer
+[shot]   ok   space stops the pass, like the clamp
+[shot]   ok   and the panel says what the key just did
+[shot] analysis: 8 findings, 21.4 s, valid=1, settled=0, 0 bands
+[shot]   ok   a relearn really does empty the take
+[shot]   ok   reopening the project restores the sealed decision
+[shot]   ok   and the same number of bands comes back with it
+[shot]   ok   on the same frequencies, to the hertz
+[shot]   ok   the take that was saved had been sealed in the first place
+[shot] analysis: 8 findings, 21.4 s, valid=1, settled=0, 0 bands
+[shot]   ok   there is a sealed take to escape from
+[shot]   ok   escape is handled, not swallowed
+[shot]   ok   escape opens the sealed take
+[shot]   ok   and the plugin is listening again, not idle
+[shot]   ok   and the panel says so, so the key does not look like it did nothing
+[shot]   ok   pressing it again does not seal anything behind your back
+[shot]   ok   and an unclaimed key is passed on, not eaten
+[shot]   ok   the strength parameter is reachable by name
+[shot]   ok   the strength dial reports where it is
+[shot]   ok   the wheel moves the strength dial
+[shot]   ok   and upward is more, not less
+[shot]   ok   and the same wheel over the bare field changes nothing
+[shot]   ok   the graph is a component of the panel, not a picture
+[shot]   ok   and there is a handle on it to take hold of
+[shot]   ok   the panel's sentence fits the row it is drawn in
+[shot]   ok   and so do all eight states the copy module can be in, in one of its two forms
+[shot] analysis: 8 findings, 21.4 s, valid=1, settled=0, 0 bands
+[shot]   ok   while it listens the header says it is scanning, with a number: SCANNING ALL
+[shot]   ok   and the take bar labels analyzer-gated ACTIVE seconds distinctly: ACTIVE 21 s
+[shot]   ok   nothing is committed yet, so there is no layer line to read
+[shot]   ok   and the pass is sealed where it was stopped
+[shot]   ok   so the header says SCANNED, not SCANNING: SCANNED
+[shot]   ok   and how much ACTIVE-gated audio it kept: ACTIVE 21 s
+[shot]   ok   the panel answers static-or-dynamic in one line: STATIC 2  ·  DYNAMIC 0  ·  STILL
+[shot]   ok   sealed by hand, the line does not claim the dial ended it: AUTO: GAIN
+[shot]   ok   with the auto-stop dial at 90 s the open pass states the rule: SCANS TO 90 s, THEN STOPS ITSELF  ·  67 s LEFT
+[shot]   ok   with the dial OFF the line names the real stopper, not a cap that is not there: SCANS UNTIL YOU STOP IT  ·  23 s TAKE
+[shot]   ok   the scan badge sits left of the reference pill, not under it
+[shot]   ok   and right of the name, with room to breathe
+[shot]   ok   and above the tagline, not through it
+[shot]   ok   the scan badge holds its word with the tracking it is drawn with: word 148.5 px in 169.4 px of pill
+[shot]   ok   the word sits in the pill with air on both sides, not against one border: 10.5 px each side
+[shot]   ok   the automatic line does not run into the tagline or the badge
+[shot]   ok   the static/dynamic line does not sit under the clamp you press
+[shot]   ok   and at every position the clamp can ride to - clear at all 25 points, collisions: 0
+[shot]   ok   the strip legend ends inside the panel
+[shot]   ok   and the sentence beside it fits between the scan strip and the legend at every window size - they are laid out from one measurement
+[shot]   ok   the strip legend has room for all four keys - the stripes are named too; needs 347.2 px of 396.6
+[shot]   ok   and it stays inside the window
+[shot]   ok   the bypass key sits inside the panel's corner
+[shot]   ok   the reset key sits inside the panel's corner
+[shot]   ok   the static/dynamic readout ends inside the plate, not on its border
+[shot]   ok   the strip's legend ends inside the plate, not on its border
+[shot]   ok   the plate's right inset is at least 8 px
+[shot]   ok   the strength dial clears the plate's corner and its bottom edge
+[shot]   ok   the auto-stop dial clears the plate's corner and its bottom edge
+[shot]   ok   the stabilizer dial clears the plate's corner and its bottom edge
+[shot]   ok   each footer dial clears its neighbour's label at 1240x800
+[shot]   ok   each footer dial clears its neighbour's label at 1024x700
+[shot]   ok   each footer dial clears its neighbour's label at 940x620
+[shot]   ok   with nothing refused there is no SEAL ANYWAY box to press by accident
+[shot]   ok   the clamp is findable before the refusal stage
+[shot]   ok   stage: the take is open before the seal is tested
+[shot]   ok   a take the analyser heard seals with one press
+[shot]   ok   ... and no override box is offered when nothing was refused
+[shot]   ok   stage: the take is open for the refusal test
+[shot] [shot] refusal state: asked=1 coverage=0.31 frozen=0 valid=1 delivered=1247744 seen=1247744 refused=1
+[shot]   ok   the harness can put the panel in the refused state it must draw
+[shot]   ok   a refused seal draws a SEAL ANYWAY box
+[shot]   ok   the override is reachable by the editor's own hit test
+[shot]   ok   the override does not sit on the clamp - one thumb, two verbs
+[shot]   ok   stage: the pass is open while refused
+[shot]   ok   SEAL ANYWAY seals the pass it was offered on
+[shot]   ok   ... and the box goes away once there is nothing left to override
+[shot]   ok   RESTORE and MATCH fit inside their keys at 1240x800
+[shot]   ok   RESTORE and MATCH fit inside their keys at 1024x700
+[shot]   ok   RESTORE and MATCH fit inside their keys at 940x620
+[shot]   ok   RESTORE is the wider mode word, which is what the layout assumes
+[shot] controls: 94 passed, 0 failed
+[shot] done
+   -- register --
+[shot] start, mode register, output D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\dist\ui
+[shot] embedded Cairo typeface: loaded
+[shot] u8() of an Arabic literal gives: 062a 062e 0646 0629   (correct)
+[shot] the raw juce::String (const char*) path would have given 8 characters instead of 4
+[shot] typeface: Cairo, glyph for U+062A: 291
+[shot] probe plain image
+     wrote probe-plain.png (64 x 24, 101 bytes)
+[shot] probe embedded font
+     wrote probe-font.png (480 x 90, 263 bytes)
+
+===== every box against every other box =====
+   the product's copy is Arabic-first: there is no language switch, so the
+   Arabic sentences ARE the long-text case.  What changes the layout is the
+   STATE - the widest real sentence is 'SEALED ANYWAY' in the pill and the
+   band banner - so both states are run at every size.
+pass [design 1240x800 / learning + delta] the exact take-summary text fits its measured lane
+pass [design 1240x800 / learning + delta] the take-summary ink has its own registry box
+pass [design 1240x800 / learning + delta] the take-summary stops before OFF, with a pixel of air
+pass [design 1240x800 / learning + delta] the registry is populated
+pass [design 1240x800 / learning + delta] no two boxes share more than an edge (0 pairs)
+pass [design 1240x800 / learning + delta] every box is registered (20)
+pass [design 1240x800 / sealed-anyway + band] the exact take-summary text fits its measured lane
+pass [design 1240x800 / sealed-anyway + band] the take-summary ink has its own registry box
+pass [design 1240x800 / sealed-anyway + band] the take-summary stops before OFF, with a pixel of air
+pass [design 1240x800 / sealed-anyway + band] the registry is populated
+pass [design 1240x800 / sealed-anyway + band] no two boxes share more than an edge (0 pairs)
+pass [design 1240x800 / sealed-anyway + band] every box is registered (20)
+pass [minimum 1000x660 / learning + delta] the exact take-summary text fits its measured lane
+pass [minimum 1000x660 / learning + delta] the take-summary ink has its own registry box
+pass [minimum 1000x660 / learning + delta] the take-summary stops before OFF, with a pixel of air
+pass [minimum 1000x660 / learning + delta] the registry is populated
+pass [minimum 1000x660 / learning + delta] no two boxes share more than an edge (0 pairs)
+pass [minimum 1000x660 / learning + delta] every box is registered (20)
+pass [minimum 1000x660 / sealed-anyway + band] the exact take-summary text fits its measured lane
+pass [minimum 1000x660 / sealed-anyway + band] the take-summary ink has its own registry box
+pass [minimum 1000x660 / sealed-anyway + band] the take-summary stops before OFF, with a pixel of air
+pass [minimum 1000x660 / sealed-anyway + band] the registry is populated
+pass [minimum 1000x660 / sealed-anyway + band] no two boxes share more than an edge (0 pairs)
+pass [minimum 1000x660 / sealed-anyway + band] every box is registered (20)
+pass [maximum 1800x1200 / learning + delta] the exact take-summary text fits its measured lane
+pass [maximum 1800x1200 / learning + delta] the take-summary ink has its own registry box
+pass [maximum 1800x1200 / learning + delta] the take-summary stops before OFF, with a pixel of air
+pass [maximum 1800x1200 / learning + delta] the registry is populated
+pass [maximum 1800x1200 / learning + delta] no two boxes share more than an edge (0 pairs)
+pass [maximum 1800x1200 / learning + delta] every box is registered (20)
+pass [maximum 1800x1200 / sealed-anyway + band] the exact take-summary text fits its measured lane
+pass [maximum 1800x1200 / sealed-anyway + band] the take-summary ink has its own registry box
+pass [maximum 1800x1200 / sealed-anyway + band] the take-summary stops before OFF, with a pixel of air
+pass [maximum 1800x1200 / sealed-anyway + band] the registry is populated
+pass [maximum 1800x1200 / sealed-anyway + band] no two boxes share more than an edge (0 pairs)
+pass [maximum 1800x1200 / sealed-anyway + band] every box is registered (20)
+pass every box is inside its row and inside the window
+   row 0: content 485 px of 963, slack 478 px at this window
+   row 2: content 857 px of 963, slack 106 px at this window
+   row 1: content 946 px of 963, slack 17 px at this window
+     wrote ui-register.png (1000 x 660, 152510 bytes)
+   wrote D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\dist\ui\ui-register.png
+
+===== 37 passed, 0 failed =====
+[shot] done
+   rendered: ui-1.2.68-7-bands-1024x700.png, ui-1.2.68-7-bands-1240x800.png, ui-1024x700.png, ui-1240x800.png, ui-curve.png, ui-empty-1024x700.png, ui-empty-1240x800.png, ui-listen.png, ui-product.png, ui-register.png
+== thread contract ==
+
+===== GEDDO AEQ - thread contract =====
+  ok    audio thread survived 600 blocks
+  ok   no data race reported between audio, analysis and editor
+  ok   reset and restore are requests, never writes to the live cascade
+
+===== 3 passed, 0 failed =====
+
+== hostile host ==
+
+===== GEDDO AEQ - hostile host =====
+
+[1] block bigger than prepareToPlay was told
+  ok     finite output for a 8192-sample block
+  ok     the analyser saw every one of the 8192 samples
+
+[2] a different block size on every callback
+  ok     survives 270 callbacks of changing sizes, analysis running
+
+[3] mono in, mono out
+  ok     a null right channel is not dereferenced
+
+[4] prepare() again mid-playback at 96 kHz, then back
+  ok     four sample-rate changes with audio in between
+
+[5] reset between blocks, and 0 / negative sample counts
+  ok     0 and negative counts are a no-op, reset is safe
+
+[6] the message thread holds the analyser while a block arrives
+  ok     a busy analyser never blocks or corrupts the audio thread
+
+[7] no sample is silently dropped when the block is chunked
+       48000 samples analysed of 48000 delivered
+  ok     one second in, all of it analysed
+
+[8] one non-finite sample does not take the channel with it
+  ok     8a. the take committed a real decision, so the chain is in the path
+       NaN: healed after 0 blocks; out/in rms = 94.7%; non-finite 0/0
+       stage energy before -> after the poison:
+         eq 0.358 -> 0 | hpf 0.179 -> 0.104 | deEss 0 -> 0
+         tracked 0 -> 0 | stab 6.34 -> 4.76 | levelMatch 0.429 -> 0.337
+         state at the instant the guard ran: 0 (zero = every stage cleared)
+         state at the end of that block: 5.2 (the recovery already refilled it)
+         the guard ran 1 time(s) on this block
+  ok     8f. the stages were carrying signal before the poison (so 8g is not zero by doing nothing)
+  ok     8g. every stage is back to one block of signal: eq, hpf, de-esser, tracked, stabilizer, level match
+  ok     8b. the channel comes back with audio in it, not merely finite
+  ok     8c. ... within a block or two, not after a manual reset
+  ok     8d. the committed decision is still the one that was committed
+  ok     8a. the take committed a real decision, so the chain is in the path
+       Inf: healed after 0 blocks; out/in rms = 94.7%; non-finite 0/0
+       stage energy before -> after the poison:
+         eq 0.358 -> 0 | hpf 0.179 -> 0.104 | deEss 0 -> 0
+         tracked 0 -> 0 | stab 6.34 -> 4.76 | levelMatch 0.429 -> 0.337
+         state at the instant the guard ran: 0 (zero = every stage cleared)
+         state at the end of that block: 5.2 (the recovery already refilled it)
+         the guard ran 1 time(s) on this block
+  ok     8f. the stages were carrying signal before the poison (so 8g is not zero by doing nothing)
+  ok     8g. every stage is back to one block of signal: eq, hpf, de-esser, tracked, stabilizer, level match
+  ok     8b. the channel comes back with audio in it, not merely finite
+  ok     8c. ... within a block or two, not after a manual reset
+  ok     8d. the committed decision is still the one that was committed
+  ok     8a. the take committed a real decision, so the chain is in the path
+       NaN in the other channel: healed after 0 blocks; out/in rms = 94.7%; non-finite 0/0
+       stage energy before -> after the poison:
+         eq 0.358 -> 0 | hpf 0.179 -> 0.104 | deEss 0 -> 0
+         tracked 0 -> 0 | stab 6.34 -> 4.76 | levelMatch 0.429 -> 0.337
+         state at the instant the guard ran: 0 (zero = every stage cleared)
+         state at the end of that block: 5.2 (the recovery already refilled it)
+         the guard ran 1 time(s) on this block
+  ok     8f. the stages were carrying signal before the poison (so 8g is not zero by doing nothing)
+  ok     8g. every stage is back to one block of signal: eq, hpf, de-esser, tracked, stabilizer, level match
+  ok     8b. the channel comes back with audio in it, not merely finite
+  ok     8c. ... within a block or two, not after a manual reset
+  ok     8d. the committed decision is still the one that was committed
+       learning with one bad sample: analysed 7.2 s, bands 2
+  ok     8e. one bad sample does not stop the measurement that follows it
+
+[9] the guard does not edit audio that has nothing wrong with it
+       worst |out - in| while learning: 0.0e+00
+  ok     9a. a clean take is still bit-exact while the plugin learns
+
+[10] an off-line render reaches the analyser whole
+       delivered 960000 samples, analyser saw 960000 (100.0 %), dropped 0
+  ok     10a. every sample of the render reached the analyser
+  ok     10b. the ring never had to drop anything
+  ok     10c. the published coverage agrees: the take was heard whole
+       no drain during the render: coverage 6.8 %, dropped 894464 samples (18.6 s)
+  ok     10d. a render nobody drained reports a shortfall, not success
+  ok     10e. ... and the ring's own drop counter is where it comes from
+
+[11] moving the low cut is a slide, not a tick
+       third difference at the change 2.89e-05, steady 6.11e-08 (x472)
+  ok     11a. a corner move runs a crossfade, not a coefficient swap
+  ok     11b. the change is smooth: under 2000x the steady-state third difference
+  ok     11c. the filter ends on the corner it was asked for
+  ok     11d. ... and the fade finishes
+       after a full take, the guard sees 0 of stage state; one poisoned block -> 0
+  ok     11e. a poisoned block clears every stage the chain is carrying (read inside the guard)
+  ok     11f. the guard is what ran - not a reset somewhere else
+  ok     11g. nothing non-finite survives in the stabilizer's own state
+  ok     11h. the low cut holds state in both sections of a crossfade
+  ok     11i. the low cut's clear empties the section it is leaving, not just the one it entered
+  ok     11j. the de-esser holds state after 10 ms of sibilance
+  ok     11k. the de-esser's clear empties its detectors and envelope
+  ok     11l. a tracked band holds state after 10 ms of a voice
+  ok     11m. the tracked band's clear empties both channels and the vote
+       each filter, driven then cleared: low cut ok, de-esser ok, tracked ok
+  ok     11n. a first corner seeds the memory and starts no crossfade
+       the corner move adds, as a multiple of the waveform's own step:
+         60 Hz 0.99x   90 Hz 1.05x   120 Hz 1.18x   (bar: 2.00x)
+  ok     11o. the corner move adds no more than 2x the natural step (60 Hz)
+  ok     11p. ... the same at 90 Hz
+  ok     11q. ... and at 120 Hz, where the corner lands on a boomy take
+       card says +2.16 dB at   1208 Hz [SeenNotCorrected q1.5], the curve does +2.16 dB (err 0.00)
+       card says +1.59 dB at   9000 Hz [AddAir q0.7], the curve does +1.59 dB (err 0.00)
+       2 claim(s) checked, 0 wrong by more than 1 dB (measured f0 190.0 Hz)
+  ok     11r. the card makes at least one claim this can check
+  ok     11s. every number the card prints is within 1 dB of what the curve applies
+       1 row(s) say 'seen, not corrected';  0 cut(s) whose net is a lift
+  ok     11t. no committed notch is inside the 0.5 dB floor of the curve it lives in
+  ok     11u. a resonance the finished curve does not cut is reported as seen, not corrected
+  ok     11v. no row describes a cut with a curve that lifts at that frequency
+       uncommitted pass: max |out - in| = 0.000e+00 over 2.0 s
+  ok     11w. a pass that was never committed holds no decision
+  ok     11x. and the audio is bit-identical: an export taken now is the dry take
+  ok     11y. the panel knows the signal path is bypassed while learning
+  ok     11z. and it says so, in words, rather than only in the pill's word LEARNING
+  ok     11z2. OPEN is not bypassed: the committed decision is still in the path
+  ok     11z3. and the panel says nothing about a dry signal, because there is none
+  ok     11aa. Up moves the selected trim up
+  ok     11ab. Shift+Up moves it 5 dB, so crossing the range does not take 24 presses
+  ok     11ac. Down moves it down
+  ok     11ad. Left and Right choose the band
+  ok     11ae. Delete puts the trim back to zero
+  ok     11af. a key with no meaning is not swallowed - the host still gets it
+  ok     11ag. 40 coarse presses stop at +12 dB, the drag's own limit
+  ok     11ag2. ... and at -12 dB going down
+  ok     11ah. Delete is exact, not a small step toward zero
+  ok     11ah2. the band selection wraps at both ends
+  ok     11ah3. and with no bands there is nothing to select
+  ok     11ah4. a trim change has a sentence to show
+  ok     11ah5. so does a selection change
+  ok     11ah6. a band describes itself as actionable, with its frequency and trim
+  ok     11ah7. Tab has somewhere to go: the focus order is not empty
+  ok     11ah8. focus order reaches the clamp
+  ok     11ah8. focus order reaches the bypass
+  ok     11ah8. focus order reaches the amount
+  ok     11ah8. focus order reaches the reference
+  ok     12a. the threshold is a named 50 %, not a number inside a condition
+  ok     12b. 31 % of the take is refused
+       refusal: "Only 31% of the take reached the analysis (288000 samples dropped). Sealing needs 50%: the correction would be solved from a fraction of what you played."
+       word:    "TOO LITTLE HEARD 31%"
+  ok     12c. the sentence carries both numbers - what it heard and what it needs
+  ok     12d. ... and the drops, because that is the number that explains it
+  ok     12e. the short form says the same thing, in the row it has to fit
+  ok     12f. exactly 50 % seals
+  ok     12g. 49 % is refused
+  ok     12h. an empty pass is not refused - there is nothing to be short of
+  ok     12i. a sealed pass is not refused again: the clamp means OPEN there
+  ok     12j. a forced seal says so, instead of wearing an ordinary SEALED BY YOU
+  ok     12k. ... and the sub-line carries the coverage it was sealed on
+  ok     12l. the ordinary seal is unchanged - the override is not every seal
+       after a mid-take relearn: delivered 229888, seen 229888, coverage 100.0%
+  ok     12m. a relearn mid-take does not make the coverage report a shortfall
+  ok     12n. ... and nothing was dropped: the two numbers still describe one take
+
+===== 94 passed, 0 failed =====
+
+   aeq_bounds exit: 0
+== audio smoothness ==
+
+===== GEDDO AEQ - is the audio path smooth? =====
+
+  bands applied: 9, settled: yes, analysed 2.1 s
+
+  ok     the audio thread never touches the heap
+  ok     no click: biggest step is a slope, not a jump (5.11e-01 per sample)
+  ok     no hole: the worst 10 ms drop against the input is -1.01 dB
+  ok     a correction was being applied while all this ran
+       block time: p50 0.144 ms, p99 0.172 ms, worst 0.219 ms, average 0.102 ms over 1125 blocks (budget 10.7 ms)
+  ok     99 % of blocks leave 8.7 ms of headroom: p99 0.172 ms
+  ok     no block ever overran the buffer: worst block 0.219 ms
+
+===== 6 passed, 0 failed =====
+
+   aeq_smooth exit: 0
+== automatic by default ==
+
+===== GEDDO AEQ - does it do the job by itself? =====
+
+[1] a dry vocal, no editor, no clicks
+       take peak 1.413
+  ok     the take is a take, not a runaway filter
+  ok     it reached a decision at all
+  ok     it settled by itself after 10.8 s of playback (8 s of sung audio)
+  ok     the state says: applied, not still guessing
+  ok     bands are in the signal path
+  ok     it chose a low cut on its own: 118 Hz
+  ok     the output is not the input: 0.00 dB overall change
+  ok     and it can say why, in words
+       4 bands, HPF 118 Hz, 4 findings
+
+[2] it keeps listening after it has decided
+  ok     still settled on the longer take
+  ok     it kept analysing after settling: 16.1 s of audio
+
+[3] not a preset in disguise
+  ok     both takes got a decision
+  ok     a 150 Hz voice and a 260 Hz voice get different low cuts
+       150 Hz voice: HPF 87, 3 bands | 260 Hz voice: HPF 155, 3 bands
+
+[3b] the plugin's own setting: the person stops it
+  ok     3b. after 60 s of voice it is still listening - it does not stop itself
+  ok     3b. ... but it says the measurement is trusted
+  ok     3b. and nothing has been applied (worst |diff| 0.0e+00)
+       51.0 s heard, 2 bands waiting, auto-stop 0 s
+
+[4] the one control it does have
+  ok     bypassed audio comes out untouched (max |diff| 0.0e+00)
+
+===== 16 passed, 0 failed =====
+
+   aeq_auto exit: 0
+== listen mode ==
+
+===== listen mode =====
+  take: 768000 samples, peak 0.406, all finite: yes
+  ok   the synthetic take is finite everywhere
+  ok   the synthetic take peaks between 0.05 and 1.0 - a take, not a clipping test
+
+[R1] off is bit-identical
+  ok   two runs with listen untouched agree exactly                  0.0000 (want 0.0000 +-0.0000)
+       the take's decision: 8 band(s)
+  ok   listen on, then off, restores the samples exactly (tail)      0.0000 (want 0.0000 +-0.0000)
+       whole-take difference after a re-solve: 0.00e+00
+
+[R2] delta == wet - dry
+  ok   delta + dry == processed, sample for sample                   0.0000 (want 0.0000 +-0.0001)
+       cos(delta, dry) = -0.6543   cos(delta, processed) = 0.6630
+  ok   delta is not the dry take wearing a hat
+  ok   delta is not the processed take either
+  ok   delta is uncorrelated with the voice it was measured against
+
+[R3] solo is one band's move
+       decision has 8 band(s)
+  ok   the take produced at least two bands for the solo to choose between
+  ok   solo(0) == dry + band 0's own biquad                          0.0000 (want 0.0000 +-0.0000)
+       solo and the full chain differ by up to 0.8435
+  ok   a solo is not the whole chain
+  ok   an out-of-range solo keeps its index visible instead of silently soloing 0
+  ok   solo with no band selected is Off, not silence
+
+[R6] listening changes no decision
+       bands before: 8, after: 8
+       largest gain difference: 6.404e-11 dB
+  ok   every band is identical after a delta pass and a solo pass
+  ok   the decision's own band count is unchanged
+  ok   and the mode ended where it was asked to
+
+[R7] the listen path allocates nothing
+  ok   the solo cascade is a fixed array, not a vector
+       (the allocation proof itself lives in aeq_smooth, which counts
+        heap traffic on the audio thread for the whole chain)
+
+[R4/R5] not saved, not automated, reset on open and on render
+  ok   listen mode is an enum + two atomics, not an AudioParameter (see R4/R5 note)
+  ok   R4: loading a project resets listen to Off
+  ok   R5: every prepare (project open, offline render) resets listen to Off
+  ok   getStateInformation is present and writes no listen key
+  ok   R4: the project state contains no listen field at all
+  ok   a new core starts Off - the default is the safe state, not the last state
+  ok   and the banner predicate agrees with the mode
+
+===== 24 passed, 0 failed =====
+   aeq_listen exit: 0
+== offline render with listen armed ==
+===== offline render with listen armed =====
+pass the mode can be armed before a render (the panel would show DELTA)
+pass an offline block forces listen off without a re-prepare
+     render vs real-time-reference: worst |diff| = 0.000000000
+pass the offline render is bit-identical to the processed take
+pass the mode does not re-arm after the render ends
+pass prepareToPlay is the second layer and still resets the mode
+
+===== 5 passed, 0 failed =====
+   aeq_render exit: 0
+== source gates ==
+-> JUCE API compile (G55/G65/G67/G70)
+juce ok: JUCE 8.0.4 pinned in CMake and present on disk; 5 UI headers syntax-check clean against JUCE 8.0.4 with MSVC /Zs (3 warnings); the editor (PluginEditor.cpp) syntax-check clean with 9 warnings; the dials take proportions, not values, and their boxes hold the ring; the clamp's refusal asks the rule and can say no; 5 controls answer to a handler that changes state; type 15/17/20/26 px, smallest at the floor; no literal size under 14 px in the UI sources; the screenshot test (Tests/ui_shot.cpp) syntax-check clean
+   JUCE API compile (G55/G65/G67/G70) exit: 0
+-> knob geometry (G60)
+knobs ok: stabiliser 100% of the ring (expected 100%); strength 100% of the ring (expected 100%); auto-stop 0% of the ring (expected 0%); the ring reaches both ends of the travel; hue 20 deg
+   knob geometry (G60) exit: 0
+-> stack usage
+  stack budget: 65536 bytes, MSVC /analyze only
+  cl.exe via vswhere: C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.29.30133\bin\HostX64\x64\cl.exe
+  environment from C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Auxiliary\Build\vcvars64.bat
+  cl.exe analysed 11 translation unit(s)
+
+OK: /analyze found no C6262 over the budget and every unit parsed
+   stack usage exit: 0
+-> a11y funnel
+  2 exempt file(s), 5 entry point(s) checked (comments and string literals removed first)
+   ok  ui/PanelCopy.h::bypassSentence() -> ui::u8  (the dry-signal sentence under the pill)
+   ok  ui/PanelCopy.h::stateWord() -> ui::u8  (the pill's word)
+   ok  ui/Access.h::announce() -> ui::u8  (what a key change says)
+   ok  ui/Access.h::band() -> ui::u8  (what a reader hears for a band)
+   ok  ui/Access.h::status() -> ui::u8  (the panel's own name and sentence)
+OK: every exempt file's Arabic is converted at its call site
+   a11y funnel exit: 0
+-> user sees it
+  15 header(s) under plugin/Source/ui, 15 reached from the product
+OK: every UI header is reached by the shipped editor, the stages match, and the report stage reads the editor's own strings
+   user sees it exit: 0
+-> dead UI
+  32 header(s) under plugin/Source, every one of them included
+OK: no dead UI file
+   dead UI exit: 0
+-> render vs reference
+  reference: D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\design\preview\reference\ui-product.png  1240x800  (4 channels)
+  actual   : D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\dist\ui\ui-product.png  1240x800  (4 channels)
+  excluded live counter-number pixels: 849 in 3 tight digit slots
+  differing pixels: 5078 / 991151 compared  (0.512%)
+  mean channel delta over those: 115.4 / 255   (worst 214)
+  tolerance: <= 0.35% differing AND mean delta <= 48
+
+FAIL: 0.512% of pixels changed, over the 0.35% budget - this is a layout or content change, not an animation
+   render-vs-reference exit: 1
+
+FAILED: the rendered panel no longer matches its reference.
+Last lines:
+  reference: D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\design\preview\reference\ui-product.png  1240x800  (4 channels)
+  actual   : D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\dist\ui\ui-product.png  1240x800  (4 channels)
+  excluded live counter-number pixels: 849 in 3 tight digit slots
+  differing pixels: 5078 / 991151 compared  (0.512%)
+  mean channel delta over those: 115.4 / 255   (worst 214)
+  tolerance: <= 0.35% differing AND mean delta <= 48
+
+FAIL: 0.512% of pixels changed, over the 0.35% budget - this is a layout or content change, not an animation
+
+=== plugin build exit: 1 ===
