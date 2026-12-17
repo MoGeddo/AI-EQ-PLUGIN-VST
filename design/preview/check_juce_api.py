@@ -45,7 +45,7 @@ problems: list[str] = []
 notes: list[str] = []
 
 # ------------------------------------------------------------------ 1. the pin
-cmake = CMAKE.read_text()
+cmake = CMAKE.read_text(encoding="utf-8")
 m = re.search(r"FetchContent_Declare\(JUCE.*?GIT_TAG\s+([\w.\-]+)", cmake, re.S)
 if not m:
     print("FAIL plugin/CMakeLists.txt does not pin a JUCE tag")
@@ -212,7 +212,7 @@ with tempfile.TemporaryDirectory() as td:
     # (2) the box the child is given must be big enough for a ring drawn at 1.19 x the
     #     body - at 42 px the outer arc was clipped by the child's own bounds.
     if editor.exists():
-        src = editor.read_text()
+        src = editor.read_text(encoding="utf-8")
         call = re.search(r"void drawRotarySlider.*?override\s*\{(.*?)\n    \}", src, re.S)
         # comments out: this gate reads code, and a comment that names the fix is not the fix
         body = "\n".join(ln.split("//")[0] for ln in (call.group(1) if call else "").splitlines())
@@ -239,7 +239,7 @@ with tempfile.TemporaryDirectory() as td:
     # A handler that names a control has to reach a function that changes the state, and
     # this reads the handlers to check it does.
     if editor.exists():
-        src = editor.read_text()
+        src = editor.read_text(encoding="utf-8")
         handlers = {
             # The clamp now has a third verb - refuse - and a refusal that only *looks*
             # like a refusal is the worst of the three: the press does nothing visible and
@@ -314,7 +314,7 @@ with tempfile.TemporaryDirectory() as td:
     # 800 px height the 15 px micro step is 17 px on screen, and the floor is a number so
     # it cannot quietly drift back down.
     sizes = re.search(r"kMicro = ([0-9.]+)f, kCap = ([0-9.]+)f, kBody = ([0-9.]+)f, "
-                      r"kValue = ([0-9.]+)f", editor.read_text() if editor.exists() else "")
+                      r"kValue = ([0-9.]+)f", editor.read_text(encoding="utf-8") if editor.exists() else "")
     if not sizes:
         problems.append("the editor does not declare its four type steps")
     else:
@@ -337,7 +337,7 @@ with tempfile.TemporaryDirectory() as td:
                 continue
             for m in re.finditer(r"(?:label|draw|drawParagraph|caption|trackedText|numeral)\s*"
                                  r"\([^;]{0,400}?Palette::\w+(?:\(\))?[^;]{0,80}?(\d{1,2}\.\d)f",
-                                 f.read_text()):
+                                 f.read_text(encoding="utf-8")):
                 v = float(m.group(1))
                 if 5.0 <= v < 14.0:
                     too_small.append(f"{f.name}: {v:g} px")

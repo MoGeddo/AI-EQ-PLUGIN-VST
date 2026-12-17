@@ -572,15 +572,18 @@ at any vocal stem first; the other gates need nothing but the source tree.
   EXPECT: no shell and no string commands
 
 - [x] G55: the UI compiles against the JUCE we pin, not the JUCE in my memory.  This is
-  EVIDENCE: UNAVAILABLE - python environment not built here: python3 -m venv .venv && .venv/bin/pip install -r analysis/requirements.txt
+  EVIDENCE: PARTIAL - Windows run 49946887728 built the product and `ui_shot`, then reached this
+  source gate. `check_juce_api.py` raised `UnicodeDecodeError` when Windows Python used cp1252 to
+  read the UTF-8 editor source, before it printed its verdict; therefore that run does not prove
+  the syntax-only checks passed. Explicit UTF-8 reads are fixed in the checker; the rerun is
+  pending. G60 follows this gate in the sequential list and did not run in 49946887728.
   context7's premise made mechanical: a model writes API calls from memory, the memory
   lags a version, and the build fails six minutes later on a Windows runner.  The gate
   reads the GIT_TAG out of plugin/CMakeLists.txt (so bumping JUCE cannot leave it
   checking an older one), refuses to run unless the checkout on disk is at that exact
   version, and then compiles every UI header with -fsyntax-only -Wall -Wextra against it
-  with the two stubs CMake would have generated.  Before this gate, "the UI compiles" was
-  a claim from a previous session with no checkout on disk to support it; now it is
-  JUCE 8.0.4, five headers, clean.
+  with the two stubs CMake would have generated. Before this gate, "the UI compiles" was
+  a claim from a previous session with no checkout on disk to support it.
   CHECK: .venv/bin/python design/preview/check_juce_api.py
   EXPECT: juce ok: JUCE 8.0.4 pinned in CMake and present on disk
 
@@ -3251,8 +3254,9 @@ configure and before the `-Clean` branch; a missing/empty/invalid manifest abort
   EXPECT: manifest ok: present, valid JSON, 15 unique non-empty calibration IDs
   EVIDENCE: VERIFIED - current tracked manifest has 24 entries, including 15 unique non-empty
   calibration IDs; copied-fixture falsifications for missing, empty, and 14 calibration entries
-  each exit 1 (`reports/drive-manifest-falsify.txt`). Windows preflight is wired before
-  configure/clean; CI evidence pending.
+  each exit 1 (`reports/drive-manifest-falsify.txt`). Windows run 49946887728 logged the valid
+  manifest before configure/build. The reset targets inspected are only `plugin/build` and
+  `installer/staging`; no current reset/rebuild script deletes the manifest or its parent.
   FALSIFY by copy: use `--manifest /tmp/missing.json`, an empty file, or a copy with one
   calibration entry removed -> each prints FAIL and exits 1; the tracked source remains untouched.
 
@@ -3268,8 +3272,15 @@ counter wording, geometry, and reference image are unchanged by the gate.
 
   CHECK: ./build/aeq_shot.exe report
   EXPECT: counter gate: TAKE and ACTIVE measured at minimum/design/maximum; no clipping or button intersections
-  EVIDENCE: the real report-stage geometry assertions and oversized-copy negative controls
-  are implemented, but no Windows compile/run has yet verified them; CI evidence pending.
+  EVIDENCE: Windows run 49946887728 built `ui_shot.cpp` and passed the report gate at all three
+  sizes. Measured TAKE width / box: **35.3/349.0 px** minimum, **41.1/407.0 px** design,
+  **57.5/572.0 px** maximum; ACTIVE: **49.2/433.3**, **58.0/537.3**, **78.7/779.8 px**.
+  It passed viewport containment and button-intersection checks. The 80-pair copied oversized
+  TAKE and ACTIVE lines each exceeded their viewports at all sizes, so the negative controls
+  exercised the rejection threshold. The first run (49945458445) caught private button-hit
+  access; exposed those existing geometry accessors for the gate (`82c9fbc`), without changing
+  paint or layout. This report gate passed in 49946887728; the overall build later failed in an
+  unrelated source gate's Windows text decoding (see G55 group).
   FALSIFY by copy: append 80 ` W` pairs to a temporary copy of the runtime TAKE line and run
   `report`; its whole-line width/containment check must fail. Repeat with a temporary ACTIVE
   line copy; its full-line viewport check must fail. The unmodified test also asserts that
