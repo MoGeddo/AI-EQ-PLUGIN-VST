@@ -91,6 +91,9 @@ public:
     // render).  What the panel adds is that the mode cannot be on without saying so.
     aeq::RestoreCore::Listen listenModeShown() const { return proc_.core().listenMode(); }
     juce::Rectangle<int> listenKey (int i) const;          // 0 = DELTA, 1 = BAND, 2 = OFF
+    // Header hit bounds are exposed so the copy-fit gate can prove text clears the buttons.
+    juce::Rectangle<int> bypassHit() const;
+    juce::Rectangle<int> resetHit() const;
     juce::Rectangle<int> listenBanner() const;             // empty when the mode is Off
     juce::String listenBannerText() const;                 // "" when the mode is Off
     // The key is drawn lit and its word is asserted here, because a key whose label and
@@ -251,8 +254,6 @@ private:
     std::vector<juce::Rectangle<int>> chipRects() const;
     juce::Rectangle<int> modeSeg (int i) const;      // hit: >= 40 px tall
     juce::Rectangle<int> modeSegDraw (int i) const;   // what is painted
-    juce::Rectangle<int> bypassHit() const;
-    juce::Rectangle<int> resetHit() const;
     // The reference: the record Match is aiming at.  Left of the seal, because it is a
     // caption on the decision ("aim here"), not a transport control.
     juce::Rectangle<int> referenceHit() const;
