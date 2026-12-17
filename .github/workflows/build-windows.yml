@@ -39,6 +39,11 @@ jobs:
       - name: Check the version is consistent
         run: python installer/bump_version.py --check
 
+      # The knob pixel gate imports Pillow. Install only that lightweight runtime
+      # dependency instead of the full analysis stack; the source gates fail closed.
+      - name: Install UI gate dependency
+        run: python -m pip install Pillow
+
       # Log the evaluated opt-in on every run, independently of whether the build
       # later succeeds. This makes the no-release decision auditable in Actions logs.
       - name: Report release intent

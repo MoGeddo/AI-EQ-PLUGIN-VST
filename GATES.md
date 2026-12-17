@@ -572,11 +572,12 @@ at any vocal stem first; the other gates need nothing but the source tree.
   EXPECT: no shell and no string commands
 
 - [x] G55: the UI compiles against the JUCE we pin, not the JUCE in my memory.  This is
-  EVIDENCE: PARTIAL - Windows run 49946887728 built the product and `ui_shot`, then reached this
-  source gate. `check_juce_api.py` raised `UnicodeDecodeError` when Windows Python used cp1252 to
-  read the UTF-8 editor source, before it printed its verdict; therefore that run does not prove
-  the syntax-only checks passed. Explicit UTF-8 reads are fixed in the checker; the rerun is
-  pending. G60 follows this gate in the sequential list and did not run in 49946887728.
+  EVIDENCE: VERIFIED - Windows run 49950316055 reported `juce ok`: JUCE 8.0.4 pinned; five
+  UI headers, `PluginEditor.cpp`, and `Tests/ui_shot.cpp` syntax-check clean under MSVC `/Zs`.
+  It also passed the bundled G65/G67/G70 source assertions (5 controls, type 15/17/20/26 px,
+  no literal UI size under 14 px). The preceding run (49946887728) exposed the Windows cp1252
+  decoding bug; explicit UTF-8 reads fixed it. G60 ran next but failed before its own checks
+  because Pillow was not installed; CI installation is being added.
   context7's premise made mechanical: a model writes API calls from memory, the memory
   lags a version, and the build fails six minutes later on a Windows runner.  The gate
   reads the GIT_TAG out of plugin/CMakeLists.txt (so bumping JUCE cannot leave it
@@ -711,7 +712,10 @@ at any vocal stem first; the other gates need nothing but the source tree.
   CHECK: .venv/bin/python design/preview/check_knobs.py && .venv/bin/python design/preview/check_juce_api.py
   EXPECT: knobs ok: stabiliser 100% of the ring
 
-  EVIDENCE: UNAVAILABLE - python environment not built here: python3 -m venv .venv && .venv/bin/pip install -r analysis/requirements.txt
+  EVIDENCE: local `check_knobs.py` passes with repository analysis requirements installed. Windows run
+  49950316055 reached G60 after G55/G65/G67/G70 passed, then failed because the workflow had no
+  Pillow install (`ModuleNotFoundError: PIL`). Pillow-only installation is now added to the
+  Windows workflow; a rerun is pending.
 - [x] G61: the ring was drawn backwards, and the second dial was driving the wrong
   parameter.
   *The arc.*  `addCentredArc (..., a, 0.0f)` runs from the value to 12 o'clock - the wrong
@@ -3279,8 +3283,8 @@ counter wording, geometry, and reference image are unchanged by the gate.
   TAKE and ACTIVE lines each exceeded their viewports at all sizes, so the negative controls
   exercised the rejection threshold. The first run (49945458445) caught private button-hit
   access; exposed those existing geometry accessors for the gate (`82c9fbc`), without changing
-  paint or layout. This report gate passed in 49946887728; the overall build later failed in an
-  unrelated source gate's Windows text decoding (see G55 group).
+  paint or layout. This report gate passed in 49946887728 and again in 49950316055. The latter
+  build later failed at G60 because Pillow was missing from the Windows workflow; see G60.
   FALSIFY by copy: append 80 ` W` pairs to a temporary copy of the runtime TAKE line and run
   `report`; its whole-line width/containment check must fail. Repeat with a temporary ACTIVE
   line copy; its full-line viewport check must fail. The unmodified test also asserts that
