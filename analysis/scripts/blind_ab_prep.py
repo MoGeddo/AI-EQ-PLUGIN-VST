@@ -4,7 +4,8 @@
 Example (folders must contain matching WAV basenames):
   .venv/bin/python analysis/scripts/blind_ab_prep.py \
     --input dry=/private/session/dry --input geddo=/private/session/geddo \
-    --output /private/blind/session-01 --key /private/keys/session-01.csv
+    --output /private/blind/session-01 --key /private/keys/session-01.csv \\
+    --levels-report /private/level-audits/session-01.csv
 
 The output folder and the separate key file must both be outside this repository.
 The key maps randomized audio filenames back to input group/take and A/B order;
@@ -178,7 +179,7 @@ def make_jobs(inputs: list[tuple[str, Path]], target_lufs: float) -> tuple[list[
     return jobs, key_rows
 
 
-def write_blind_package(jobs: list[dict], output_stage: Path, target_lufs: float) -> None:
+def write_blind_package(jobs: list[dict], output_stage: Path, target_lufs: float) -> list[dict]:
     output_stage.mkdir(parents=True, exist_ok=False)
     selection_path = output_stage / "selection_sheet.csv"
     with selection_path.open("w", newline="", encoding="utf-8") as f:
@@ -188,6 +189,7 @@ def write_blind_package(jobs: list[dict], output_stage: Path, target_lufs: float
         for job in jobs:
             writer.writerow({"pair_id": job["pair_id"], "file_A": job["files"][0]["code"] + ".wav",
                              "file_B": job["files"][1]["code"] + ".wav"})
+    level_rows: list[dict] = []
     for job in jobs:
         for item in job["files"]:
             sf.write(str(output_stage / (item["code"] + ".wav")), item["audio"],
@@ -199,6 +201,13 @@ def write_blind_package(jobs: list[dict], output_stage: Path, target_lufs: float
                 raise ValueError(f"PCM WAV level-match check failed: {item['code']} is {measured:.3f} LUFS-I")
             if encoded_true_peak > TRUE_PEAK_CEILING_DBTP:
                 raise ValueError(f"PCM WAV true-peak check failed: {item['code']} is {encoded_true_peak:.2f} dBTP")
+            level_rows.append({
+                "blind_code": item["code"],
+                "integrated_lufs_i": f"{measured:.9f}",
+                "target_lufs_i": f"{target_lufs:.1f}",
+                "delta_lu": f"{measured - target_lufs:+.9f}",
+                "true_peak_dbtp": f"{encoded_true_peak:.6f}",
+            })
     session = {
         "schema": "blind-ab-prep/v1",
         "files_are_anonymous_wav_copies": True,
@@ -212,6 +221,7 @@ def write_blind_package(jobs: list[dict], output_stage: Path, target_lufs: float
         "key_location": "separately selected path; not present in this folder",
     }
     (output_stage / "session.json").write_text(json.dumps(session, indent=2) + "\n", encoding="utf-8")
+    return level_rows
 
 
 def write_key_temp(rows: list[dict], key_temp: Path) -> None:
@@ -227,6 +237,19 @@ def write_key_temp(rows: list[dict], key_temp: Path) -> None:
         pass
 
 
+def write_levels_temp(rows: list[dict], levels_temp: Path) -> None:
+    # This report is intentionally anonymous: no take, group, pair, or A/B mapping.
+    with levels_temp.open("x", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=["blind_code", "integrated_lufs_i", "target_lufs_i",
+                                                "delta_lu", "true_peak_dbtp"])
+        writer.writeheader()
+        writer.writerows(rows)
+    try:
+        os.chmod(levels_temp, 0o600)
+    except OSError:
+        pass
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", action="append", required=True, metavar="LABEL=FOLDER",
@@ -235,6 +258,8 @@ def main() -> int:
                         help="new listening-package directory, outside this repository")
     parser.add_argument("--key", required=True, type=Path,
                         help="separate mapping CSV path, outside repo and not inside --output")
+    parser.add_argument("--levels-report", required=True, type=Path,
+                        help="anonymous post-write LUFS report; separate from key and --output, outside repo")
     parser.add_argument("--target-lufs", type=float, default=-23.0,
                         help="one integrated LUFS-I target for every anonymous clip (default -23.0)")
     args = parser.parse_args()
@@ -244,42 +269,62 @@ def main() -> int:
             raise ValueError("target LUFS must be a finite negative value")
         output = outside_repo(args.output, "blind output directory")
         key_path = outside_repo(args.key, "blind key file")
+        levels_path = outside_repo(args.levels_report, "anonymous levels report")
         if output == key_path.parent or output in key_path.parents or key_path.parent in output.parents:
             raise ValueError("blind listening files and key must be in separate directories")
+        if (levels_path == key_path or levels_path.parent == output or output in levels_path.parents
+                or levels_path == output):
+            raise ValueError("anonymous levels report must be a separate file outside listening output and distinct from the key")
         if output.exists() and any(output.iterdir()):
             raise ValueError(f"output directory must be new or empty: {output}")
         if key_path.exists():
             raise ValueError(f"key file already exists; refusing to overwrite: {key_path}")
+        if levels_path.exists():
+            raise ValueError(f"levels report already exists; refusing to overwrite: {levels_path}")
         inputs = [parse_input(spec) for spec in args.input]
         jobs, key_rows = make_jobs(inputs, args.target_lufs)
         if not jobs:
             raise ValueError("no pairwise listening trials were generated")
         output.parent.mkdir(parents=True, exist_ok=True)
         key_path.parent.mkdir(parents=True, exist_ok=True)
+        levels_path.parent.mkdir(parents=True, exist_ok=True)
         stage = Path(tempfile.mkdtemp(prefix=".blind-ab-prep-", dir=output.parent))
         key_temp = key_path.parent / ("." + key_path.name + "." + secrets.token_hex(6) + ".tmp")
+        levels_temp = levels_path.parent / ("." + levels_path.name + "." + secrets.token_hex(6) + ".tmp")
+        key_created = False
+        levels_created = False
         try:
             shutil.rmtree(stage)
-            write_blind_package(jobs, stage, args.target_lufs)
+            level_rows = write_blind_package(jobs, stage, args.target_lufs)
             write_key_temp(key_rows, key_temp)
+            write_levels_temp(level_rows, levels_temp)
             if output.exists():
                 output.rmdir()
             stage.rename(output)
             try:
-                if key_path.exists():
-                    raise ValueError(f"key file appeared during preparation; refusing to overwrite: {key_path}")
+                if key_path.exists() or levels_path.exists():
+                    raise ValueError("key or levels report appeared during preparation; refusing to overwrite")
                 key_temp.rename(key_path)
+                key_created = True
+                levels_temp.rename(levels_path)
+                levels_created = True
             except Exception:
                 shutil.rmtree(output, ignore_errors=True)
+                if key_created:
+                    key_path.unlink(missing_ok=True)
+                if levels_created:
+                    levels_path.unlink(missing_ok=True)
                 raise
         except Exception:
             shutil.rmtree(stage, ignore_errors=True)
             key_temp.unlink(missing_ok=True)
+            levels_temp.unlink(missing_ok=True)
             raise
     except (OSError, ValueError, RuntimeError) as exc:
         parser.error(str(exc))
 
     print(json.dumps({"listening_package": str(output), "private_key_path": str(key_path),
+                      "anonymous_levels_report": str(levels_path),
                       "target_lufs_i": args.target_lufs, "pair_count": len(jobs),
                       "anonymous_audio_files": 2 * len(jobs),
                       "key_contents_printed": False}, indent=2))
