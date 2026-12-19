@@ -1938,9 +1938,12 @@ at any vocal stem first; the other gates need nothing but the source tree.
   disabled all timer masks for candidate review. Following approval, the stale HEARD-era header
   slot was removed: only `(958,59)-(978,74)` for header seconds and `(87,582)-(108,596)` for strip
   seconds remain, **594 pixels** total (down from 849). This reduces an existing mask; it adds no
-  exception and masks neither copy lane. The promoted PNG's full-image self-comparison is 0/992,000;
-  a fresh post-promotion Windows render still must pass before release. `ui_shot report` now measures
-  the exact TAKE suffix and ACTIVE token with the same tracked JUCE TextLayout as paint at minimum/design/maximum sizes, checks whole-string
+  exception and masks neither copy lane. The promoted PNG's full-image self-comparison is 0/992,000.
+  Post-promotion Windows run 50430915924 completed green; release run 50433842568 also completed
+  green and published v1.5.20. The parked release-run screenshot is byte-identical to the new
+  reference, and the normal comparator reports 0/991,406 differences with only the two number slots
+  masked. `ui_shot report` now measures the exact TAKE suffix and ACTIVE token with the same tracked
+  JUCE TextLayout as paint at minimum/design/maximum sizes, checks whole-string
   clipping, containment, and collisions with the header and listen buttons; it also has an
   oversized negative control. Windows CI must treat a report-stage failure as fatal.
   The test-only draw-rectangle registry cost remains deferred: one macro in `ui::draw` alone is

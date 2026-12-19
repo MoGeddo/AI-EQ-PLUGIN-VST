@@ -70,4 +70,7 @@ hundred pixels" is not a review; "it is one strip where the new line is" is.
   There are no changed pixels on the graph, curves, ticks, buttons, cards, or footer. Every one of
   the 61 components has a 7× paired old/new/diff crop in
   `reports/ui-reference-promotion-review/all-clusters.pdf` and the linked individual PNGs in its
-  `crops/` directory. The candidate image itself was not modified.
+  `crops/` directory. The candidate image itself was not modified. Post-promotion Windows run
+  50430915924 passed the complete build/gate workflow. Release run 50433842568 produced a
+  byte-identical screenshot; with only the two current timer-number slots masked, it compared
+  0/991,406 changed pixels against this reference.
