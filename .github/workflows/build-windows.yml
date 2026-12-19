@@ -42,7 +42,7 @@ jobs:
       # The knob pixel gate imports Pillow plus the Arabic reshaper/bidi modules
       # through its shared render module. Install only these light dependencies.
       - name: Install UI gate dependencies
-        run: python -m pip install Pillow arabic-reshaper python-bidi
+        run: python -m pip install Pillow==13.0.0 arabic-reshaper==3.1.0 python-bidi==0.6.12
 
       # Log the evaluated opt-in on every run, independently of whether the build
       # later succeeds. This makes the no-release decision auditable in Actions logs.
