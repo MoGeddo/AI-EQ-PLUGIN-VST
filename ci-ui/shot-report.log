@@ -1,0 +1,101 @@
+[shot] start, mode report, output D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\dist\ui
+[shot] embedded Cairo typeface: loaded
+[shot] u8() of an Arabic literal gives: 062a 062e 0646 0629   (correct)
+[shot] the raw juce::String (const char*) path would have given 8 characters instead of 4
+[shot] typeface: Cairo, glyph for U+062A: 291
+[shot] probe plain image
+     wrote probe-plain.png (64 x 24, 101 bytes)
+[shot] probe embedded font
+     wrote probe-font.png (480 x 90, 263 bytes)
+[shot] analysis: 8 findings, 21.4 s, valid=1, settled=0, 0 bands
+[shot]   badge:  SCANNING ALL
+[shot]   strip:  ACTIVE 21 s
+[shot]   layers: 
+[shot]   auto:   SCANS UNTIL YOU STOP IT  ·  23 s TAKE
+[shot]   footer: Hearing the whole take - 2 bands so far. It decides at the end.
+[shot]   ok   the panel has a string to draw: "SCANNING ALL"
+[shot]   ok   the panel has a string to draw: "ACTIVE 21 s"
+[shot]   ok   the panel has a string to draw: "SCANS UNTIL YOU STOP IT  ·  23 s TAKE"
+[shot]   ok   the panel has a string to draw: "Hearing the whole take - 2 bands so far. It decides at the end."
+[shot]   ok   the layer readout is either absent (no decision yet) or a real measurement
+[shot]   ok   the badge says which of the three states the pass is in
+[shot]   ok   the footer sentence carries a number, not only a description
+[shot]   ok   the footer sentence fits the box that draws it
+[shot]   ok   minimum TAKE counter copy is present as the rendered suffix
+[shot]   ok   minimum TAKE text width fits its actual tracked draw box
+[shot]   ok   minimum TAKE ink does not intersect the header buttons
+[shot]   ok   minimum ACTIVE counter copy is present in the rendered strip
+[shot]   ok   minimum ACTIVE text width fits its actual tracked draw box
+[shot]   ok   minimum ACTIVE text does not intersect OFF/BAND/DELTA buttons
+[shot]   ok   minimum width gate rejects an oversized copied TAKE line
+[shot]   ok   minimum width gate rejects an oversized copied ACTIVE line
+[shot]   counter minimum: TAKE=35.3/349.0 px, ACTIVE=49.2/433.3 px
+[shot]   ok   design TAKE counter copy is present as the rendered suffix
+[shot]   ok   design TAKE text width fits its actual tracked draw box
+[shot]   ok   design TAKE ink does not intersect the header buttons
+[shot]   ok   design ACTIVE counter copy is present in the rendered strip
+[shot]   ok   design ACTIVE text width fits its actual tracked draw box
+[shot]   ok   design ACTIVE text does not intersect OFF/BAND/DELTA buttons
+[shot]   ok   design width gate rejects an oversized copied TAKE line
+[shot]   ok   design width gate rejects an oversized copied ACTIVE line
+[shot]   counter design: TAKE=41.1/407.0 px, ACTIVE=58.0/537.3 px
+[shot]   ok   maximum TAKE counter copy is present as the rendered suffix
+[shot]   ok   maximum TAKE text width fits its actual tracked draw box
+[shot]   ok   maximum TAKE ink does not intersect the header buttons
+[shot]   ok   maximum ACTIVE counter copy is present in the rendered strip
+[shot]   ok   maximum ACTIVE text width fits its actual tracked draw box
+[shot]   ok   maximum ACTIVE text does not intersect OFF/BAND/DELTA buttons
+[shot]   ok   maximum width gate rejects an oversized copied TAKE line
+[shot]   ok   maximum width gate rejects an oversized copied ACTIVE line
+[shot]   counter maximum: TAKE=57.5/572.0 px, ACTIVE=78.7/779.8 px
+[shot]   counter gate: TAKE and ACTIVE measured at minimum/design/maximum; no clipping or button intersections
+     wrote ui-product.png (1240 x 800, 261762 bytes)
+[shot]   ok   the take produced at least one problem for the panel to report
+[shot]   problems: 8, seen-not-corrected: 2
+[shot]   marker: 0 Hz  Rumble
+[shot]   marker: 0 Hz  DC Offset
+[shot]   marker: 285 Hz  Boom
+[shot]   marker: 368 Hz  Mud
+[shot]   marker: 665 Hz  Box  (not corrected)
+[shot]   ok   a problem the curve does not fix says so in its own marker, not only in a component the panel does not build
+[shot]   marker: 1208 Hz  Resonance  (not corrected)
+[shot]   ok   a problem the curve does not fix says so in its own marker, not only in a component the panel does not build
+[shot]   marker: 0 Hz  Clipping
+[shot]   marker: 0 Hz  Noise
+[shot]   ok   a learning pass shows the panel's dry-signal sentence
+[shot]   sentence 62 83 254 19   readout 642 55 407 23
+[shot]   ok   the dry-signal sentence does not overlap the line readout beside it
+[shot]   ok   the dry-signal sentence ends inside the window
+[shot]   ok   the sentence starts below the header block, not inside it
+[shot]   ok   and it stays inside the hero block that owns the row
+[shot]   ok   listen off: there is no banner (an always-on warning is not a warning)
+[shot]   ok   listen off: and the banner's box is empty too
+[shot]   ok   listen off: OFF is the lit key
+[shot]   ok   listen off: neither DELTA nor BAND is lit
+[shot]   ok   listen off: the panel says you hear the processed take
+[shot]   delta banner: LISTENING TO THE CORRECTION - NOT THE TAKE
+[shot]   ok   listen delta: the banner appears
+[shot]   ok   listen delta: and it says you are not hearing the take
+[shot]   ok   listen delta: DELTA is the lit key
+[shot]   ok   listen delta: the banner has a box to draw in
+[shot]   banner ink 229.5 px in a 1138.0 px box
+[shot]   ok   listen delta: the banner's words fit inside its own box
+[shot]   ok   listen delta: the banner is inside the hero block, not over the header
+[shot]   ok   listen delta: the banner does not cover the line readout
+[shot]   ok   listen delta: the banner does not cover the dry-signal sentence
+[shot]   ok   listen delta: the banner does not cover the legend
+[shot]   ok   listen delta: the banner does not sit on the clamp
+[shot]   band banner: LISTENING TO BAND 01 ONLY - NOT THE TAKE
+[shot]   ok   listen band 1: the banner names the band's number
+[shot]   ok   listen band 1: and says you are not hearing the take
+[shot]   ok   listen band: BAND is the lit key
+[shot]   ok   listen back off: the banner is gone
+[shot]   ok   all three listen keys have a box at 1240x800
+[shot]   ok   the listen keys do not overlap each other
+[shot]   ok   the listen keys do not overlap the clamp
+[shot]   ok   the delta key's centre hits the delta key
+[shot]   ok   the off key's centre hits the off key
+[shot]   ok   the listen keys do not cover the legend
+     wrote ui-listen.png (1240 x 800, 266500 bytes)
+[shot] ===== report: 65 passed, 0 failed =====
+[shot] done
