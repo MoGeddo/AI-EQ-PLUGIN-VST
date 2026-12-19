@@ -1,0 +1,60 @@
+[shot] start, mode register, output D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\dist\ui
+[shot] embedded Cairo typeface: loaded
+[shot] u8() of an Arabic literal gives: 062a 062e 0646 0629   (correct)
+[shot] the raw juce::String (const char*) path would have given 8 characters instead of 4
+[shot] typeface: Cairo, glyph for U+062A: 291
+[shot] probe plain image
+     wrote probe-plain.png (64 x 24, 101 bytes)
+[shot] probe embedded font
+     wrote probe-font.png (480 x 90, 263 bytes)
+
+===== every box against every other box =====
+   the product's copy is Arabic-first: there is no language switch, so the
+   Arabic sentences ARE the long-text case.  What changes the layout is the
+   STATE - the widest real sentence is 'SEALED ANYWAY' in the pill and the
+   band banner - so both states are run at every size.
+pass [design 1240x800 / learning + delta] the exact take-summary text fits its measured lane
+pass [design 1240x800 / learning + delta] the take-summary ink has its own registry box
+pass [design 1240x800 / learning + delta] the take-summary stops before OFF, with a pixel of air
+pass [design 1240x800 / learning + delta] the registry is populated
+pass [design 1240x800 / learning + delta] no two boxes share more than an edge (0 pairs)
+pass [design 1240x800 / learning + delta] every box is registered (20)
+pass [design 1240x800 / sealed-anyway + band] the exact take-summary text fits its measured lane
+pass [design 1240x800 / sealed-anyway + band] the take-summary ink has its own registry box
+pass [design 1240x800 / sealed-anyway + band] the take-summary stops before OFF, with a pixel of air
+pass [design 1240x800 / sealed-anyway + band] the registry is populated
+pass [design 1240x800 / sealed-anyway + band] no two boxes share more than an edge (0 pairs)
+pass [design 1240x800 / sealed-anyway + band] every box is registered (20)
+pass [minimum 1000x660 / learning + delta] the exact take-summary text fits its measured lane
+pass [minimum 1000x660 / learning + delta] the take-summary ink has its own registry box
+pass [minimum 1000x660 / learning + delta] the take-summary stops before OFF, with a pixel of air
+pass [minimum 1000x660 / learning + delta] the registry is populated
+pass [minimum 1000x660 / learning + delta] no two boxes share more than an edge (0 pairs)
+pass [minimum 1000x660 / learning + delta] every box is registered (20)
+pass [minimum 1000x660 / sealed-anyway + band] the exact take-summary text fits its measured lane
+pass [minimum 1000x660 / sealed-anyway + band] the take-summary ink has its own registry box
+pass [minimum 1000x660 / sealed-anyway + band] the take-summary stops before OFF, with a pixel of air
+pass [minimum 1000x660 / sealed-anyway + band] the registry is populated
+pass [minimum 1000x660 / sealed-anyway + band] no two boxes share more than an edge (0 pairs)
+pass [minimum 1000x660 / sealed-anyway + band] every box is registered (20)
+pass [maximum 1800x1200 / learning + delta] the exact take-summary text fits its measured lane
+pass [maximum 1800x1200 / learning + delta] the take-summary ink has its own registry box
+pass [maximum 1800x1200 / learning + delta] the take-summary stops before OFF, with a pixel of air
+pass [maximum 1800x1200 / learning + delta] the registry is populated
+pass [maximum 1800x1200 / learning + delta] no two boxes share more than an edge (0 pairs)
+pass [maximum 1800x1200 / learning + delta] every box is registered (20)
+pass [maximum 1800x1200 / sealed-anyway + band] the exact take-summary text fits its measured lane
+pass [maximum 1800x1200 / sealed-anyway + band] the take-summary ink has its own registry box
+pass [maximum 1800x1200 / sealed-anyway + band] the take-summary stops before OFF, with a pixel of air
+pass [maximum 1800x1200 / sealed-anyway + band] the registry is populated
+pass [maximum 1800x1200 / sealed-anyway + band] no two boxes share more than an edge (0 pairs)
+pass [maximum 1800x1200 / sealed-anyway + band] every box is registered (20)
+pass every box is inside its row and inside the window
+   row 0: content 485 px of 963, slack 478 px at this window
+   row 2: content 857 px of 963, slack 106 px at this window
+   row 1: content 946 px of 963, slack 17 px at this window
+     wrote ui-register.png (1000 x 660, 152510 bytes)
+   wrote D:\a\AI-EQ-PLUGIN-VST\AI-EQ-PLUGIN-VST\dist\ui\ui-register.png
+
+===== 37 passed, 0 failed =====
+[shot] done
