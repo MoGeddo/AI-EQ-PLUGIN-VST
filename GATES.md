@@ -1935,8 +1935,12 @@ at any vocal stem first; the other gates need nothing but the source tree.
   the suffix-width shift; they were timer-only exceptions, not copy-lane masks. Against the old
   reference the masked result was **5,078 / 991,151 (0.512%)**, mean **115.4/255**, worst **214**.
   No label, summary, button, graph, geometry, or color lane was exempt. The full-image CLI mode
-  disabled all timer masks for candidate review. `ui_shot report` now measures the exact TAKE suffix and ACTIVE token with
-  the same tracked JUCE TextLayout as paint at minimum/design/maximum sizes, checks whole-string
+  disabled all timer masks for candidate review. Following approval, the stale HEARD-era header
+  slot was removed: only `(958,59)-(978,74)` for header seconds and `(87,582)-(108,596)` for strip
+  seconds remain, **594 pixels** total (down from 849). This reduces an existing mask; it adds no
+  exception and masks neither copy lane. The promoted PNG's full-image self-comparison is 0/992,000;
+  a fresh post-promotion Windows render still must pass before release. `ui_shot report` now measures
+  the exact TAKE suffix and ACTIVE token with the same tracked JUCE TextLayout as paint at minimum/design/maximum sizes, checks whole-string
   clipping, containment, and collisions with the header and listen buttons; it also has an
   oversized negative control. Windows CI must treat a report-stage failure as fatal.
   The test-only draw-rectangle registry cost remains deferred: one macro in `ui::draw` alone is
@@ -1947,7 +1951,7 @@ at any vocal stem first; the other gates need nothing but the source tree.
   include path, and ran the same test: **45 passed, 1 failed** (the summary/listen-key
   boundary assertion). The unmodified header returns **46 passed, 0 failed**. Removing the
   `stripSummary` registry entry makes the screenshot harness's explicit registration assertion fail.
-  The existing 1.5.19 images are diagnostic evidence only and remain unapproved.
+  The 1.5.19 candidate is now the user-approved reference; no further visual change was introduced.
 
 - [x] G113: a pill holds its word with the tracking it is drawn with, and with air on both
   sides.  The 1.2.71 window drew `SCANNED` with its last letter touching the pill's own

@@ -124,19 +124,15 @@ def main() -> int:
         return 2
 
     total = rw * rh
-    # The labels changed from HEARD/VOICE to TAKE/ACTIVE, but the reference is frozen.
-    # Mask only the live seconds glyph slots (the value can tick between screenshots), not
-    # either copy lane. Because the header readout is right-aligned and its suffix changed
-    # width, the old and current digit ink lands in two tight x-ranges; both are masked so
-    # the compare does not mistake a changed time value for a rendering regression. The
-    # neighboring label copy is deliberately still compared. --full-image is used for
-    # candidate review and disables even these timer-only masks.
+    # The approved reference now uses TAKE/ACTIVE, so its header timer has the same
+    # right-aligned slot as current renders. Mask only that live number and the live strip
+    # seconds; the stale HEARD-era header slot has been removed. Neither copy lane is masked.
+    # --full-image disables even these two timer-only masks for candidate review.
     ignored_rects = []
     if not args.full_image and (rw, rh) == (1240, 800):
         ignored_rects = [
-            (941, 59, 961, 74),  # old-reference header seconds glyphs
-            (958, 59, 978, 74),  # current right-aligned header seconds glyphs
-            (87, 582, 108, 596), # ACTIVE/HEARD strip seconds glyphs
+            (958, 59, 978, 74),  # approved-reference/current header seconds glyphs
+            (87, 582, 108, 596), # ACTIVE strip seconds glyphs
         ]
     excluded = bytearray(total) if ignored_rects else None
     excluded_count = 0
@@ -149,7 +145,7 @@ def main() -> int:
                         excluded[i] = 1
                         excluded_count += 1
     if excluded_count:
-        print(f"  excluded live counter-number pixels: {excluded_count} in 3 tight digit slots")
+        print(f"  excluded live counter-number pixels: {excluded_count} in 2 tight digit slots")
 
     differing = 0
     channel_sum = 0
