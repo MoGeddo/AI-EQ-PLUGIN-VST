@@ -4,7 +4,7 @@
 Example (folders must contain matching WAV basenames):
   .venv/bin/python analysis/scripts/blind_ab_prep.py \
     --input dry=/private/session/dry --input geddo=/private/session/geddo \
-    --output /private/blind/session-01 --key /private/keys/session-01.csv \\
+    --output /private/blind/session-01 --key /private/keys/session-01.csv \
     --levels-report /private/level-audits/session-01.csv
 
 The output folder and the separate key file must both be outside this repository.
