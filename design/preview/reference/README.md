@@ -60,3 +60,14 @@ hundred pixels" is not a review; "it is one strip where the new line is" is.
   promoting: "+30" and "190 Hz  ·  100%" are separate, with 10 px between them. That check is now
   part of promoting - 1.5.12 promoted a render whose crop clearly showed the overlap, and the
   numbers were green.
+- **Approved TAKE/ACTIVE candidate for 1.5.20** - replaced the old reference with the real Windows
+  render from CI run 49956845874 (SHA-256 `f9bce83d94c21d0fd52dbb9615241ac5de4a750c700ffcc5ee0cb0e24bb9fe23`).
+  Compared to the prior reference, the full unmasked diff was **5,398/992,000 (0.544%)**, mean
+  115.3/255, worst 214. Pixel-level 8-connected analysis found 61 components, all in two semantic
+  text lanes: 23 components / 2,327 pixels in the header line (`…23 S HEARD` → `…23 S TAKE`, with
+  the centered sentence reflow), and 38 / 3,071 pixels in the strip (`HEARD 21 S · TO THE END` →
+  `ACTIVE 21 S`; the unchanged `2 BANDS · 13-TAKE CONSENSUS` moves left into the freed space).
+  There are no changed pixels on the graph, curves, ticks, buttons, cards, or footer. Every one of
+  the 61 components has a 7× paired old/new/diff crop in
+  `reports/ui-reference-promotion-review/all-clusters.pdf` and the linked individual PNGs in its
+  `crops/` directory. The candidate image itself was not modified.

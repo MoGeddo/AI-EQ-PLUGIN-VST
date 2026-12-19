@@ -1920,22 +1920,22 @@ at any vocal stem first; the other gates need nothing but the source tree.
       count. ACTIVE is an activity proxy, not source-classified singing.
   CHECK: ./build/aeq_layout
   EXPECT: layout: 46 passed, 0 failed
-  EVIDENCE: source arithmetic and fit tests pass (46/0). Latest Windows render run 49956845874
-  (source `154d460`) produced the candidate saved as
-  `design/preview/candidates/ui-1.5.19-take-active-full.png`; its report-stage TAKE/ACTIVE gate
-  passed. The screenshot SHA-256 is recorded in the candidate notes. The overall run later failed
-  at the normal reference comparator (0.512% against a 0.35% budget), as documented; no promotion.
-  Full comparison with no masks: **5,398 / 992,000 pixels (0.544%)**, mean delta **115.3/255**,
-  worst **214**; it fails the 0.35% change budget. This is diagnostic, not approval or promotion.
-  The normal comparator masks only three narrow timer-digit slots: old-reference header seconds
-  `(941,59)-(961,74)`, current header seconds `(958,59)-(978,74)`, and strip seconds
-  `(87,582)-(108,596)`, total 849 pixels. The first two are both needed because changing the
-  suffix from HEARD to TAKE shifts the right-aligned seconds glyphs; their union can hide a few
-  overlapping pixels of the adjacent suffix/space in the other render. The strip slot can hide
-  only pixels in the seconds position. No label, summary, button, graph, geometry, or color lane
-  is exempt. The remaining masked-run comparison is still **5,078 / 991,151 (0.512%)**, mean
-  **115.4/255**, worst **214**, and therefore remains red. The full-image CLI mode disables even
-  these numeric masks. `ui_shot report` now measures the exact TAKE suffix and ACTIVE token with
+  EVIDENCE: source arithmetic and fit tests pass (46/0). Windows render run 49956845874
+  (source `154d460`) produced the approved candidate now promoted as the reference for 1.5.20;
+  the report-stage TAKE/ACTIVE gate passed. The pre-promotion full comparison was **5,398 / 992,000
+  pixels (0.544%)**, mean delta **115.3/255**, worst **214**. Pixel inspection identifies 61
+  8-connected components only in two copy lanes: the header HEARD→TAKE sentence and the strip
+  HEARD/TO THE END→ACTIVE sentence plus the unchanged summary's leftward shift. No plot/tick,
+  control, card, geometry, or color pixels differ. The enlarged component crops and coordinates
+  are in `reports/ui-reference-promotion-review/`; the approved PNG SHA is in reference history.
+  The next Windows run must verify against this new reference before release.
+  Before the promotion, the normal comparator masked only three narrow timer-digit slots:
+  old-reference header seconds `(941,59)-(961,74)`, current header seconds `(958,59)-(978,74)`,
+  and strip seconds `(87,582)-(108,596)`, 849 unique pixels. The two header slots accounted for
+  the suffix-width shift; they were timer-only exceptions, not copy-lane masks. Against the old
+  reference the masked result was **5,078 / 991,151 (0.512%)**, mean **115.4/255**, worst **214**.
+  No label, summary, button, graph, geometry, or color lane was exempt. The full-image CLI mode
+  disabled all timer masks for candidate review. `ui_shot report` now measures the exact TAKE suffix and ACTIVE token with
   the same tracked JUCE TextLayout as paint at minimum/design/maximum sizes, checks whole-string
   clipping, containment, and collisions with the header and listen buttons; it also has an
   oversized negative control. Windows CI must treat a report-stage failure as fatal.
